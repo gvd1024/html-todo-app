@@ -51,6 +51,12 @@ with **full create/read/update/delete from Geoff's Android phone** on the exact 
     - **Nothing that travels contains data** (task files, `_todo.json`, `.trash`, `private/`, backups, logs).
     - **The work Claude never uses real work data in feedback, and work data is never shared in any way.** Use made-up examples.
     - Until the git-bundle merge (R2-21 P1) is built, only one side changes code at a time: the package is the baton.
+15. **Stay compatible with the parked outside-agent plan** (Geoff, 2026-11-25: "Where possible / feasible please try to make future changes to the HTA compatible with the duet/cloudflare access plan"). The plan is R2-23, `docs/specs/r2-23-agent-access-plan.md`: a remote MCP server reaching the same files through Microsoft Graph. In practice:
+    - **Data stays reachable with plain Graph calls:** read, `If-Match` write, `conflictBehavior=fail` create, `PATCH` move, delete, `delta`. No feature may depend on something only a browser or a local folder can do (local-only state, multi-file atomic writes, hidden indexes as the source of truth).
+    - **Every contract change is written down** in "Task file contract" below (keys, values, rules such as the trash sidecar or recurring roll-forward). Bump `DATA_FORMAT` and `_todo.json` `format` when older clients could damage the new data. The connector's format guard depends on this.
+    - **Keep the contract logic in pure functions** with no DOM or store dependency, so it could be shared or ported later: parse/serialize, the surgical frontmatter edit, slug and id, trash naming, next-date.
+    - **In each new spec item**, add a short "R2-23 impact" note when it touches the data, and update the plan's §2 / §4.4 (rules, key allowlist) if it changes them.
+    - Where compatibility truly costs too much, tell Geoff and explain the tradeoff.
 
 ## Feedback review (Geoff's standing pattern, 2026-10-21) — do this at the start of every session
 Geoff writes app feedback as tasks in the **Feedback** folder of his real task folder (OneDrive `HTML-ToDo-App`; before the R2-5 migration, the tasks with `list: Feedback`).

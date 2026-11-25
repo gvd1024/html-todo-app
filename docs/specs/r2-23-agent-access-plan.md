@@ -2,6 +2,7 @@
 
 **Status:** Parked (Geoff, 2026-11-25). Nothing was built, deployed or registered.
 **Why parked:** the agent that asked for access (Claude Duet) turned out to be a paid product. Geoff: "going through the process of giving it access to the HTA is not worth the effort (at least not yet)".
+**Standing rule while parked** (Geoff, 2026-11-25): "Where possible / feasible please try to make future changes to the HTA compatible with the duet/cloudflare access plan". This is CLAUDE.md rule 15. When a change touches the data, keep §2 and the §4.4 key allowlist up to date.
 **Spec item:** round-2 spec R2-23 (summary row and decision log). This file holds the full plan so it can be picked up later without redoing the research.
 
 Contents:
