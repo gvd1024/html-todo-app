@@ -32,6 +32,7 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
+| R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
 | R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Approved for build** (Phases 1–2, cloud session) | Data format 5 `remind:`/`remind_text:`; PowerShell popup; Kotlin alarm app with text-to-speech |
 | R2-21 | Home ↔ work: shuttle one package by email (two Claude instances) | Roles decided | git bundle + hand-off .md; no data; only home pushes |
 | R2-20 | Work PC: no Reconnect every start; sharing with coworkers | Open | Installed app from a web address keeps the folder (tested); stable address before sharing |
@@ -1794,6 +1795,28 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 ---
 
+## R2-23 — Cloud-agent access to HTA tasks (remote MCP connector)
+**Origin (2026-11-19):**
+- A Claude Duet instance, connected through Remote Control, asked for full create/read/update/delete access to Geoff's HTA tasks.
+- It then asked for a plan for "a small remote MCP server on Geoff's existing Cloudflare account (Workers) … via Microsoft Graph. No data move, and the hta app stays as it is."
+
+**Problem:** the app isn't an API (static page; the browser calls Graph with Geoff's own token). Any outside agent needs its own route to OneDrive, and nothing outside the app enforces the task file contract.
+
+**Options (full comparison in the plan):**
+- **A. Through the home Claude Code session (Remote Control).** Works today, but needs the PC on.
+- **B. The agent calls Graph itself.** It gets a whole-OneDrive grant, and nothing enforces the contract.
+- **C. A remote MCP server on Cloudflare Workers** (recommended):
+    - a separate Azure registration, allowlisted to Geoff's account only
+    - tools for list, read, create, update, complete, move, delete-to-`.trash` and list folders
+    - the contract enforced in code: folder lock, `If-Match`, the `_todo.json` format guard, a key allowlist, recurring tasks refused, rate caps, a read-only kill switch
+    - ~2.5–3.5 build days
+
+**Full plan:** [`r2-23-agent-access-plan.md`](r2-23-agent-access-plan.md). It covers the setup overview given to the agent, auth on both sides, tools, tests, risks, revocation, steps, open questions, and a re-check list for restarting.
+
+**Status:** Parked (Geoff, 2026-11-25): Claude Duet turned out to be paid, so giving it access is "not worth the effort (at least not yet)". Nothing was built, deployed or registered.
+
+---
+
 ## Agent rounds (designer/tester, 2026-10-23)
 An automated tester agent tests the app and writes a report; a designer agent fixes what it finds. Work happens on the `agent-rounds` branch (not `main`). Findings are numbered **T1-n** (round 1). Rule: data safety first; nothing that changes how the app looks or behaves beyond what the specs already decide is built without Geoff.
 
@@ -1860,6 +1883,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-11-25 | R2-23 | **Parked:** the cloud-agent connector plan (remote MCP on Cloudflare Workers) is kept in `r2-23-agent-access-plan.md`; Claude Duet is paid, so not worth it yet | Revisit with the plan's re-check list |
 | 2026-11-14 | R2-22 | **Approved for build** (Phases 1–2): several reminders per task; snooze 10 min / 1 h / tomorrow / custom; 3 min of speaking; reminders follow repeating tasks; package io.github.gvd1024.htaalarms; unattended cloud build per docs/briefs/r2-22-build.md | Phase 3 (PC popup) later |
 | 2026-11-13 | R2-22 | **Design decided:** PC = always-on-top PowerShell popup (Dismiss/Snooze/Reschedule); phone = separate Kotlin app "HTA Alarms" scheduling real alarms and speaking the reminder text (TTS); no voice recordings; alarms not shown in the Clock app | Not approved for build |
 | 2026-11-12 | R2-5 | **Verified:** live on main (2026-11-11a), real folder converted, PC and phone checked | Branch `r2-5-folders` merged (deletion pending Geoff) |
@@ -1914,6 +1938,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-11-25 — v57: R2-23 (cloud-agent access via a remote MCP connector) added and parked; full plan in `r2-23-agent-access-plan.md`.
 - 2026-11-14 — v56: R2-22 decisions; approved for build (Phases 1–2); build brief added.
 - 2026-11-13 — v55: R2-22 edits from Geoff (remind_text wording, PC every 15 min adjustable, phone checks on the quarter hours, limits shown in the UI, phone first); effort and blockers added.
 - 2026-11-13 — v54: R2-22 (reminders: PC popup, HTA Alarms on the phone) added, design decided.
