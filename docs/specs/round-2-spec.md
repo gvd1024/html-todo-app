@@ -32,6 +32,8 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
+| R2-25 | Guidance file for other Claude surfaces in the task folder | **Built** (README + master copy + checker, 2026-12-12) · rename to `CLAUDE.md` waits for R2-24 | `README.md` in the task folder, master `docs/task-folder-README.md`; `tools/check_tasks.py`; one pointer line in each surface's instructions |
+| R2-24 | The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md` | **Decided** (2026-12-12), not approved for build | A + B: reserve the names in `slug()` (→ `readme-task.md`); one shared not-a-task list in `isTaskPath` and the tools |
 | R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
 | R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Approved for build** (Phases 1–2, cloud session) | Data format 5 `remind:`/`remind_text:`; PowerShell popup; Kotlin alarm app with text-to-speech |
 | R2-21 | Home ↔ work: shuttle one package by email (two Claude instances) | Roles decided | git bundle + hand-off .md; no data; only home pushes |
@@ -1817,6 +1819,64 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 ---
 
+## R2-24 — The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md`
+
+**Asked** (Geoff, 2026-12-12): "we should fix the app so it cannot create a new readme.me or claude.md file / then also fix the app so it ignores both those files". Follows R2-25: the guidance file for other Claude surfaces is `README.md` for now and becomes `CLAUDE.md` once the app skips that name.
+
+**Problem (restated):**
+1. **A bug today:** a task titled "README" gets the file `readme.md` (`slug()` → `uniqueFile()`), and `isTaskPath` skips `readme.md`, so the new task disappears from the list after the next load. Once `CLAUDE.md` is skipped too, a task titled "Claude" would vanish the same way.
+2. The app skips `README.md` but not `CLAUDE.md`. A `CLAUDE.md` in the task folder would show as a task with no frontmatter (title "CLAUDE"), and saving it (a check-off, an edit) would write frontmatter into the guidance file.
+
+### Part 1 — never create those names
+- **A — Reserve them in `slug()`** like the Windows names: `readme` → `readme-task`, `claude` → `claude-task`, `agents` → `agents-task` (recommended; **decided**).
+    - **Pros:** one place covers every way the app makes a name (new task, quick-add, Keep both, recurring copies, trash names); same rule as `con` → `con-task`; the guidance file already tells other Claudes to do this.
+    - **Cons:** none that matter; a task titled "README" gets a slightly odd file name (the title is unchanged).
+- **B — Refuse the title.** **Cons:** blocks a perfectly good title for a file-system reason the user can't see.
+
+### Part 2 — skip `CLAUDE.md`
+- **A — One shared not-a-task list** (`readme.md`, `claude.md`; any case, any folder) used by `isTaskPath`, and the same list in `tools/check_tasks.py`, `tools/feedback_check.py`, `tools/migrate_to_folders.py` and `tests/fake_graph.py` (recommended).
+- **B — A plus `AGENTS.md`**, the name many other AI coding tools read for instructions (**decided**, Geoff 2026-12-12: "yes, add agents.md to R2-24").
+- **C — A configurable list in `_todo.json`** (e.g. `"ignore": [...]`). **Pros:** flexible. **Cons:** a contract change every client (and the R2-23 connector) must honour; overkill for two names.
+
+### Compatibility (rule 15)
+- Builds without this fix treat `CLAUDE.md` as a task and could save over it. **Proposal: no `DATA_FORMAT` bump** (it would make older builds read-only, and R2-22 already reserves format 5). Instead, **rename the folder's `README.md` to `CLAUDE.md` only after every device runs the fixed build**: phone and home PC load from GitHub Pages and update themselves; the work PC after the next work pack.
+- **R2-23 impact:** the connector's "is a task" rule needs the same list; update the plan's §2 when this is built. The contract section in `CLAUDE.md` ("These files are not tasks") gets `CLAUDE.md` added.
+
+### Acceptance criteria
+- On all three stores (store suite): a task titled "README", "readme", "Claude" or "Agents" is saved as `readme-task.md` / `claude-task.md` / `agents-task.md` and stays visible after reload.
+- `README.md`, `CLAUDE.md`, `claude.md` and `AGENTS.md` in the root and in a folder are never listed as tasks; their content is never written by the app.
+- `tools/check_tasks.py` stops reporting `CLAUDE.md` / `AGENTS.md` as task files without frontmatter.
+
+**Status:** Decided (2026-12-12): Part 1 A, Part 2 B. Not approved for build (Geoff: "don't build any changes to the app yet").
+
+---
+
+## R2-25 — Guidance file for other Claude surfaces in the task folder
+
+**Asked** (Geoff, 2026-12-12): "i have been using claude desktop (chat and cowork) with the HTA... The other claude surfaces make mistakes. please look through all the hta items, some of them have frontmatter that is incorrect." Then: "what do you think about putting some kind of guidance for other claude surfaces somewhere in the "HTML-ToDo-App" folder that provides guidance so the files are managed correctly?" and "Create a readme.md file for claude to use when doing crud actions, I will change it to claude.md later (after the app itself is fixed to ignore it) / keep the master copy also as you suggested."
+
+**What the audit found** (2026-12-12, 158 task files; fixed by hand with Geoff's approval, backups in `private/backups/fm-fix-20261212/`):
+- 4 titles with an unquoted `: ` (new scorpion-plan tasks): invalid YAML, so the app opened them read-only and showed the file name as the title. Fixed by quoting.
+- 7 tasks `status: done` without `completed:`. Fixed with the due date (or the creation/file date).
+- Left for Geoff: a `Claude outputs/` folder (PNG + HTML) inside the task folder; two due dates off their own `repeat:` schedule; possible duplicate tasks.
+
+**Built (2026-12-12):**
+- **`README.md` in the task folder:** short, rule-first guidance for creating, editing, completing, moving and "deleting" tasks: the most-broken rules first (always single-quote titles; `done` ⇒ `completed:`; leave repeating tasks to the app; only the known keys in order; nothing but task files; never touch `.trash/` or `_todo.json`; archive instead of delete; re-read before writing), the key table, the `repeat:` phrases, the file-name slug rule and a finish checklist. Not a task (the app skips `README.md`).
+- **Master copy:** `docs/task-folder-README.md`. Edit the master, then copy it into each task folder.
+- **`tools/check_tasks.py`:** read-only contract check (ERROR / WARN / info), using the app's own js-yaml and a port of `parseRepeat`; it also warns when a folder's `README.md` / `CLAUDE.md` differs from the master.
+
+**Still to do:**
+1. **Geoff:** add one line to each surface's own instructions (the Claude chat project, Cowork): "Before creating or editing HTA task files, read `README.md` (later `CLAUDE.md`) in the `HTML-ToDo-App` folder and follow it exactly." A file in the folder isn't read automatically. (Not verified whether Cowork loads a `CLAUDE.md` from a folder by itself.)
+2. **Geoff:** rename `README.md` → `CLAUDE.md` once R2-24 is live on every device; then update the master's wording and the checker.
+3. **Open:** the work pack could carry the master so the work task folder gets the same file (it holds no data).
+4. **Standing:** every task-contract change also updates the master and the folder copies (added to CLAUDE.md rule 15).
+
+**R2-23 impact:** none on the data. The README restates the contract in short form; keep it in step with the plan's §2.
+
+**Status:** Built (README, master, checker). Items 1–3 open.
+
+---
+
 ## Agent rounds (designer/tester, 2026-10-23)
 An automated tester agent tests the app and writes a report; a designer agent fixes what it finds. Work happens on the `agent-rounds` branch (not `main`). Findings are numbered **T1-n** (round 1). Rule: data safety first; nothing that changes how the app looks or behaves beyond what the specs already decide is built without Geoff.
 
@@ -1883,6 +1943,8 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-12 | R2-25 | **Built:** guidance `README.md` in the task folder, master `docs/task-folder-README.md`, `tools/check_tasks.py`; frontmatter of 11 real task files fixed by hand (4 quoted titles, 7 `completed:` dates) | Rename to `CLAUDE.md` after R2-24 |
+| 2026-12-12 | R2-24 | **Decided:** the app must never create `readme.md` / `claude.md` / `agents.md` and must skip all three (Part 1 A, Part 2 B: `AGENTS.md` added at Geoff's request) | Not approved for build |
 | 2026-11-25 | R2-23 | **Parked:** the cloud-agent connector plan (remote MCP on Cloudflare Workers) is kept in `r2-23-agent-access-plan.md`; Claude Duet is paid, so not worth it yet | Revisit with the plan's re-check list |
 | 2026-11-14 | R2-22 | **Approved for build** (Phases 1–2): several reminders per task; snooze 10 min / 1 h / tomorrow / custom; 3 min of speaking; reminders follow repeating tasks; package io.github.gvd1024.htaalarms; unattended cloud build per docs/briefs/r2-22-build.md | Phase 3 (PC popup) later |
 | 2026-11-13 | R2-22 | **Design decided:** PC = always-on-top PowerShell popup (Dismiss/Snooze/Reschedule); phone = separate Kotlin app "HTA Alarms" scheduling real alarms and speaking the reminder text (TTS); no voice recordings; alarms not shown in the Clock app | Not approved for build |
@@ -1938,6 +2000,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-12 — v58: R2-24 (never create, always skip README.md / CLAUDE.md / AGENTS.md) added, Decided (A + B); R2-25 (guidance file for other Claude surfaces, frontmatter audit, check_tasks.py) added, Built.
 - 2026-11-25 — v57: R2-23 (cloud-agent access via a remote MCP connector) added and parked; full plan in `r2-23-agent-access-plan.md`.
 - 2026-11-14 — v56: R2-22 decisions; approved for build (Phases 1–2); build brief added.
 - 2026-11-13 — v55: R2-22 edits from Geoff (remind_text wording, PC every 15 min adjustable, phone checks on the quarter hours, limits shown in the UI, phone first); effort and blockers added.
