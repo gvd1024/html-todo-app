@@ -1832,6 +1832,9 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
     - **PC popup: a ✕ at the top right** that closes the popup without doing anything (Geoff: "the pop up on the pc web app needs a way to close the pop up without doing anything"). The reminder stays; its 🔔 turns grey to answer later, and it doesn't pop up again.
     - **HTA's own date + time picker with Cancel / OK** (Geoff: "it needs some way to save & cancel the ui … Can you make the HTA reminder pop up look the same", i.e. like Android's calendar + round clock). **12-hour with AM/PM** (Geoff, 2026-12-21). A month calendar (‹ ›, Cancel / Next), then a round clock: tap the hour, then the minutes (5-minute steps, −1 / +1), AM / PM, ‹ Date / Cancel / OK. Used by the editor's entries, "+ Add reminder…" (Cancel adds nothing) and the popup's "Pick…". The same on phone and PC. Quick-pick labels in 12-hour form ("Tomorrow 9:00 AM").
     - (Claude's suggestion, not yet approved) HTA Alarms' Samsung line: say that HTA Alarms missing from the "Never sleeping apps" + list means it's already Unrestricted.
+- **Quick check of build 2026-12-21a (2026-12-21):**
+    - PC: the ✕ closed the popup, but **the 🔔 stayed coloured**. Cause: the list was only redrawn by other events, so a 🔔 drawn while its reminder was still ahead never went grey when the time passed. **Fixed (build 2026-12-21b):** the 10-second reminder check redraws the list when any row's 🔔 state changes (`rmdSig`). Test added (fails without the fix).
+    - Phone (HTA Alarms 2026-12-21a): "the pop up never appeared" for **Test alarm in 1 min**. Being looked into.
 
 ---
 

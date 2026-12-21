@@ -448,7 +448,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-21a';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-21b';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -1800,7 +1800,7 @@ function addSubHTML(t, depth){
     <button class="addsub-ed" data-act="addsub-ed" title="Continue in the editor (date, notes)" aria-label="Continue in the editor">⤢</button></div>`;
 }
 function render(){
-  S.renderDay = today();
+  S.renderDay = today(); S.rmdSig = rmdSig();
   syncListsQuiet();
   $('#list-label').textContent = S.view === 'due' ? 'Today' : fname(S.list);
   $('#ver').textContent = BUILD;                     // R2-10: the build in the header; the version is in Settings
@@ -2781,6 +2781,7 @@ function rmdNext(t){                                   // { at: entry, past } fo
   const now = Date.now(), fut = v.find(e => remindMs(e) > now);
   return fut ? { at:fut, past:false } : { at:v[v.length - 1], past:true };
 }
+function rmdSig(){ let s = ''; for (const t of all()){ const n = rmdNext(t); if (n) s += t.id + (n.past ? '!' : ' ') + n.at + ','; } return s; }
 function rmdIcon(t){ const n = rmdNext(t); if (!n) return '';
   const when = whenText(remindMs(n.at));
   return n.past ? `<span class="rmd-ico rmd-past" data-act="rmd" role="button" tabindex="0" title="Reminder passed: ${esc(when)} — tap to answer it">🔔</span>`
@@ -2793,6 +2794,7 @@ function rmdPrune(){
 S.rmdQueue = [];
 async function remindTick(){
   if (!S.store || S.firstFill || S.tooNew) return;
+  if (S.rmdSig !== rmdSig() && !S.moving) render();                    // a 🔔 went grey (its time passed) or its next time changed
   const now = Date.now(), seen = ls.get(RMD_SEEN, {}), snz = ls.get(RMD_SNOOZE, {}); let snzDirty = false;
   for (const t of all()){
     if (!rmdRingable(t)) continue;

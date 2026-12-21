@@ -3006,6 +3006,20 @@ def test_r222_reminders(browser):
     check("✕ closes the popup without doing anything (file unchanged, no popup again on the next check)",
           page.locator("#modal .rmd-pop-text").count() == 0 and page.evaluate("() => __fget('call-insurance-agent.md').text") == before
           and (page.evaluate("() => __todo.remindTick()") or True) and page.wait_for_timeout(300) is None and page.locator("#modal .rmd-pop-text").count() == 0)
+    # Geoff's test (2026-12-21): the bell was drawn while the reminder was still ahead; its time passes, the popup's X
+    # closes it, and the bell must go grey without anything else redrawing the list
+    soon = page.evaluate("() => { const d = new Date(Date.now() + 2 * 60000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }")
+    set_remind("Call insurance agent about renewal", [soon], "")
+    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
+    was_ahead = ic.count() == 1 and "rmd-past" not in (ic.get_attribute("class") or "")
+    page.evaluate("() => { window.__realNow = Date.now; const r = Date.now; Date.now = () => r.call(Date) + 5 * 60000; }")
+    page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    page.click("#modal .rmd-pop-x"); page.wait_for_timeout(300)
+    page.evaluate("() => __todo.remindTick()"); page.wait_for_timeout(300)
+    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
+    check("a bell drawn before its time goes grey once the time passes (X on the popup, no other redraw)",
+          was_ahead and ic.count() == 1 and "rmd-past" in (ic.get_attribute("class") or ""))
+    page.evaluate("() => { Date.now = window.__realNow; }")
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     page.click("#modal [data-a=open]"); page.wait_for_timeout(300)
