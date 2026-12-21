@@ -1,14 +1,16 @@
-# HANDOFF — current state (updated 2026-11-15)
+# HANDOFF — current state (updated 2026-12-21)
 
 ## Read in this order
-1. `CLAUDE.md`: rules (incl. 13 one code path, 14 home↔work), file contract (**data format 4: folders**), code map, testing.
+1. `CLAUDE.md`: rules (incl. 13 one code path, 14 home↔work, 15 agent-access compatible), file contract (**data format 5: folders + reminders**), code map, testing.
 2. This file: the current state and what's next. **If you're the Claude Code session on Geoff's WORK PC, read "WORK PC — read this first" below.**
 3. `docs/specs/storage-spec.md`: the architecture (S-1 to S-12) and the MVP build plan + build log (S-9).
 4. `docs/specs/round-1-spec.md`: round-1 items (R1-4 text size, R1-12 phone list view, R1-13 home-screen app).
 5. Optional background: `private/` (only on Geoff's home PC; local and git-ignored).
 
 ## Current state
-**Latest (2026-11-15): R2-22 reminders built on a branch, not merged.**
+**Latest (2026-12-21): R2-22 reminders released.** `main` = **build 2026-12-21b** (data format 5): reminders in the task files, HTA's 12-hour picker, the in-app popup with ✕, and **HTA Alarms** (`android/`, APK from GitHub Actions, installed on Geoff's phone). Geoff's tests passed except step 13 (a repeating task, to do on real data). The real folder goes to format 5 with Geoff's first real reminder. **Work PC:** still on an older pack; it needs a new pack (`make_work_pack.py --release`) before it opens any format-5 folder (its own work folder stays at 4 until a reminder is added there). Open: R2-24 (decided, not approved), R2-17/18/19/20/21/9, the Feedback items, HTA Alarms' Samsung line text (approved, next HTA Alarms change).
+
+**Before (2026-11-15): R2-22 reminders built on a branch, not merged.**
 - Branch `claude/vibrant-mccarthy-dqcpgi` (an unattended cloud session, brief `docs/briefs/r2-22-build.md`). **Read `docs/briefs/r2-22-report.md` first**: what's built, what couldn't be verified, Geoff's steps, the data-format-5 rollout, open questions.
 - HTA build **2026-11-15a = data format 5** (`remind:`, `remind_text:`, editor Remind section, 🔔, in-app popup, Android handoff). A folder goes to format 5 only with its first reminder; **every device must run a format-5 build before that** (older builds open it read-only).
 - **HTA Alarms** (`android/`): the Kotlin app that speaks reminders on the phone. APKs come from GitHub Actions (`hta-alarms.yml`, signed with the repository secrets).

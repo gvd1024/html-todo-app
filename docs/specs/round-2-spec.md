@@ -35,7 +35,7 @@ Same as round 1:
 | R2-25 | Guidance file for other Claude surfaces in the task folder | **Built** (README + master copy + checker, 2026-12-12) · rename to `CLAUDE.md` waits for R2-24 | `README.md` in the task folder, master `docs/task-folder-README.md`; `tools/check_tasks.py`; one pointer line in each surface's instructions |
 | R2-24 | The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md` | **Decided** (2026-12-12), not approved for build | A + B: reserve the names in `slug()` (→ `readme-task.md`); one shared not-a-task list in `isTaskPath` and the tools |
 | R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
-| R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Built** (Phases 1–2, branch `claude/vibrant-mccarthy-dqcpgi`, build 2026-11-15a; not merged, not verified) | Data format 5 `remind:`/`remind_text:`; HTA Alarms (Kotlin, TTS); report `docs/briefs/r2-22-report.md` |
+| R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Built**, released 2026-12-21 (build 2026-12-21b on `main`); Geoff's phone and PC tests passed except step 13 (repeating task, on real data) | Data format 5 `remind:`/`remind_text:`; HTA Alarms (Kotlin, TTS); report `docs/briefs/r2-22-report.md` |
 | R2-21 | Home ↔ work: shuttle one package by email (two Claude instances) | Roles decided | git bundle + hand-off .md; no data; only home pushes |
 | R2-20 | Work PC: no Reconnect every start; sharing with coworkers | Open | Installed app from a web address keeps the folder (tested); stable address before sharing |
 | R2-19 | A way to hide the "Add subtask…" lines | Open | Show the line only on demand (recommended) |
@@ -1838,6 +1838,18 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 ---
 
+### Open questions answered, released (Geoff, 2026-12-21: "go with all your recommendations, release it now")
+1. **Repeating tasks:** Dismiss and Snooze stay on the device; the file keeps the reminder, which moves with the due date on check-off. Kept as built.
+2. **Reminders more than a day old** don't ring late (grey 🔔, "missed" on the phone). Kept.
+3. **Automatic handoff to HTA Alarms:** stays off by default (Settings switch; 📲 in the editor by hand).
+4. **HTA's popup on the phone** stays, next to HTA Alarms (a backup if HTA Alarms is asleep).
+5. **"Snooze until…"** (a time) vs **"Reschedule…"** (date and time) in HTA Alarms: kept.
+6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; build it the next time HTA Alarms changes for another reason.
+
+**Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). The guidance README is recopied into the task folder after Geoff sees the change. The real folder goes to format 5 with Geoff's first real reminder.
+
+---
+
 ## R2-23 — Cloud-agent access to HTA tasks (remote MCP connector)
 **Origin (2026-11-19):**
 - A Claude Duet instance, connected through Remote Control, asked for full create/read/update/delete access to Geoff's HTA tasks.
@@ -1985,6 +1997,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-21 | R2-22 | **Released** (merged to `main`, build 2026-12-21b). Open questions 1–5 answered as recommended (repeating Dismiss/Snooze on the device; 1-day late limit; automatic handoff off by default; popup kept on the phone; Snooze until / Reschedule split). Samsung line text approved for the next HTA Alarms change | Step 13 on real data; work PC needs a new pack before it opens a format-5 folder |
 | 2026-12-12 | R2-25 | **Built:** guidance `README.md` in the task folder, master `docs/task-folder-README.md`, `tools/check_tasks.py`; frontmatter of 11 real task files fixed by hand (4 quoted titles, 7 `completed:` dates) | Rename to `CLAUDE.md` after R2-24 |
 | 2026-12-12 | R2-24 | **Decided:** the app must never create `readme.md` / `claude.md` / `agents.md` and must skip all three (Part 1 A, Part 2 B: `AGENTS.md` added at Geoff's request) | Not approved for build |
 | 2026-11-25 | R2-23 | **Parked:** the cloud-agent connector plan (remote MCP on Cloudflare Workers) is kept in `r2-23-agent-access-plan.md`; Claude Duet is paid, so not worth it yet | Revisit with the plan's re-check list |
@@ -2043,6 +2056,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v64: R2-22 quick check passed (PC 2026-12-21b: the 🔔 goes grey after ✕; HTA Alarms 2026-12-21a rings); open questions answered; released to `main`.
 - 2026-12-21 — v63: R2-22 test results (Part C 11–15; 13 after release); HTA Alarms layout fix; ✕ on the popup and HTA's 12-hour date + time picker built (build 2026-12-21a).
 - 2026-12-21 — v62: R2-22 review fixes (5, with tests); Geoff's test results so far (Part B, Part C 8–10); requested adjustment: ✕ on the PC popup.
 - 2026-12-21 — v61: R2-22 × R2-25: `tools/check_tasks.py` accepts format 4 and 5 and checks `remind` / `remind_text` (real `YYYY-MM-DD HH:MM`, sorted flow list, key order, format 4 with reminders, BOM now a warning); the guidance master gets the reminder keys and a "Reminders" how-to (no hand-written reminders while `_todo.json` says 4; edit only the remind line). Recopy into the task folder when R2-22 is merged.
