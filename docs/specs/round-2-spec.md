@@ -1816,6 +1816,20 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 - **Status panel:** signed-in account (red when sign-in expired; alarms keep ringing), folder and format, last/next check, Check now, Test alarm in 1 minute, Settings (folder, check mode), the reminders (upcoming, snoozed, missed; tap → buttons), a green/red line with a button for notifications, exact alarms, full-screen alerts (Android 14+ `canUseFullScreenIntent`), battery optimization, Do Not Disturb vs. alarms, alarm volume, Samsung "Never sleeping apps" (not detectable: instructions + Samsung's battery screen, falling back to the app's settings), and the limits.
 - **CI:** `.github/workflows/hta-alarms.yml` builds and tests on every push touching `android/`; signs with the repository secrets (PKCS12, decoded to the runner's temp folder and deleted), checks the signature hash against Azure's, uploads `hta-alarms-<BUILD>.apk`. `web-tests.yml` runs the web suite.
 
+### Review fixes (home PC, 2026-12-21, `/code-review high`; each with a test that fails without it)
+1. **" #" inside a quoted value was cut as a comment** (HTA Alarms `Frontmatter.value`, HTA `rpValue`): `title: 'Call re: order #123'` fell back to the file name on the phone, and `remind_text: 'Take pill #2'` was ignored. Now a quote-aware `stripComment` / `rpStripComment` (same rules in both). New shared fixture `hash-in-quotes`.
+2. **Snooze "Tomorrow" crashed HTA Alarms on Android 10–13** (`LocalDate.ofInstant` exists only from API 34; minSdk 29): `LocalDateTime.ofInstant(…).toLocalDate()`. No other Java 9+ time calls found.
+3. **A popup answer could rewrite the whole file** when the line-level edit refuses (e.g. a remind list split over two lines): HTA now refuses with a toast, like HTA Alarms, instead of a full js-yaml rewrite.
+4. **A dismissed reminder could come back** through an open editor with unsaved edits (Save → Overwrite): the editor's Remind list follows a popup answer when it was untouched, and the conflict dialog lists Reminders and Reminder text.
+5. **Recycle moved only the parent's reminders:** every reopened family member's reminders now move by the same days (as Copy already did); Undo restores them.
+
+### Geoff's phone and PC test (2026-12-21, build 2026-11-15a)
+- **Part B (S23, Android 17):** the test alarm rang and spoke with Do Not Disturb on, off, and in silent mode; it stopped by itself after 3 minutes. Samsung "Never sleeping apps": HTA Alarms isn't offered there because it's already Unrestricted (fine).
+- **Part C steps 8–10:** a reminder set in HTA on the PC (test folder, OneDrive) reached HTA Alarms with Check now; ring, Dismiss, Snooze 10 min and Reschedule worked and showed on the PC.
+- **Adjustments requested (build after testing):**
+    - **PC popup: a ✕ at the top right** that closes the popup without doing anything (Geoff: "the pop up on the pc web app needs a way to close the pop up without doing anything").
+    - (Claude's suggestion, not yet approved) HTA Alarms' Samsung line: say that HTA Alarms missing from the "Never sleeping apps" + list means it's already Unrestricted.
+
 ---
 
 ## R2-23 — Cloud-agent access to HTA tasks (remote MCP connector)
@@ -2023,6 +2037,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v62: R2-22 review fixes (5, with tests); Geoff's test results so far (Part B, Part C 8–10); requested adjustment: ✕ on the PC popup.
 - 2026-12-21 — v61: R2-22 × R2-25: `tools/check_tasks.py` accepts format 4 and 5 and checks `remind` / `remind_text` (real `YYYY-MM-DD HH:MM`, sorted flow list, key order, format 4 with reminders, BOM now a warning); the guidance master gets the reminder keys and a "Reminders" how-to (no hand-written reminders while `_todo.json` says 4; edit only the remind line). Recopy into the task folder when R2-22 is merged.
 - 2026-12-21 — v60: merged `main` into the R2-22 branch (v58/v59 renumbered from v57/v58 so versions run in date order).
 - 2026-12-12 — v59: R2-24 (never create, always skip README.md / CLAUDE.md / AGENTS.md) added, Decided (A + B); R2-25 (guidance file for other Claude surfaces, frontmatter audit, check_tasks.py) added, Built.

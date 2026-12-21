@@ -1160,12 +1160,23 @@ function rpScalar(s){                                  // one YAML scalar token 
   if (/^[\[\]{}&*!|>%@`]/.test(s) || /: /.test(s)) return null;
   return { value:s, raw:s };
 }
+/* A trailing YAML comment removed: a # at the start or after a space/tab, outside quotes. A quote opens a quoted
+   token only at its start (nothing before it, or [ or ,), so "Geoff's # note" is plain text with a comment. */
+function rpStripComment(s){
+  let q = '', last = '';
+  for (let i = 0; i < s.length; i++){ const c = s[i];
+    if (q){ if (q === '"' && c === '\\'){ i++; continue; } if (c === q){ if (q === "'" && s[i + 1] === "'"){ i++; continue; } q = ''; } last = c; continue; }
+    if ((c === "'" || c === '"') && (last === '' || last === '[' || last === ',')){ q = c; last = c; continue; }
+    if (c === '#' && (i === 0 || s[i - 1] === ' ' || s[i - 1] === '\t')) return s.slice(0, i);
+    if (c !== ' ' && c !== '\t') last = c; }
+  return s;
+}
 function rpValue(first, cont){                         // the value of a key: its line + continuation lines → [{ value, raw }] or null
-  let v = first.replace(/(^|[ \t])#.*$/, '').trim();
+  let v = rpStripComment(first).trim();
   if (!v || v === '~' || v === 'null'){
     if (!cont.length) return [];
     const out = []; for (const l of cont){ const m = /^[ \t]*-(?:[ \t]+(.*))?$/.exec(l); if (!m) return null;
-      const x = rpScalar((m[1] || '').replace(/(^|[ \t])#.*$/, '')); if (!x) return null; out.push(x); }
+      const x = rpScalar(rpStripComment(m[1] || '')); if (!x) return null; out.push(x); }
     return out;
   }
   if (cont.length) return null;                        // a value on the key line plus more lines: not ours to touch
@@ -1194,7 +1205,7 @@ function remindPatch(text, entries){
   const eol = lines[0][1];
   const keys = [];                                     // top-level keys: { key, start, end (exclusive), value }
   for (let i = 1; i < close; i++){ const m = RP_KEY.exec(lines[i][0]); if (!m) continue;
-    const rest = lines[i][0].slice(m[0].length), emptyVal = !rest.replace(/(^|[ \t])#.*$/, '').trim();
+    const rest = lines[i][0].slice(m[0].length), emptyVal = !rpStripComment(rest).trim();
     let j = i + 1; while (j < close && lines[j][0] !== '' && (/^[ \t]/.test(lines[j][0]) || (emptyVal && /^-([ \t]|$)/.test(lines[j][0])))) j++;
     keys.push({ key:m[1], start:i, end:j, rest }); }
   const rk = keys.filter(k => k.key === 'remind'); if (rk.length > 1) return null;
@@ -1548,8 +1559,8 @@ function conflictCopyName(t){
   return f;
 }
 /* R2-8 Overwritten A: what differs between my version and theirs — due date first, then the other fields, then notes */
-const DIFF_FIELDS = [['due', 'Due date'], ['title', 'Title'], ['status', 'Status'], ['list', 'List'], ['prefix', 'Prefix'], ['repeat', 'Repeat'], ['collections', 'Collections']];
-function diffVal(t, k){ return k === 'collections' ? t.collections.join(', ') : k === 'prefix' ? prefixOf(t) : k === 'due' ? (t.due ? dueText(t.due) + (isYmd(t.due) ? ` (${t.due})` : '') : '') : String(t[k] || ''); }
+const DIFF_FIELDS = [['due', 'Due date'], ['title', 'Title'], ['status', 'Status'], ['list', 'List'], ['prefix', 'Prefix'], ['repeat', 'Repeat'], ['remind', 'Reminders'], ['remind_text', 'Reminder text'], ['collections', 'Collections']];
+function diffVal(t, k){ return k === 'remind' ? remindNorm(t.remind).join(', ') : k === 'collections' ? t.collections.join(', ') : k === 'prefix' ? prefixOf(t) : k === 'due' ? (t.due ? dueText(t.due) + (isYmd(t.due) ? ` (${t.due})` : '') : '') : String(t[k] || ''); }
 function taskDiff(mine, theirs){
   const rows = DIFF_FIELDS.filter(([k]) => diffVal(mine, k) !== diffVal(theirs, k)).map(([k, name]) => ({ k, name, a:diffVal(mine, k), b:diffVal(theirs, k) }));
   const trim = s => (s || '').replace(/\s+$/, '').replace(/^\n/, ''), ma = trim(mine.body), tb = trim(theirs.body);
@@ -2170,7 +2181,7 @@ async function recycleTask(t, r){
   const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))];
   const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind }));
   const next = nextDue(r, t.due);
-  t.remind = remindShift(t.remind, t.due, next);       // R2-22: the reminders move with the due date, keeping their time
+  for (const x of fam) x.remind = remindShift(x.remind, t.due, next);   // R2-22: the family's reminders move with the due date, keeping their time
   t.due = next;
   for (const x of fam){ x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); }
   render();
@@ -2764,12 +2775,17 @@ async function remindEdit(t0, edit){
     const t = get(id) || t0, list = edit([...(t.remind || [])]);
     if (!list) return 'gone';
     const text = t.raw != null ? remindPatch(t.raw, list) : null;
+    if (t.raw != null && text == null){                // the remind line is in a form only a person should change (like HTA Alarms' REFUSED)
+      toast('This reminder is written in a form HTA can\'t change safely. Open the task and fix the Remind line.'); return false; }
     const before = { remind:t.remind, version:t.version };
     t.remind = list;
     const ok = await saveTask(t, { text: text ?? undefined, conflict:'throw' }).catch(e => e);
     if (ok === true){
       const p = parseTask(t.file, t.raw, t.version); p.id = t.id;
-      if (S.editing === t.id && isDirty()){ p.diskChanged = true; $('#d-banner').classList.add('on'); S.tasks.set(t.id, p); }
+      if (S.editing === t.id && isDirty()){
+        p.diskChanged = true; $('#d-banner').classList.add('on'); S.tasks.set(t.id, p);
+        if (JSON.stringify(rmdDrawerList()) === JSON.stringify(before.remind || [])){ S.rmdList = [...p.remind]; rmdRender(); }   // reminders untouched in the editor: show the change, so Save can't bring a dismissed one back
+      }
       else { S.tasks.set(t.id, p); if (S.editing === t.id) fillDrawer(p); }
       render(); pokeAlarms(true); return true;
     }
@@ -3598,7 +3614,7 @@ function sampleFiles(){
 }
 
 /* ---------------- boot ---------------- */
-window.__todo = { CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
+window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
   openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeTask, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };

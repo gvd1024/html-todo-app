@@ -369,6 +369,29 @@
      "expect": "empty-list.1.md"
     }
    ]
+  },
+  {
+   "name": "hash-in-quotes",
+   "file": "hash-in-quotes.md",
+   "parsed": {
+    "id": "t-20261221-hash",
+    "title": "Call re: order #123",
+    "status": "open",
+    "due": "",
+    "remind": [
+     "2026-11-14 08:00",
+     "2026-11-14 09:00"
+    ],
+    "remind_text": "Take pill #2",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "remove",
+     "entry": "2026-11-14 08:00",
+     "expect": "hash-in-quotes.1.md"
+    }
+   ]
   }
  ]
 }

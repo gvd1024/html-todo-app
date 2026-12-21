@@ -2986,6 +2986,24 @@ def test_r222_reminders(browser):
     check("a reminder more than a day old doesn't pop up late (greyed 🔔 only; HTA Alarms: the same limit)", page.locator("#modal .rmd-pop-text").count() == 0
           and "rmd-past" in (row(page, "Call insurance agent about renewal").locator(".rmd-ico").get_attribute("class") or ""))
 
+    # review fix: a reminder answered while its task is open with unsaved edits never comes back through Save → Overwrite
+    page.evaluate("() => { const m = document.querySelector('#modal [data-a=dismiss]'); if (m) m.click(); }"); page.wait_for_timeout(300)
+    set_remind("Call insurance agent about renewal", [past], "")
+    row(page, "Call insurance agent about renewal").locator(".ttl").click(position={"x": 4, "y": 4})   # the left edge: not the 🔔
+    page.wait_for_selector("#drawer.open")
+    check("(setup) the editor shows the reminder", page.locator("#rmd-list .rmd-in").count() == 1)
+    page.fill("#f-title", "Call insurance agent about renewal (edited)")
+    page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    page.click("#modal [data-a=dismiss]"); page.wait_for_timeout(400)
+    check("open editor with unsaved edits: a popup Dismiss also leaves the editor's Remind list", page.locator("#rmd-list .rmd-in").count() == 0, page.locator("#rmd-list .rmd-in").count())
+    page.click("#d-saveclose"); page.wait_for_selector("#modal [data-a=over]", timeout=3000); page.click("#modal [data-a=over]"); page.wait_for_timeout(500)
+    txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
+    check("…Save → Overwrite keeps the edit and doesn't bring the dismissed reminder back", "(edited)" in txt and past not in txt and "remind" not in txt, txt)
+    page.evaluate("async () => { const t = __todo.all().find(x => x.title.endsWith('(edited)')); t.title = 'Call insurance agent about renewal'; await __todo.saveTask(t); __todo.render(); }")
+    r = page.evaluate("""() => { const T = __todo, a = { ...T.all()[0], remind:['2026-11-14 08:00'], remind_text:'x' }, b = { ...a, remind:[], remind_text:'' };
+      return T.taskDiff(a, b).map(d => d.name); }""")
+    check("the conflict dialog lists reminder differences (Reminders, Reminder text)", "Reminders" in r and "Reminder text" in r, r)
+
     # --- repeating tasks: shifts on Recycle and Copy; popup actions stay on this device ---
     r = page.evaluate("""async () => { const T = __todo, mk = async (title, fm) => { const t = T.all().find(x => x.title === title); Object.assign(t, fm); await T.saveTask(t); return t; };
       const d0 = '2026-11-10';
@@ -2994,6 +3012,13 @@ def test_r222_reminders(browser):
       const ra = T.all().find(x => x.title === 'Call insurance agent about renewal');
       return [ra.due, JSON.stringify(ra.remind), __fget('call-insurance-agent.md').text.includes('remind: [2026-11-10 20:00, 2026-11-11 08:00]')]; }""")
     check("Recycle: the reminders move with the due date (same days, same time)", r == ["2026-11-11", '["2026-11-11 08:00","2026-11-10 20:00"]', True], r)
+    r = page.evaluate("""async () => { const T = __todo; const p = T.all().find(x => x.title === 'Call insurance agent about renewal');
+      const kid = T.all().find(x => x.id !== p.id && !x.parent && x.status === 'open' && x.list === p.list && !T.all().some(y => y.parent === x.id));
+      kid.parent = p.id; kid.remind = ['2026-11-11 07:30']; await T.saveTask(kid);
+      await T.toggleDone(p); await new Promise(r => setTimeout(r, 400));
+      const k = T.get(kid.id), out = [T.get(p.id).due, JSON.stringify(k.remind), __fget(k.file).text.includes('remind: 2026-11-12 07:30')];
+      k.parent = ''; k.remind = []; await T.saveTask(k); return out; }""")
+    check("Recycle: a subtask's reminders move with the parent's due date too", r == ["2026-11-12", '["2026-11-12 07:30"]', True], r)
     r = page.evaluate("""async () => { const T = __todo; const t = T.all().find(x => x.title === 'Call insurance agent about renewal');
       Object.assign(t, { due:'2026-11-10', repeat:'weekly, keep copies, catch up', remind:['2026-11-10 08:00'] }); await T.saveTask(t);
       await T.toggleDone(t); await new Promise(r => setTimeout(r, 400));
@@ -3063,6 +3088,13 @@ def test_r222_reminders(browser):
     pg.click("#modal [data-a='s:1h']"); pg.wait_for_timeout(800)
     want = pg.evaluate("() => __todo.snoozeTo('1h', '')")
     check("OneDrive: Snooze writes only the remind line (flavor and order kept)", fg.files()["a.md"] == fm("t-a", "Alpha 2", f"remind: {want}\nflavor: x\n"), fg.files()["a.md"])
+    odd = fm("t-a", "Alpha 2", f"remind: [{past},\n  2031-01-01 09:00]\n# keep this comment\nflavor: 'x'\n")
+    fg.ext_edit("a.md", odd)
+    pg.evaluate("() => __todo.poll(true)"); pg.wait_for_timeout(400)
+    pg.evaluate("async () => { localStorage.removeItem('todo.remindSeen'); await __todo.remindTick(); }"); pg.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    pg.click("#modal [data-a=dismiss]"); pg.wait_for_timeout(800)
+    check("a remind line HTA can't edit line by line (a list over two lines): Dismiss refuses and the file stays byte for byte",
+          fg.files()["a.md"] == odd and "can't change safely" in pg.inner_text("#toast"), (fg.files()["a.md"], pg.inner_text("#toast")))
     check("R2-22 on OneDrive: never wrote without If-Match", not fg.violations, fg.violations[:3])
     check("R2-22 on OneDrive: no page errors", not errors and not errors2, (errors + errors2)[:3])
     ctx.close()

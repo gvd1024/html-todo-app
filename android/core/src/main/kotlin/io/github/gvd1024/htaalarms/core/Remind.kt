@@ -45,7 +45,7 @@ object Remind {
             "10m" -> format(LocalDateTime.ofInstant(base.plus(10, ChronoUnit.MINUTES), zone))
             "1h" -> format(LocalDateTime.ofInstant(base.plus(60, ChronoUnit.MINUTES), zone))
             "tomorrow" -> {
-                val today = LocalDate.ofInstant(now, zone)
+                val today = LocalDateTime.ofInstant(now, zone).toLocalDate()   // not LocalDate.ofInstant: Android has it only from API 34 (minSdk 29)
                 val tod = parse(entry)?.toLocalTime() ?: LocalDateTime.ofInstant(base, zone).toLocalTime()
                 format(LocalDateTime.of(today.plusDays(1), tod))
             }

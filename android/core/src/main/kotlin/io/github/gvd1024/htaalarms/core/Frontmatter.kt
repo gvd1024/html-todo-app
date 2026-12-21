@@ -19,8 +19,29 @@ object Frontmatter {
 
     private val KEY = Regex("^([A-Za-z_][A-Za-z0-9_-]*)[ \\t]*:(?:[ \\t]|$)")
     private val FENCE = Regex("^---[ \\t]*$")
-    private val COMMENT = Regex("(^|[ \\t])#.*$")
     private val BEFORE = listOf("id", "title", "status", "prefix", "collections", "parent", "order", "due")
+
+    /**
+     * A trailing YAML comment removed: a # at the start or after a space/tab, outside quotes. A quote opens a quoted
+     * token only at its start (nothing before it, or [ or ,), so "Geoff's # note" is plain text with a comment.
+     * The same as HTA's rpStripComment.
+     */
+    fun stripComment(s: String): String {
+        var q = 0.toChar(); var last = 0.toChar(); var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (q != 0.toChar()) {
+                if (q == '"' && c == '\\') { i += 2; continue }
+                if (c == q) { if (q == '\'' && i + 1 < s.length && s[i + 1] == '\'') { i += 2; continue }; q = 0.toChar() }
+                last = c; i++; continue
+            }
+            if ((c == '\'' || c == '"') && (last == 0.toChar() || last == '[' || last == ',')) { q = c; last = c; i++; continue }
+            if (c == '#' && (i == 0 || s[i - 1] == ' ' || s[i - 1] == '\t')) return s.substring(0, i)
+            if (c != ' ' && c != '\t') last = c
+            i++
+        }
+        return s
+    }
 
     /** The file's lines with their own terminators (\n or \r\n); the last one may have none. */
     fun lines(text: String): MutableList<Line> {
@@ -48,7 +69,7 @@ object Frontmatter {
         for (i in 1 until close) {
             val m = KEY.find(lines[i].text) ?: continue
             val rest = lines[i].text.substring(m.value.length)
-            val emptyVal = COMMENT.replace(rest, "").isBlank()
+            val emptyVal = stripComment(rest).isBlank()
             var j = i + 1
             while (j < close && lines[j].text.isNotEmpty() &&
                 (lines[j].text[0] == ' ' || lines[j].text[0] == '\t' || (emptyVal && Regex("^-([ \\t]|$)").containsMatchIn(lines[j].text)))) j++
@@ -94,13 +115,13 @@ object Frontmatter {
 
     /** The value of a key: its line's rest + continuation lines → tokens ([] = empty/null), or null (not ours to read). */
     fun value(first: String, cont: List<String>): List<Token>? {
-        val v = COMMENT.replace(first, "").trim()
+        val v = stripComment(first).trim()
         if (v.isEmpty() || v == "~" || v == "null") {
             if (cont.isEmpty()) return emptyList()
             val out = mutableListOf<Token>()
             for (l in cont) {
                 val m = Regex("^[ \\t]*-(?:[ \\t]+(.*))?$").find(l) ?: return null
-                out.add(scalar(COMMENT.replace(m.groupValues[1], "")) ?: return null)
+                out.add(scalar(stripComment(m.groupValues[1])) ?: return null)
             }
             return out
         }
