@@ -6,7 +6,10 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.view.View
+import android.view.WindowInsets
+import android.widget.ScrollView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,6 +25,19 @@ object Ui {
     fun dp(a: Activity, v: Int) = (v * a.resources.displayMetrics.density).toInt()
 
     fun column(a: Activity) = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(a, 16), dp(a, 12), dp(a, 16), dp(a, 24)) }
+    /** The screen: a scroll view around [box], padded for the status bar, the navigation bar and a camera cutout
+     *  (Android 15+ always draws apps edge to edge, so nothing else keeps the content out from under them). */
+    fun screen(a: Activity, box: View) = ScrollView(a).apply {
+        addView(box); clipToPadding = false
+        setOnApplyWindowInsetsListener { v, ins ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+            } else @Suppress("DEPRECATION") v.setPadding(ins.systemWindowInsetLeft, ins.systemWindowInsetTop, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+            ins
+        }
+    }
+
     fun row(a: Activity) = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(a, 4), 0, dp(a, 4)) }
 
     fun text(a: Activity, s: CharSequence, size: Float = 15f, color: Int? = null, bold: Boolean = false) = TextView(a).apply {

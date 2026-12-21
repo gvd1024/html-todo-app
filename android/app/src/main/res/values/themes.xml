@@ -2,5 +2,9 @@
 <resources>
     <style name="Theme.HtaAlarms" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowLightStatusBar">false</item>
+        <!-- no title bar: each screen shows its own heading. Android 15+ draws apps edge to edge, so the title bar
+             covered the top of the content (Geoff's test, 2026-12-21); Ui.screen pads for the status and nav bars. -->
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

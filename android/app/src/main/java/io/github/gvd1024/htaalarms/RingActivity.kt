@@ -3,7 +3,6 @@ package io.github.gvd1024.htaalarms
 import android.app.Activity
 import android.os.Bundle
 import android.view.WindowManager
-import android.widget.ScrollView
 
 /**
  * The ringing screen, over the lock screen (showWhenLocked + turnScreenOn in the manifest). Lists everything that
@@ -17,7 +16,7 @@ class RingActivity : Activity() {
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         box = Ui.column(this)
-        setContentView(ScrollView(this).apply { addView(box) })
+        setContentView(Ui.screen(this, box))
     }
 
     override fun onResume() { super.onResume(); refresh = { runOnUiThread { draw() } }; draw() }
@@ -32,16 +31,16 @@ class RingActivity : Activity() {
             box.addView(Ui.text(this, r.text, 28f, bold = true).apply { setPadding(0, Ui.dp(this@RingActivity, 16), 0, 0) })
             if (r.title != r.text) box.addView(Ui.text(this, r.title, 16f, Ui.MUTED))
             box.addView(Ui.text(this, (if (r.entry == "now") "" else Ui.nice(r.entry)) + RingService.lateText(r), 16f, if (r.late) Ui.WARN else Ui.MUTED))
-            val row1 = Ui.row(this)
-            row1.addView(Ui.weight(Ui.button(this, "Dismiss") { Ui.run(this, r.key, "dismiss", null) { draw() } }))
-            row1.addView(Ui.weight(Ui.button(this, "10 min") { Ui.run(this, r.key, "10m", null) { draw() } }))
-            row1.addView(Ui.weight(Ui.button(this, "1 hour") { Ui.run(this, r.key, "1h", null) { draw() } }))
-            box.addView(row1)
-            val row2 = Ui.row(this)
-            row2.addView(Ui.weight(Ui.button(this, "Tomorrow") { Ui.run(this, r.key, "tomorrow", null) { draw() } }))
-            row2.addView(Ui.weight(Ui.button(this, "Snooze until…") { Ui.pickTime(this) { t -> Ui.run(this, r.key, "at", t) { draw() } } }))
-            row2.addView(Ui.weight(Ui.button(this, "Reschedule…") { Ui.pickDateTime(this, r.entry) { t -> Ui.run(this, r.key, "at", t) { draw() } } }))
-            box.addView(row2)
+            // two buttons a row, so no label breaks mid-word ("Tomorr / ow" with three a row on the S23)
+            val buttons = listOf(
+                Ui.button(this, "Dismiss") { Ui.run(this, r.key, "dismiss", null) { draw() } },
+                Ui.button(this, "Snooze 10 min") { Ui.run(this, r.key, "10m", null) { draw() } },
+                Ui.button(this, "Snooze 1 hour") { Ui.run(this, r.key, "1h", null) { draw() } },
+                Ui.button(this, "Tomorrow") { Ui.run(this, r.key, "tomorrow", null) { draw() } },
+                Ui.button(this, "Snooze until…") { Ui.pickTime(this) { t -> Ui.run(this, r.key, "at", t) { draw() } } },
+                Ui.button(this, "Reschedule…") { Ui.pickDateTime(this, r.entry) { t -> Ui.run(this, r.key, "at", t) { draw() } } },
+            )
+            for (pair in buttons.chunked(2)) box.addView(Ui.row(this).apply { pair.forEach { addView(Ui.weight(it)) } })
         }
     }
 
