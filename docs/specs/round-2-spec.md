@@ -1834,7 +1834,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
     - (Claude's suggestion, not yet approved) HTA Alarms' Samsung line: say that HTA Alarms missing from the "Never sleeping apps" + list means it's already Unrestricted.
 - **Quick check of build 2026-12-21a (2026-12-21):**
     - PC: the ✕ closed the popup, but **the 🔔 stayed coloured**. Cause: the list was only redrawn by other events, so a 🔔 drawn while its reminder was still ahead never went grey when the time passed. **Fixed (build 2026-12-21b):** the 10-second reminder check redraws the list when any row's 🔔 state changes (`rmdSig`). Test added (fails without the fix).
-    - Phone (HTA Alarms 2026-12-21a): "the pop up never appeared" for **Test alarm in 1 min**. Being looked into.
+    - Phone (HTA Alarms 2026-12-21a): "the pop up never appeared" for **Test alarm in 1 min**. On a second try it worked; Geoff thinks an app was already open the first time (with the phone in use, Android shows only a banner instead of the ringing screen). Geoff watches for it in production. PC build 2026-12-21b checked: the 🔔 goes grey.
 
 ---
 
