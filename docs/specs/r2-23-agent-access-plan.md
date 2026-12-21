@@ -56,9 +56,9 @@ Contents:
 
 ### File format and safe-edit rules
 The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
-- **Frontmatter keys, in order:** `id, title, status (open|active|done|archived), prefix, collections, parent, order, due, repeat, series, completed, demoted_into`.
+- **Frontmatter keys, in order:** `id, title, status (open|active|done|archived), prefix, collections, parent, order, due, remind, remind_text, repeat, series, completed, demoted_into`.
 - **The folder is the list.** There's no `list:` key any more; never add one.
-- **`_todo.json`** = `{"format": 4, "folders": [...]}` plus any other keys it already has.
+- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}` plus any other keys it already has (5 once the folder has had a reminder).
 - **Not tasks:** names starting with `_` or `.`, `README.md`, and anything inside `.trash/`.
 - **Read right before writing** and write with `If-Match`. Keep the key order, unknown keys, line endings, and the body when only fields change.
 - **Create:**
@@ -73,8 +73,8 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
     - Add a `.json` sidecar (`path, id, title, due, parent, deletedAt, reason: deleted, by, device`).
     - Then delete the file, plus its subtasks, or ask first.
     - Or set `status: archived` instead of deleting.
-- **Format check:** if `_todo.json` `format` is greater than 4, stop writing.
-- **Coming (not live then):** data format 5 adds `remind:` / `remind_text:` (R2-22). Don't write those keys until it ships.
+- **Format check:** if `_todo.json` `format` is greater than 5, stop writing.
+- **Reminders (data format 5, live since 2026-12-21):** `remind:` (`YYYY-MM-DD HH:MM` local, or a sorted flow list) and `remind_text:`. Change only the `remind` line(s), never the rest of the file; never leave `remind:` empty; don't add reminders while `_todo.json` says 4.
 - **Real tasks are protected** (rule 10): show Geoff the changes first.
 
 ---
@@ -161,7 +161,7 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 | `hta_delete_task(id, with_subtasks?)` | trash copy + `.json` sidecar, then `DELETE` + `If-Match`. Refused if it has subtasks and `with_subtasks` isn't set |
 
 **Guards on every write:**
-- **Format guard:** read `_todo.json` first and refuse unless `format == 4` (or the format the build supports). A newer format makes the connector read-only on its own.
+- **Format guard:** read `_todo.json` first and refuse unless `format` is 4 or 5 (the formats the build supports). A newer format makes the connector read-only on its own.
 - **Key allowlist:** title, status, prefix, collections, order, due, parent (on create), and completed (through the complete tool).
     - **Never written:** `repeat`, `series`, `demoted_into`, `remind`, `remind_text`.
     - Unknown keys are kept, never set.
@@ -256,7 +256,7 @@ Steps 4–6 could run as an unattended cloud build, like R2-22 (a brief in `docs
 ## 7. Before restarting: re-check list
 Things that may have changed since 2026-11-25:
 - **The data format:**
-    - If R2-22 (format 5: `remind:` / `remind_text:`) or anything later shipped, update §2's rules, the key allowlist and the format guard.
+    - R2-22 (format 5: `remind:` / `remind_text:`) shipped on 2026-12-21; §2 and the format guard are updated, and `remind`/`remind_text` stay off the allowlist (a reminder tool would use the line-level edit and the shared fixtures). If anything later shipped, update §2's rules, the key allowlist and the format guard.
     - Re-read `CLAUDE.md` → "Task file contract".
 - **Claude custom connector requirements:** the transport, OAuth discovery, callback URLs, and which plans allow custom connectors.
 - **Cloudflare:**

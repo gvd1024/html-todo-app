@@ -35,7 +35,7 @@ Same as round 1:
 | R2-25 | Guidance file for other Claude surfaces in the task folder | **Built** (README + master copy + checker, 2026-12-12) · rename to `CLAUDE.md` waits for R2-24 | `README.md` in the task folder, master `docs/task-folder-README.md`; `tools/check_tasks.py`; one pointer line in each surface's instructions |
 | R2-24 | The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md` | **Decided** (2026-12-12), not approved for build | A + B: reserve the names in `slug()` (→ `readme-task.md`); one shared not-a-task list in `isTaskPath` and the tools |
 | R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
-| R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Approved for build** (Phases 1–2, cloud session) | Data format 5 `remind:`/`remind_text:`; PowerShell popup; Kotlin alarm app with text-to-speech |
+| R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Built**, released 2026-12-21 (build 2026-12-21b on `main`); Geoff's phone and PC tests passed except step 13 (repeating task, on real data) | Data format 5 `remind:`/`remind_text:`; HTA Alarms (Kotlin, TTS); report `docs/briefs/r2-22-report.md` |
 | R2-21 | Home ↔ work: shuttle one package by email (two Claude instances) | Roles decided | git bundle + hand-off .md; no data; only home pushes |
 | R2-20 | Work PC: no Reconnect every start; sharing with coworkers | Open | Installed app from a web address keeps the folder (tested); stable address before sharing |
 | R2-19 | A way to hide the "Add subtask…" lines | Open | Show the line only on demand (recommended) |
@@ -1793,7 +1793,60 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
     - Release APKs are signed by GitHub Actions from encrypted repo secrets that Geoff uploads.
 - **Build:** approved for an unattended cloud session (claude.ai/code), Phase 1 then Phase 2, on a branch. The brief is `docs/briefs/r2-22-build.md`, and the report goes to `docs/briefs/r2-22-report.md`.
 
-**Status:** Approved for build (2026-11-14), Phases 1–2. Phase 3 (PC popup) later.
+**Status:** **Built** (2026-11-15, unattended cloud session), Phases 1–2, on branch `claude/vibrant-mccarthy-dqcpgi`. Not merged; Geoff's phone and PC checks pending (steps in `docs/briefs/r2-22-report.md`). Phase 3 (PC popup) later.
+
+### Phase 1 — as built (HTA, build 2026-11-15a, data format 5)
+- **Data:** `remind:` (a string for one, a sorted flow list for several, `YYYY-MM-DD HH:MM` local) and `remind_text:`, right after `due`. Invalid values ⚠, kept untouched (an untouched value is written back exactly as read, even unsorted), never ring. A task without reminders never gains either key. js-yaml's CORE_SCHEMA keeps the value a string (tested). Files with a UTF-8 BOM are now read correctly and keep it.
+- **Format 5 bump:** `_todo.json` stays at 4 until the first `remind`/`remind_text` is written in that folder; then it's written as 5 **before** the task file. Never goes down. A format-4 folder opens normally; a format-6 one read-only. Demo data stays 4.
+- **Repeating (R2-1):** Recycle moves every entry by the days the due date moved (same time); Copy: the copy (and its subtask copies) get the moved entries, the completed original loses `remind`; no due date → unchanged. Undo restores them.
+- **Editor:** a Remind section under Due: datetime-local entries with ✕, quick picks (+ Add reminder = next full hour, In 1 hour, This evening 18:00 / Tomorrow 18:00 after 18:00, Tomorrow 09:00, At the due date 09:00 when there's a due date), Reminder text (placeholder: the title), the limits note (shown once there's a reminder), a warning for a time already passed and, off Android, for one under 15 minutes ahead.
+- **Rows:** 🔔 on open/active tasks with a reminder (tooltip: the next time); greyed when only past ones are left — tap it to answer.
+- **In-app popup:** every 10 s and on return to the app: due entries not yet shown on this device pop up (the text or the title, folder, due date, "late" when > 2 min past). Buttons: Snooze 10 min / 1 hour / Tomorrow / Pick…, Open task, Dismiss. Writes use the **line-level edit** (`remindPatch`, the contract shared with HTA Alarms) through `saveTask` (If-Match; a 412 re-reads and tries once more; an entry already gone → "already changed elsewhere", nothing written). `localStorage` `todo.remindSeen` (claim, then check after 150 ms) keeps two tabs from both showing it.
+- **Repeating tasks in the popup** (decision taken in the build, see the report's open questions): Dismiss and Snooze stay on this device (`todo.remindSnooze`); the file isn't changed, so the daily reminder isn't lost after one Dismiss.
+- **Handoff to HTA Alarms (Android):** `intent://sync#Intent;scheme=htaalarms;package=io.github.gvd1024.htaalarms;S.browser_fallback_url=<this page>#no-hta-alarms;end`. A "📲 Send to HTA Alarms now" button in the Remind section (Android only); automatic after each reminder change only when Settings → "Tell HTA Alarms right away" is on (off by default). Not installed → Chrome goes to the fallback, a same-page `#` jump that shows a note. **Not verified on a phone** (Chrome needs a recent tap; see the report).
+- **Tests:** full suite 850 passed on GitHub's runner; group `r222` (114 checks): the shared fixtures byte for byte, parse/serialize, key order, the editor, the popup (dismiss, snooze, pick, open, no double fire across tabs, reload), done never rings, Recycle/Copy/no-due, the format bump order and once-only, OneDrive If-Match, a 412 with the entry gone, a local folder (CRLF, unknown key), the Android link.
+
+### Phase 2 — as built (HTA Alarms, `android/`)
+- **Project:** Gradle 9.8.2 (Kotlin DSL), AGP 9.4.1 (built-in Kotlin), Kotlin 2.4.21, compileSdk/targetSdk 37 (Android 17), minSdk 29. Dependencies: MSAL 8.7.0 only (plus `org.json`, built into Android). No analytics. `core/` = plain Kotlin with the contract and the math (JUnit tests); `app/` = the Android parts.
+- **Sign-in:** MSAL single-account, the HTA registration, redirect `msauth://io.github.gvd1024.htaalarms/aJ6Exuuw7N1kKUzxtANItriZ0Vw%3D`. Tokens stay in MSAL's cache; never logged.
+- **Checker:** at the next :00/:15/:30/:45 (`setExactAndAllowWhileIdle`; battery mode = a 10-minute window), plus app open, boot, time/time-zone change, app update and the `htaalarms://sync` handoff (an invisible screen that starts a check and closes). Graph folder delta; folders tracked by id (a renamed folder re-paths its files); one level deep; `.`/`_` names, `.trash`, `README.md` skipped. A file is downloaded only when its cTag changed; a big first read is done in parts (18 s per background check, 90 s with the app open, progress saved, a follow-up check a minute later). `_todo.json`'s format is read: above 5, buttons only change the phone.
+- **Alarms:** one `setAlarmClock` per (task, entry), stable request codes (freed when gone). A reminder found past and not yet rung here rings at once ("late" after 2 min). Permission: `USE_EXACT_ALARM` (Android 13+, granted at install for alarm-clock apps, can't be revoked; `SCHEDULE_EXACT_ALARM` only for Android 12).
+- **Ringing:** a foreground service (type **mediaPlayback**: audible playback the user expects; `shortService` times out at 3 minutes and `specialUse` is for Play review) speaks the text with TextToSpeech on the alarm stream (`USAGE_ALARM`, audio focus, a 3.5-minute wake lock), pauses 4 s, repeats for 3 minutes, then posts a persistent "Missed: …" notification for each (tap → the app with that reminder's buttons). The full-screen notification (category ALARM) opens the ringing screen over the lock screen (`showWhenLocked`, `turnScreenOn`); several at once are spoken in turn and listed together.
+- **Buttons:** Dismiss · Snooze 10 min / 1 hour / tomorrow (same time) / until… (time) · Reschedule… (date + time). Not repeating: written back line by line with If-Match (`WriteBack.edit`: re-download with the eTag, edit only the remind line, PUT; 412 → re-read once; entry gone or task done/deleted → just stop). Repeating, offline, signed out, or a newer folder format: kept on the phone and said so.
+- **Status panel:** signed-in account (red when sign-in expired; alarms keep ringing), folder and format, last/next check, Check now, Test alarm in 1 minute, Settings (folder, check mode), the reminders (upcoming, snoozed, missed; tap → buttons), a green/red line with a button for notifications, exact alarms, full-screen alerts (Android 14+ `canUseFullScreenIntent`), battery optimization, Do Not Disturb vs. alarms, alarm volume, Samsung "Never sleeping apps" (not detectable: instructions + Samsung's battery screen, falling back to the app's settings), and the limits.
+- **CI:** `.github/workflows/hta-alarms.yml` builds and tests on every push touching `android/`; signs with the repository secrets (PKCS12, decoded to the runner's temp folder and deleted), checks the signature hash against Azure's, uploads `hta-alarms-<BUILD>.apk`. `web-tests.yml` runs the web suite.
+
+### Review fixes (home PC, 2026-12-21, `/code-review high`; each with a test that fails without it)
+1. **" #" inside a quoted value was cut as a comment** (HTA Alarms `Frontmatter.value`, HTA `rpValue`): `title: 'Call re: order #123'` fell back to the file name on the phone, and `remind_text: 'Take pill #2'` was ignored. Now a quote-aware `stripComment` / `rpStripComment` (same rules in both). New shared fixture `hash-in-quotes`.
+2. **Snooze "Tomorrow" crashed HTA Alarms on Android 10–13** (`LocalDate.ofInstant` exists only from API 34; minSdk 29): `LocalDateTime.ofInstant(…).toLocalDate()`. No other Java 9+ time calls found.
+3. **A popup answer could rewrite the whole file** when the line-level edit refuses (e.g. a remind list split over two lines): HTA now refuses with a toast, like HTA Alarms, instead of a full js-yaml rewrite.
+4. **A dismissed reminder could come back** through an open editor with unsaved edits (Save → Overwrite): the editor's Remind list follows a popup answer when it was untouched, and the conflict dialog lists Reminders and Reminder text.
+5. **Recycle moved only the parent's reminders:** every reopened family member's reminders now move by the same days (as Copy already did); Undo restores them.
+
+### Geoff's phone and PC test (2026-12-21, build 2026-11-15a)
+- **Part B (S23, Android 17):** the test alarm rang and spoke with Do Not Disturb on, off, and in silent mode; it stopped by itself after 3 minutes. Samsung "Never sleeping apps": HTA Alarms isn't offered there because it's already Unrestricted (fine).
+- **Part C steps 8–10:** a reminder set in HTA on the PC (test folder, OneDrive) reached HTA Alarms with Check now; ring, Dismiss, Snooze 10 min and Reschedule worked and showed on the PC.
+- **Part C steps 11, 12, 14, 15:** two reminders on one task, a reminder < 15 min ahead (warning; rang late, marked late), the PC popup alongside the phone, and airplane mode all passed. **Step 13 (repeating task)** Geoff tests after the production release.
+- **Found in the test:** HTA Alarms' ringing screen hid its top lines under the title bar (Android 15+ edge to edge) and broke "Tomorrow" / "Reschedule…" mid-word. **Fixed:** no title bar, content padded for the system bars, answer buttons two a row (needs a look on the phone).
+- **Adjustments requested and built (build 2026-12-21a):**
+    - **PC popup: a ✕ at the top right** that closes the popup without doing anything (Geoff: "the pop up on the pc web app needs a way to close the pop up without doing anything"). The reminder stays; its 🔔 turns grey to answer later, and it doesn't pop up again.
+    - **HTA's own date + time picker with Cancel / OK** (Geoff: "it needs some way to save & cancel the ui … Can you make the HTA reminder pop up look the same", i.e. like Android's calendar + round clock). **12-hour with AM/PM** (Geoff, 2026-12-21). A month calendar (‹ ›, Cancel / Next), then a round clock: tap the hour, then the minutes (5-minute steps, −1 / +1), AM / PM, ‹ Date / Cancel / OK. Used by the editor's entries, "+ Add reminder…" (Cancel adds nothing) and the popup's "Pick…". The same on phone and PC. Quick-pick labels in 12-hour form ("Tomorrow 9:00 AM").
+    - (Claude's suggestion, not yet approved) HTA Alarms' Samsung line: say that HTA Alarms missing from the "Never sleeping apps" + list means it's already Unrestricted.
+- **Quick check of build 2026-12-21a (2026-12-21):**
+    - PC: the ✕ closed the popup, but **the 🔔 stayed coloured**. Cause: the list was only redrawn by other events, so a 🔔 drawn while its reminder was still ahead never went grey when the time passed. **Fixed (build 2026-12-21b):** the 10-second reminder check redraws the list when any row's 🔔 state changes (`rmdSig`). Test added (fails without the fix).
+    - Phone (HTA Alarms 2026-12-21a): "the pop up never appeared" for **Test alarm in 1 min**. On a second try it worked; Geoff thinks an app was already open the first time (with the phone in use, Android shows only a banner instead of the ringing screen). Geoff watches for it in production. PC build 2026-12-21b checked: the 🔔 goes grey.
+
+---
+
+### Open questions answered, released (Geoff, 2026-12-21: "go with all your recommendations, release it now")
+1. **Repeating tasks:** Dismiss and Snooze stay on the device; the file keeps the reminder, which moves with the due date on check-off. Kept as built.
+2. **Reminders more than a day old** don't ring late (grey 🔔, "missed" on the phone). Kept.
+3. **Automatic handoff to HTA Alarms:** stays off by default (Settings switch; 📲 in the editor by hand).
+4. **HTA's popup on the phone** stays, next to HTA Alarms (a backup if HTA Alarms is asleep).
+5. **"Snooze until…"** (a time) vs **"Reschedule…"** (date and time) in HTA Alarms: kept.
+6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; build it the next time HTA Alarms changes for another reason.
+
+**Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). The guidance README is recopied into the task folder after Geoff sees the change. The real folder goes to format 5 with Geoff's first real reminder.
 
 ---
 
@@ -1870,6 +1923,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 2. **Geoff:** rename `README.md` → `CLAUDE.md` once R2-24 is live on every device; then update the master's wording and the checker.
 3. **Open:** the work pack could carry the master so the work task folder gets the same file (it holds no data).
 4. **Standing:** every task-contract change also updates the master and the folder copies (added to CLAUDE.md rule 15).
+5. **R2-22 (2026-12-21, on the R2-22 branch):** master and checker updated for reminders (format 5). **Copy the master into the task folder as part of the R2-22 merge**, not before (the live app is still format 4).
 
 **R2-23 impact:** none on the data. The README restates the contract in short form; keep it in step with the plan's §2.
 
@@ -1943,9 +1997,11 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-21 | R2-22 | **Released** (merged to `main`, build 2026-12-21b). Open questions 1–5 answered as recommended (repeating Dismiss/Snooze on the device; 1-day late limit; automatic handoff off by default; popup kept on the phone; Snooze until / Reschedule split). Samsung line text approved for the next HTA Alarms change | Step 13 on real data; work PC needs a new pack before it opens a format-5 folder |
 | 2026-12-12 | R2-25 | **Built:** guidance `README.md` in the task folder, master `docs/task-folder-README.md`, `tools/check_tasks.py`; frontmatter of 11 real task files fixed by hand (4 quoted titles, 7 `completed:` dates) | Rename to `CLAUDE.md` after R2-24 |
 | 2026-12-12 | R2-24 | **Decided:** the app must never create `readme.md` / `claude.md` / `agents.md` and must skip all three (Part 1 A, Part 2 B: `AGENTS.md` added at Geoff's request) | Not approved for build |
 | 2026-11-25 | R2-23 | **Parked:** the cloud-agent connector plan (remote MCP on Cloudflare Workers) is kept in `r2-23-agent-access-plan.md`; Claude Duet is paid, so not worth it yet | Revisit with the plan's re-check list |
+| 2026-11-15 | R2-22 | **Built** Phases 1–2 (unattended cloud session, branch `claude/vibrant-mccarthy-dqcpgi`, build 2026-11-15a). Decided in the build: `_todo.json` goes to 5 only with a folder's first reminder; a repeating task's Dismiss/Snooze stay on the device (the file keeps its schedule); the Android handoff is a button, automatic only when switched on in Settings; FGS type mediaPlayback | Geoff to confirm the repeating-task rule; phone and PC checks pending |
 | 2026-11-14 | R2-22 | **Approved for build** (Phases 1–2): several reminders per task; snooze 10 min / 1 h / tomorrow / custom; 3 min of speaking; reminders follow repeating tasks; package io.github.gvd1024.htaalarms; unattended cloud build per docs/briefs/r2-22-build.md | Phase 3 (PC popup) later |
 | 2026-11-13 | R2-22 | **Design decided:** PC = always-on-top PowerShell popup (Dismiss/Snooze/Reschedule); phone = separate Kotlin app "HTA Alarms" scheduling real alarms and speaking the reminder text (TTS); no voice recordings; alarms not shown in the Clock app | Not approved for build |
 | 2026-11-12 | R2-5 | **Verified:** live on main (2026-11-11a), real folder converted, PC and phone checked | Branch `r2-5-folders` merged (deletion pending Geoff) |
@@ -2000,8 +2056,14 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
-- 2026-12-12 — v58: R2-24 (never create, always skip README.md / CLAUDE.md / AGENTS.md) added, Decided (A + B); R2-25 (guidance file for other Claude surfaces, frontmatter audit, check_tasks.py) added, Built.
-- 2026-11-25 — v57: R2-23 (cloud-agent access via a remote MCP connector) added and parked; full plan in `r2-23-agent-access-plan.md`.
+- 2026-12-21 — v64: R2-22 quick check passed (PC 2026-12-21b: the 🔔 goes grey after ✕; HTA Alarms 2026-12-21a rings); open questions answered; released to `main`.
+- 2026-12-21 — v63: R2-22 test results (Part C 11–15; 13 after release); HTA Alarms layout fix; ✕ on the popup and HTA's 12-hour date + time picker built (build 2026-12-21a).
+- 2026-12-21 — v62: R2-22 review fixes (5, with tests); Geoff's test results so far (Part B, Part C 8–10); requested adjustment: ✕ on the PC popup.
+- 2026-12-21 — v61: R2-22 × R2-25: `tools/check_tasks.py` accepts format 4 and 5 and checks `remind` / `remind_text` (real `YYYY-MM-DD HH:MM`, sorted flow list, key order, format 4 with reminders, BOM now a warning); the guidance master gets the reminder keys and a "Reminders" how-to (no hand-written reminders while `_todo.json` says 4; edit only the remind line). Recopy into the task folder when R2-22 is merged.
+- 2026-12-21 — v60: merged `main` into the R2-22 branch (v58/v59 renumbered from v57/v58 so versions run in date order).
+- 2026-12-12 — v59: R2-24 (never create, always skip README.md / CLAUDE.md / AGENTS.md) added, Decided (A + B); R2-25 (guidance file for other Claude surfaces, frontmatter audit, check_tasks.py) added, Built.
+- 2026-11-25 — v58: R2-23 (cloud-agent access via a remote MCP connector) added and parked; full plan in `r2-23-agent-access-plan.md`.
+- 2026-11-15 — v57: R2-22 Phases 1–2 built (as-built sections, decision log).
 - 2026-11-14 — v56: R2-22 decisions; approved for build (Phases 1–2); build brief added.
 - 2026-11-13 — v55: R2-22 edits from Geoff (remind_text wording, PC every 15 min adjustable, phone checks on the quarter hours, limits shown in the UI, phone first); effort and blockers added.
 - 2026-11-13 — v54: R2-22 (reminders: PC popup, HTA Alarms on the phone) added, design decided.
