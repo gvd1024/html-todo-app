@@ -1,4 +1,4 @@
-"""Check a task folder against the task file contract (CLAUDE.md, "Task file contract", data format 4). Read-only.
+"""Check a task folder against the task file contract (CLAUDE.md, "Task file contract", data formats 4 and 5). Read-only.
 
 Run it after any Claude (chat, Cowork, Code) or person edits task files outside the app:
 
@@ -21,10 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 JSYAML = ROOT / "app" / "vendor" / "js-yaml.min.js"
 MASTER_README = ROOT / "docs" / "task-folder-README.md"   # the guidance file every task folder carries as README.md
 FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTML-ToDo-App")
-DATA_FORMAT = 4
+DATA_FORMATS = (4, 5)     # 4 = folders (R2-5); 5 = 4 + reminders (R2-22), set by the folder's first reminder
 MAX_DEPTH = 1
-KNOWN = ['id', 'title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'repeat', 'series', 'completed',
-         'demoted_into']
+KNOWN = ['id', 'title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'remind', 'remind_text', 'repeat',
+         'series', 'completed', 'demoted_into']
 STATUSES = ['open', 'active', 'done', 'archived']
 PREFIXES = ['checkbox', 'bullet', 'none']
 FM_RE = re.compile(r'^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)')   # the app's parseTask() pattern
@@ -122,6 +122,12 @@ def off_schedule(r, due):
     return None
 
 
+def remind_ok(s):
+    """The app's isRemind(): 'YYYY-MM-DD HH:MM', a real date, 24-hour local time."""
+    m = re.fullmatch(r'(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})', s) if isinstance(s, str) else None
+    return bool(m) and ymd(m[1]) is not None and int(m[2]) < 24 and int(m[3]) < 60
+
+
 def is_hidden(seg):
     return seg.startswith(('.', '_'))
 
@@ -138,15 +144,16 @@ def main():
     def add(p, level, msg): found[p].append((level, msg))
 
     # ---- the folder itself ----
-    cfg_folders = None
+    cfg_folders, cfg_format = None, None
     cfg_path = folder / '_todo.json'
     if not cfg_path.exists():
         add('_todo.json', 'WARN', 'missing (the app creates it; folder order is lost)')
     else:
         try:
             cfg = json.loads(cfg_path.read_text(encoding='utf-8-sig'))
-            if cfg.get('format') != DATA_FORMAT:
-                add('_todo.json', 'ERROR', f'format is {cfg.get("format")!r}, expected {DATA_FORMAT}')
+            cfg_format = cfg.get('format')
+            if cfg_format not in DATA_FORMATS:
+                add('_todo.json', 'ERROR', f'format is {cfg_format!r}, expected one of ' + ', '.join(map(str, DATA_FORMATS)))
             cfg_folders = cfg.get('folders')
             if not isinstance(cfg_folders, list):
                 add('_todo.json', 'WARN', 'no "folders" list'); cfg_folders = None
@@ -179,7 +186,7 @@ def main():
             continue
         raw = f.read_bytes()
         tasks.append({'p': rel, 'dir': '/'.join(segs[:-1]), 'raw': raw, 'fm': {}})
-        text = raw.decode('utf-8', 'replace').replace('\r\n', '\n')
+        text = raw.decode('utf-8', 'replace').replace('\r\n', '\n').removeprefix('\ufeff')
         m = FM_RE.match(text)
         if m:
             texts[rel] = m[1]
@@ -212,7 +219,8 @@ def main():
     for t in tasks:
         p, raw = t['p'], t['raw']
         if raw.startswith(b'\xef\xbb\xbf'):
-            add(p, 'ERROR', 'starts with a byte-order mark (BOM): the app does not see the frontmatter'); continue
+            add(p, 'WARN', 'starts with a byte-order mark (BOM): builds before 2026-11-15a do not see its frontmatter '
+                           '(save as UTF-8 without BOM)')
         try:
             raw.decode('utf-8')
         except UnicodeDecodeError:
@@ -281,6 +289,40 @@ def main():
                 add(p, 'WARN', 'done but still has repeat: (a finished task or kept copy loses repeat:)')
             elif ymd(fm.get('due')) and (why := off_schedule(r, ymd(fm['due']))):
                 add(p, 'info', f'due {fm["due"]} is off its schedule: {why} (fine if moved on purpose)')
+
+        # reminders (R2-22, data format 5)
+        if 'remind' in fm:
+            v = fm['remind']
+            line = re.search(r'^remind[ \t]*:[ \t]*(.*)$', texts[p], re.M)
+            vals = v if isinstance(v, list) else [] if v in (None, '') else [v]
+            if not vals:
+                add(p, 'WARN', 'empty remind: (no reminders = no remind line at all)')
+            for e in vals:
+                if not remind_ok(e):
+                    add(p, 'ERROR', f'remind {e!r} is not a real "YYYY-MM-DD HH:MM" (24-hour local time): it never rings')
+            if isinstance(v, list):
+                if line and not line[1].lstrip().startswith('['):
+                    add(p, 'WARN', 'several reminders must be one flow list on the remind line, e.g. remind: [a, b]')
+                if [str(e) for e in v] != sorted(set(str(e) for e in v)):
+                    add(p, 'WARN', 'remind list is not sorted, or has duplicates')
+            if cfg_format == 4 and vals:
+                add(p, 'WARN', '_todo.json still says format 4 but this task has reminders (the app writes 5 first)')
+            if st in ('done', 'archived') and vals:
+                add(p, 'info', f'remind on a {st} task: it never rings')
+            elif st in ('open', 'active'):
+                now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+                past = [e for e in vals if remind_ok(e) and e < now]
+                if past:
+                    add(p, 'info', 'reminder in the past, not answered yet: ' + ', '.join(past))
+        if 'remind_text' in fm:
+            if not isinstance(fm['remind_text'], str):
+                add(p, 'WARN', f'remind_text {fm["remind_text"]!r} is not plain text: quote it')
+            elif not fm['remind_text'].strip():
+                add(p, 'info', 'empty remind_text: (leave the line out; the title is spoken)')
+            if 'remind' not in fm:
+                add(p, 'info', 'remind_text without remind: (nothing to ring)')
+            if cfg_format == 4:
+                add(p, 'WARN', '_todo.json still says format 4 but this task has remind_text (the app writes 5 first)')
 
     # ---- across files ----
     ids = defaultdict(list)

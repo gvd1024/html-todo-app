@@ -1891,6 +1891,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 2. **Geoff:** rename `README.md` → `CLAUDE.md` once R2-24 is live on every device; then update the master's wording and the checker.
 3. **Open:** the work pack could carry the master so the work task folder gets the same file (it holds no data).
 4. **Standing:** every task-contract change also updates the master and the folder copies (added to CLAUDE.md rule 15).
+5. **R2-22 (2026-12-21, on the R2-22 branch):** master and checker updated for reminders (format 5). **Copy the master into the task folder as part of the R2-22 merge**, not before (the live app is still format 4).
 
 **R2-23 impact:** none on the data. The README restates the contract in short form; keep it in step with the plan's §2.
 
@@ -2022,6 +2023,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v61: R2-22 × R2-25: `tools/check_tasks.py` accepts format 4 and 5 and checks `remind` / `remind_text` (real `YYYY-MM-DD HH:MM`, sorted flow list, key order, format 4 with reminders, BOM now a warning); the guidance master gets the reminder keys and a "Reminders" how-to (no hand-written reminders while `_todo.json` says 4; edit only the remind line). Recopy into the task folder when R2-22 is merged.
 - 2026-12-21 — v60: merged `main` into the R2-22 branch (v58/v59 renumbered from v57/v58 so versions run in date order).
 - 2026-12-12 — v59: R2-24 (never create, always skip README.md / CLAUDE.md / AGENTS.md) added, Decided (A + B); R2-25 (guidance file for other Claude surfaces, frontmatter audit, check_tasks.py) added, Built.
 - 2026-11-25 — v58: R2-23 (cloud-agent access via a remote MCP connector) added and parked; full plan in `r2-23-agent-access-plan.md`.
