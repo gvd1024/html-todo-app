@@ -169,6 +169,37 @@ main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 .rmd-pop-late{color:var(--warn);font-weight:700}
 .rmd-pop-snz{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .rmd-pop-snz button{flex:1 1 30%;min-height:calc(40px*var(--z))}
+.rmd-pop-x{position:absolute;top:10px;right:10px;border:0;background:none;color:var(--muted);font-size:calc(18px*var(--z));min-width:calc(40px*var(--z));min-height:calc(40px*var(--z));padding:0}
+.rmd-pop-x:hover{color:var(--text)}
+.rmd-pop{position:relative} .rmd-pop h3{padding-right:44px}
+.rmd-in{flex:1;min-width:0;min-height:calc(36px*var(--z));text-align:left}
+/* R2-22 date + time picker (rpk-: unique to the app) */
+#rpk-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:60}
+#rpk-bg.on{display:flex}
+#rpk{background:var(--panel);border-radius:16px;width:min(360px,94vw);max-height:94vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5);color:var(--text)}
+.rpk-head{background:var(--card);padding:14px 18px;border-radius:16px 16px 0 0}
+.rpk-year{color:var(--muted);font-size:calc(14px*var(--z))}
+.rpk-big{font-size:calc(26px*var(--z));font-weight:600;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.rpk-big button{border:0;background:none;color:var(--muted);font:inherit;padding:0 2px;min-height:0}
+.rpk-big button.rpk-on{color:var(--text)}
+.rpk-ap{display:inline-flex;flex-direction:column;margin-left:10px;gap:2px}
+.rpk-ap button{font-size:calc(13px*var(--z));font-weight:600;padding:2px 8px;min-height:0;border-radius:6px}
+.rpk-ap button.rpk-on{background:var(--accent-strong);color:var(--accent-ink);border-color:var(--accent-strong)}
+.rpk-body{padding:10px 14px}
+.rpk-nav{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+.rpk-nav button{border:0;background:none;color:var(--text);font-size:calc(20px*var(--z));min-width:44px;min-height:44px}
+.rpk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.rpk-dow{color:var(--muted);font-size:calc(12px*var(--z));padding:6px 0}
+.rpk-day{border:0;background:none;color:var(--text);border-radius:50%;aspect-ratio:1;min-height:0;padding:0;font-size:calc(14px*var(--z))}
+.rpk-day.rpk-today{color:var(--accent)} .rpk-day.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-dial{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:8px auto;border-radius:50%;background:var(--card)}
+.rpk-dial button{position:absolute;transform:translate(-50%,-50%);width:15%;aspect-ratio:1;border-radius:50%;border:0;background:none;color:var(--text);padding:0;min-height:0;font-size:calc(15px*var(--z))}
+.rpk-dial button.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--accent)}
+.rpk-fine{display:flex;justify-content:center;gap:8px}
+.rpk-fine button{min-height:calc(34px*var(--z));padding:0 12px}
+.rpk-btns{display:flex;justify-content:flex-end;gap:8px;padding:8px 14px 14px}
+.rpk-btns .rpk-back{margin-right:auto}
 #f-due-clear{flex:0 0 auto;padding:0 10px}
 .qbtn::after,.badge::after{content:"";position:absolute;left:0;right:0;top:calc(-6px*var(--z));bottom:calc(-6px*var(--z))}
 .badge::after{top:calc(-7px*var(--z));bottom:calc(-7px*var(--z))}
@@ -397,6 +428,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
 </aside>
 
 <div id="modal-bg"><div id="modal" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="rpk-bg"><div id="rpk" role="dialog" aria-modal="true" aria-label="Pick a date and time" tabindex="-1"></div></div>
 <div id="pop"></div>
 <div id="toast"></div>
 <div id="drag-hint"></div>
@@ -416,7 +448,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-11-15a';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-21a';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -2606,21 +2638,79 @@ function updateSnapshotField(k, v){ if (!S.snapshot) return; const f = JSON.pars
 /* R2-13: ✕ clears the due date (Android's date picker has no Clear); saved with Save as usual */
 function dueClearUI(){ $('#f-due-clear').hidden = !$('#f-due').value; }
 $('#f-due-clear').onclick = () => { const f = $('#f-due'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true })); $('#f-title').focus({ preventScroll:true }); };
+/* ---------------- R2-22: HTA's date + time picker (Geoff, 2026-12-21) ----------------
+   The same on phone and PC, like Android's: a month calendar (Cancel / Next), then a round 12-hour clock: tap the
+   hour, then the minutes (5-minute steps, −1 / +1 for the rest), AM / PM (Back / Cancel / OK). Nothing is changed
+   until OK. → 'YYYY-MM-DD HH:MM', or null when cancelled. */
+const RPK_MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const hm12 = hm => { const [h, m] = String(hm).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+function pickWhen(start){
+  return new Promise(resolve => {
+    const s0 = isRemind(start) ? start : remindAt(Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
+    let { d: day, hm } = remindParts(s0), H = +hm.slice(0, 2), M = +hm.slice(3, 5);
+    let vy = +day.slice(0, 4), vm = +day.slice(5, 7), step = 'date', hand = 'h';
+    const bg = $('#rpk-bg'), box = $('#rpk'), back = document.activeElement;
+    const done = v => { bg.classList.remove('on'); box.innerHTML = ''; S.rpkCancel = null; try { back?.focus?.({ preventScroll:true }); } catch {} resolve(v); };
+    S.rpkCancel = () => done(null);
+    const dial = (vals, on, key, lbl) => vals.map((v, i) => { const a = i * Math.PI / 6, x = 50 + 39 * Math.sin(a), y = 50 - 39 * Math.cos(a);
+      return `<button type="button" data-p="${key}:${v}" class="${v === on ? 'rpk-on' : ''}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">${lbl(v)}</button>`; }).join('');
+    function draw(){
+      const dt = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+      const head = `<div class="rpk-head"><div class="rpk-year">${dt.getFullYear()}</div>`;
+      if (step === 'date'){
+        const first = new Date(vy, vm - 1, 1), n = new Date(vy, vm, 0).getDate(), td = today();
+        let cells = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => `<div class="rpk-dow">${w}</div>`).join('') + '<div></div>'.repeat(first.getDay());
+        for (let i = 1; i <= n; i++){ const ymd = `${vy}-${String(vm).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+          cells += `<button type="button" class="rpk-day${ymd === day ? ' rpk-on' : ''}${ymd === td ? ' rpk-today' : ''}" data-p="d:${ymd}">${i}</button>`; }
+        box.innerHTML = `${head}<div class="rpk-big">${dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}</div></div>
+          <div class="rpk-body"><div class="rpk-nav"><button type="button" data-p="m:-1" aria-label="Previous month">‹</button><span>${RPK_MON[vm - 1]} ${vy}</span><button type="button" data-p="m:+1" aria-label="Next month">›</button></div>
+          <div class="rpk-grid">${cells}</div></div>
+          <div class="rpk-btns"><button type="button" data-p="cancel">Cancel</button><button type="button" class="primary" data-p="next">Next</button></div>`;
+      } else {
+        const h12 = H % 12 || 12, ap = H < 12 ? 'AM' : 'PM';
+        box.innerHTML = `${head}<div class="rpk-big"><button type="button" data-p="hand:h" class="${hand === 'h' ? 'rpk-on' : ''}">${h12}</button>:<button type="button" data-p="hand:m" class="${hand === 'm' ? 'rpk-on' : ''}">${String(M).padStart(2, '0')}</button>
+          <span class="rpk-ap"><button type="button" data-p="ap:AM" class="${ap === 'AM' ? 'rpk-on' : ''}">AM</button><button type="button" data-p="ap:PM" class="${ap === 'PM' ? 'rpk-on' : ''}">PM</button></span></div>
+          <div class="rpk-year">${dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}</div></div>
+          <div class="rpk-body"><div class="rpk-dial"><span class="rpk-dot"></span>${hand === 'h'
+            ? dial([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], h12, 'h', v => v)
+            : dial([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], M - M % 5 === M ? M : -1, 'mi', v => String(v).padStart(2, '0'))}</div>
+          ${hand === 'm' ? '<div class="rpk-fine"><button type="button" data-p="mi-1">−1 min</button><button type="button" data-p="mi+1">+1 min</button></div>' : ''}</div>
+          <div class="rpk-btns"><button type="button" class="rpk-back" data-p="back">‹ Date</button><button type="button" data-p="cancel">Cancel</button><button type="button" class="primary" data-p="ok">OK</button></div>`;
+      }
+    }
+    box.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const [k, v] = b.dataset.p.split(':');
+      if (k === 'cancel') return done(null);
+      if (k === 'ok') return done(`${day} ${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`);
+      if (k === 'next'){ step = 'time'; hand = 'h'; }
+      else if (k === 'back') step = 'date';
+      else if (k === 'm'){ vm += +v; if (vm < 1){ vm = 12; vy--; } if (vm > 12){ vm = 1; vy++; } }
+      else if (k === 'd') day = v;
+      else if (k === 'hand') hand = v;
+      else if (k === 'h'){ H = (+v % 12) + (H >= 12 ? 12 : 0); hand = 'm'; }
+      else if (k === 'ap') H = (H % 12) + (v === 'PM' ? 12 : 0);
+      else if (k === 'mi') M = +v;
+      else if (k === 'mi-1') M = (M + 59) % 60;
+      else if (k === 'mi+1') M = (M + 1) % 60;
+      draw(); };
+    draw(); bg.classList.add('on'); box.focus({ preventScroll:true });
+  });
+}
+$('#rpk-bg').addEventListener('mousedown', e => { if (e.target.id === 'rpk-bg') S.rpkCancel?.(); });
+
 /* ---------------- R2-22: the editor's Remind section ----------------
    S.rmdList = the drawer's entries as strings, in the file's order (new ones appended); an untouched list is written
-   back exactly as it was read. Valid entries are datetime-local inputs; invalid ones (⚠) are shown and kept until ✕. */
+   back exactly as it was read. Valid entries are buttons that open HTA's picker; invalid ones (⚠) are shown and kept until ✕. */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
-const rmdToInput = e => String(e).replace(' ', 'T'), rmdFromInput = v => String(v || '').replace('T', ' ').slice(0, 16);
 function rmdDrawerList(){ return S.rmdList ? S.rmdList.filter(e => e !== '') : []; }
 function rmdFill(t){ S.rmdList = [...(t.remind || [])]; $('#f-rmd-text').value = t.remind_text || ''; rmdRender(); }
 function rmdRender(){
   const list = S.rmdList || [];
   $('#rmd-list').innerHTML = list.map((e, i) => isRemind(e)
-    ? `<div class="rmd-entry"><input type="datetime-local" class="rmd-in" data-i="${i}" value="${esc(rmdToInput(e))}" aria-label="Reminder ${i + 1}"><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
+    ? `<div class="rmd-entry"><button type="button" class="rmd-in" data-i="${i}" data-v="${esc(e)}" aria-label="Reminder ${i + 1}: ${esc(whenText(remindMs(e)))} (tap to change)">${esc(whenText(remindMs(e)))}</button><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
     : `<div class="rmd-entry"><span class="rmd-bad-val" title="Not a date and time (YYYY-MM-DD HH:MM): kept as is, never rings">⚠ ${esc(e)}</span><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove it" aria-label="Remove it">✕</button></div>`).join('');
   const now = new Date(), h = now.getHours(), dueV = $('#f-due').value;
-  const picks = [['add', '+ Add reminder'], ['1h', 'In 1 hour'], ['eve', h < 18 ? 'This evening 18:00' : 'Tomorrow 18:00'], ['tmr', 'Tomorrow 09:00']];
-  if (isYmd(dueV)) picks.push(['due', `At the due date 09:00`]);
+  const picks = [['add', '+ Add reminder…'], ['1h', 'In 1 hour'], ['eve', (h < 18 ? 'This evening ' : 'Tomorrow ') + hm12('18:00')], ['tmr', 'Tomorrow ' + hm12('09:00')]];
+  if (isYmd(dueV)) picks.push(['due', `At the due date ${hm12('09:00')}`]);
   $('#rmd-picks').innerHTML = picks.map(([k, l]) => `<button type="button" class="rmd-pick" data-rq="${k}">${l}</button>`).join('');
   const any = list.length > 0;
   $('#rmd-tl').hidden = !any && !$('#f-rmd-text').value; $('#rmd-note').hidden = !any;
@@ -2634,21 +2724,23 @@ function rmdWarn(){
     w.push('⚠ Less than 15 minutes ahead: the phone checks on the quarter hours, so HTA Alarms may ring up to 15 minutes late. Set it on the phone for exact timing.');
   $('#rmd-warn').textContent = w.join(' ');
 }
-function rmdQuick(k){
+async function rmdQuick(k){
   const now = Date.now(), d0 = today();
   const at = k === '1h' ? snoozeTo('1h', '', now) : k === 'eve' ? (new Date().getHours() < 18 ? d0 : addDays(1)) + ' 18:00'
     : k === 'tmr' ? addDays(1) + ' 09:00' : k === 'due' ? $('#f-due').value + ' 09:00'
-    : remindAt(Math.ceil((now + 60000) / 3600000) * 3600000);          // + Add: the next full hour, then adjust it
-  if (!isRemind(at)) return;
+    : await pickWhen(remindAt(Math.ceil((now + 60000) / 3600000) * 3600000));   // + Add: the picker, starting at the next full hour
+  if (!isRemind(at)) return;                                                     // (Cancel: nothing added)
   S.rmdList = [...(S.rmdList || [])]; if (!S.rmdList.includes(at)) S.rmdList.push(at);
   rmdRender(); onDirtyCheck();
-  if (k === 'add'){ const ins = document.querySelectorAll('#rmd-list .rmd-in'), el = ins[S.rmdList.indexOf(at)] || ins[ins.length - 1]; el?.focus(); try { el?.showPicker?.(); } catch {} }
 }
 $('#rmd-picks').addEventListener('click', e => { const b = e.target.closest('[data-rq]'); if (b) rmdQuick(b.dataset.rq); });
-$('#rmd-list').addEventListener('click', e => { const b = e.target.closest('[data-rmdx]'); if (!b) return;
-  S.rmdList = S.rmdList.filter((_, i) => i !== +b.dataset.rmdx); rmdRender(); onDirtyCheck(); });
-$('#rmd-list').addEventListener('change', e => { const i = e.target.closest('.rmd-in'); if (!i) return;
-  const v = rmdFromInput(i.value); S.rmdList[+i.dataset.i] = isRemind(v) ? v : ''; if (!v) S.rmdList = S.rmdList.filter((_, k) => k !== +i.dataset.i);
+$('#rmd-list').addEventListener('click', async e => {
+  const x = e.target.closest('[data-rmdx]');
+  if (x){ S.rmdList = S.rmdList.filter((_, i) => i !== +x.dataset.rmdx); rmdRender(); onDirtyCheck(); return; }
+  const b = e.target.closest('.rmd-in'); if (!b) return;
+  const i = +b.dataset.i, old = S.rmdList[i], v = await pickWhen(old);
+  if (!isRemind(v) || v === old || S.rmdList[i] !== old) return;                 // cancelled, unchanged, or the list changed meanwhile
+  S.rmdList = [...S.rmdList]; S.rmdList[i] = v; S.rmdList = S.rmdList.filter((e2, k) => k === i || e2 !== v);
   rmdRender(); onDirtyCheck(); });
 $('#f-rmd-text').addEventListener('input', () => { if (!$('#f-rmd-text').value) rmdRender(); });
 $('#f-due').addEventListener('change', () => rmdRender());
@@ -2733,17 +2825,17 @@ function rmdPopup(t, entry, { snoozed = false, more = 0 } = {}){
   S.rmdOpen = true;
   const late = Date.now() - remindMs(entry) > 2 * 60000, rep = remindRepeats(t);
   const text = t.remind_text || t.title;
-  modal(`<h3>🔔 Reminder${more ? ` <span style="font-weight:400;color:var(--muted)">(+${more} more)</span>` : ''}</h3>
+  modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the 🔔)" aria-label="Close">✕</button>
+    <h3>🔔 Reminder${more ? ` <span style="font-weight:400;color:var(--muted)">(+${more} more)</span>` : ''}</h3>
     <p class="rmd-pop-text">${esc(text)}</p>
     <p class="rmd-pop-meta">${t.remind_text ? esc(t.title) + ' · ' : ''}${esc(fname(t.list))}${t.due ? ' · due ' + esc(dueText(t.due)) : ''}</p>
     <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}${snoozed ? ' · snoozed' : ''}${rep ? ' · repeating: Dismiss and Snooze apply on this device; it moves on when you check the task off' : ''}</p>
     <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Pick…</button></div>
-    <div id="rmd-pick-row" class="rmd-entry" hidden style="margin-top:8px"><input type="datetime-local" id="rmd-pick-in"><button data-a="pickset" class="primary">Set</button></div>
-    <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div>`,
+    <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div></div>`,
     async a => {
-      if (a === 'pick'){ const r = $('#rmd-pick-row'); r.hidden = false; const i = $('#rmd-pick-in'); i.value = rmdToInput(snoozeTo('1h', entry)); i.focus(); return; }
+      if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: the 🔔 stays (greyed) to answer later
       let to = null;
-      if (a === 'pickset'){ to = rmdFromInput($('#rmd-pick-in').value); if (!isRemind(to)) return; }
+      if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!isRemind(to)) return; }   // Cancel: back to the popup
       else if (a.startsWith('s:')) to = snoozeTo(a.slice(2), entry);
       closeModal(); S.rmdOpen = false;
       if (a === 'open'){ openDrawer(t.id); return; }
@@ -2947,7 +3039,7 @@ $('#d-demote').onclick = async () => { const t = get(S.editing); if (isDirty() &
 $('#d-delete').onclick = () => { const t = get(S.editing); if (t.isNew){ closeDrawer(true); return; } deleteDialog(t); };
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && S.editing){ e.preventDefault(); if (isDirty()) saveDrawer(); }
-  else if (e.key === 'Escape'){ if ($('#modal-bg').classList.contains('on')) { if (!S.modalNoDismiss) closeModal(); } else if ($('#pop').classList.contains('on')) $('#pop').classList.remove('on'); else if (S.editing) closeDrawer(); }
+  else if (e.key === 'Escape'){ if (S.rpkCancel) S.rpkCancel(); else if ($('#modal-bg').classList.contains('on')) { if (!S.modalNoDismiss) closeModal(); } else if ($('#pop').classList.contains('on')) $('#pop').classList.remove('on'); else if (S.editing) closeDrawer(); }
 });
 window.addEventListener('beforeunload', e => { if (!S.redirecting && isDirty()){ e.preventDefault(); e.returnValue = ''; } });
 

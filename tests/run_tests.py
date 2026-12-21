@@ -2828,6 +2828,27 @@ def test_r211_fast_entry(browser):
 
 # ---------------------------------------------------------------- main
 
+def rpk_pick(page, ymd, h24, mi):
+    """Drive HTA's date + time picker (R2-22): the day (moving months as needed), Next, the hour, the minutes, AM/PM, OK."""
+    page.wait_for_selector("#rpk-bg.on", timeout=3000)
+    for _ in range(36):
+        if page.locator(f"#rpk [data-p='d:{ymd}']").count(): break
+        cur = page.inner_text("#rpk .rpk-nav span")
+        page.click("#rpk [data-p='m:+1']" if ymd[:7] > cur_ym(cur) else "#rpk [data-p='m:-1']")
+    page.click(f"#rpk [data-p='d:{ymd}']"); page.click("#rpk [data-p=next]")
+    page.click(f"#rpk [data-p='h:{h24 % 12 or 12}']")
+    page.click(f"#rpk [data-p='mi:{mi - mi % 5}']")
+    for _ in range(mi % 5): page.click("#rpk [data-p='mi+1']")
+    page.click(f"#rpk [data-p='ap:{'AM' if h24 < 12 else 'PM'}']")
+    page.click("#rpk [data-p=ok]"); page.wait_for_selector("#rpk-bg:not(.on)", state="attached", timeout=3000)
+
+
+def cur_ym(label):
+    months = ['January','February','March','April','May','June','July','August','September','October','November','December']
+    name, year = label.rsplit(' ', 1)
+    return f"{year}-{months.index(name) + 1:02d}"
+
+
 def test_r222_reminders(browser):
     print("\n[27] R2-22 reminders: data format 5, the Remind field, the 🔔 marker, the in-app popup, the shared fixtures")
     fx = ROOT / "tests" / "fixtures" / "frontmatter"
@@ -2906,14 +2927,26 @@ def test_r222_reminders(browser):
     check("Remind section: quick picks, no entries, note hidden until there's a reminder", page.locator("#rmd-picks [data-rq]").count() >= 4 and page.locator("#rmd-list .rmd-in").count() == 0 and page.is_hidden("#rmd-note"))
     page.click("#rmd-picks [data-rq=tmr]"); page.click("#rmd-picks [data-rq='1h']"); page.click("#rmd-picks [data-rq=eve]")
     tmr = page.evaluate("() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }")
-    vals = page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => [e.type, e.value])")
-    check("quick picks add native date+time entries (tomorrow 09:00, in 1 hour, 18:00)", len(vals) == 3 and all(t == "datetime-local" for t, _ in vals) and vals[0][1] == tmr + "T09:00" and vals[2][1].endswith("T18:00"), vals)
+    vals = page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.dataset.v)")
+    check("quick picks add entries at once (tomorrow 9:00 AM, in 1 hour, 6:00 PM)", len(vals) == 3 and vals[0] == tmr + " 09:00" and vals[2].endswith(" 18:00"), vals)
+    check("quick-pick labels use 12-hour times", "9:00 AM" in page.inner_text("#rmd-picks") and "6:00 PM" in page.inner_text("#rmd-picks"), page.inner_text("#rmd-picks"))
+    # + Add reminder… opens HTA's picker; Cancel adds nothing
+    page.click("#rmd-picks [data-rq=add]"); page.wait_for_selector("#rpk-bg.on", timeout=3000)
+    check("+ Add reminder… opens the picker: a calendar with Cancel / Next", page.locator("#rpk .rpk-day").count() >= 28 and page.is_visible("#rpk [data-p=cancel]") and page.is_visible("#rpk [data-p=next]"))
+    page.click("#rpk [data-p=next]")
+    check("…then a 12-hour clock: 12 hours on the dial, AM / PM, Back / Cancel / OK", page.locator("#rpk .rpk-dial [data-p^='h:']").count() == 12 and page.is_visible("#rpk [data-p='ap:AM']") and page.is_visible("#rpk [data-p=ok]"))
+    page.screenshot(path=str(SHOTS / "44-phone-time-picker.png"))
+    page.click("#rpk [data-p=cancel]"); page.wait_for_timeout(200)
+    check("…Cancel closes it and adds nothing", page.is_hidden("#rpk-bg") and page.locator("#rmd-list .rmd-in").count() == 3)
     check("the limits note shows once there's a reminder", page.is_visible("#rmd-note") and "next quarter hour" in page.inner_text("#rmd-note") and "force-stopped" in page.inner_text("#rmd-note"))
     check("in 1 hour on a phone that isn't Android-labelled… (warning only < 15 min)", "15 minutes" not in page.inner_text("#rmd-warn"))
     page.locator("#rmd-list .rmd-x").nth(1).click()
     check("✕ removes one entry; the editor is dirty", page.locator("#rmd-list .rmd-in").count() == 2 and page.is_enabled("#d-save"))
     page.fill("#f-rmd-text", "Milk, the big one")
-    page.locator("#rmd-list .rmd-in").nth(1).fill(tmr + "T07:15"); page.locator("#rmd-list .rmd-in").nth(1).dispatch_event("change")
+    page.locator("#rmd-list .rmd-in").nth(1).click(); rpk_pick(page, tmr, 7, 17)
+    check("tapping an entry opens the picker at its time; OK changes it (7:17 AM: 5-minute dial + 2 × +1)", page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.dataset.v)")[1] == tmr + " 07:17")
+    page.locator("#rmd-list .rmd-in").nth(1).click(); page.wait_for_selector("#rpk-bg.on"); page.click("#rpk [data-p=next]"); page.click("#rpk [data-p='h:3']"); page.click("#rpk [data-p=cancel]")
+    page.locator("#rmd-list .rmd-in").nth(1).click(); rpk_pick(page, tmr, 7, 15)
     page.click("#d-saveclose"); page.wait_for_timeout(400)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
     check("Save writes remind as a sorted flow list plus remind_text", f"remind: [{tmr} 07:15, {tmr} 09:00]\nremind_text: Milk, the big one\n" in txt, txt)
@@ -2962,9 +2995,17 @@ def test_r222_reminders(browser):
     check("Snooze 10 min replaces that entry", f"remind: {want10}\n" in txt and past not in txt, txt)
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
-    page.click("#modal [data-a=pick]"); page.fill("#rmd-pick-in", tmr + "T06:05"); page.click("#modal [data-a=pickset]"); page.wait_for_timeout(400)
+    page.click("#modal [data-a=pick]"); rpk_pick(page, tmr, 6, 5); page.wait_for_timeout(400)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
     check("Pick… (reschedule) replaces that entry with the chosen time", f"remind: {tmr} 06:05\n" in txt, txt)
+    set_remind("Call insurance agent about renewal", [past], "")
+    page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    before = page.evaluate("() => __fget('call-insurance-agent.md').text")
+    check("the popup has a ✕ at the top right", page.is_visible("#modal .rmd-pop-x"))
+    page.click("#modal .rmd-pop-x"); page.wait_for_timeout(300)
+    check("✕ closes the popup without doing anything (file unchanged, no popup again on the next check)",
+          page.locator("#modal .rmd-pop-text").count() == 0 and page.evaluate("() => __fget('call-insurance-agent.md').text") == before
+          and (page.evaluate("() => __todo.remindTick()") or True) and page.wait_for_timeout(300) is None and page.locator("#modal .rmd-pop-text").count() == 0)
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     page.click("#modal [data-a=open]"); page.wait_for_timeout(300)
@@ -3053,7 +3094,8 @@ def test_r222_reminders(browser):
     page.click("#rmd-picks [data-rq=tmr]")
     check("PC: no warning for tomorrow, and no “Send to HTA Alarms” button (Android only)", page.inner_text("#rmd-warn") == "" and page.is_hidden("#rmd-send"))
     page.click("#rmd-picks [data-rq='1h']")
-    page.evaluate("() => { const i = document.querySelectorAll('#rmd-list .rmd-in')[1]; const d = new Date(Date.now() + 5 * 60000); i.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); i.dispatchEvent(new Event('change', { bubbles:true })); }")
+    soon = page.evaluate("() => { const d = new Date(Date.now() + 5 * 60000); return [d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), d.getHours(), d.getMinutes()]; }")
+    page.locator("#rmd-list .rmd-in").nth(1).click(); rpk_pick(page, soon[0], soon[1], soon[2])
     check("PC: a reminder < 15 min ahead warns that the phone may ring late", "15 minutes" in page.inner_text("#rmd-warn"), page.inner_text("#rmd-warn"))
     page.screenshot(path=str(SHOTS / "43-pc-remind-field-warning.png"))
     page.click("#d-saveclose"); page.wait_for_timeout(600)

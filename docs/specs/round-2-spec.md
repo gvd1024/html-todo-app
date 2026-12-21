@@ -1826,8 +1826,11 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 ### Geoff's phone and PC test (2026-12-21, build 2026-11-15a)
 - **Part B (S23, Android 17):** the test alarm rang and spoke with Do Not Disturb on, off, and in silent mode; it stopped by itself after 3 minutes. Samsung "Never sleeping apps": HTA Alarms isn't offered there because it's already Unrestricted (fine).
 - **Part C steps 8–10:** a reminder set in HTA on the PC (test folder, OneDrive) reached HTA Alarms with Check now; ring, Dismiss, Snooze 10 min and Reschedule worked and showed on the PC.
-- **Adjustments requested (build after testing):**
-    - **PC popup: a ✕ at the top right** that closes the popup without doing anything (Geoff: "the pop up on the pc web app needs a way to close the pop up without doing anything").
+- **Part C steps 11, 12, 14, 15:** two reminders on one task, a reminder < 15 min ahead (warning; rang late, marked late), the PC popup alongside the phone, and airplane mode all passed. **Step 13 (repeating task)** Geoff tests after the production release.
+- **Found in the test:** HTA Alarms' ringing screen hid its top lines under the title bar (Android 15+ edge to edge) and broke "Tomorrow" / "Reschedule…" mid-word. **Fixed:** no title bar, content padded for the system bars, answer buttons two a row (needs a look on the phone).
+- **Adjustments requested and built (build 2026-12-21a):**
+    - **PC popup: a ✕ at the top right** that closes the popup without doing anything (Geoff: "the pop up on the pc web app needs a way to close the pop up without doing anything"). The reminder stays; its 🔔 turns grey to answer later, and it doesn't pop up again.
+    - **HTA's own date + time picker with Cancel / OK** (Geoff: "it needs some way to save & cancel the ui … Can you make the HTA reminder pop up look the same", i.e. like Android's calendar + round clock). **12-hour with AM/PM** (Geoff, 2026-12-21). A month calendar (‹ ›, Cancel / Next), then a round clock: tap the hour, then the minutes (5-minute steps, −1 / +1), AM / PM, ‹ Date / Cancel / OK. Used by the editor's entries, "+ Add reminder…" (Cancel adds nothing) and the popup's "Pick…". The same on phone and PC. Quick-pick labels in 12-hour form ("Tomorrow 9:00 AM").
     - (Claude's suggestion, not yet approved) HTA Alarms' Samsung line: say that HTA Alarms missing from the "Never sleeping apps" + list means it's already Unrestricted.
 
 ---
@@ -2037,6 +2040,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v63: R2-22 test results (Part C 11–15; 13 after release); HTA Alarms layout fix; ✕ on the popup and HTA's 12-hour date + time picker built (build 2026-12-21a).
 - 2026-12-21 — v62: R2-22 review fixes (5, with tests); Geoff's test results so far (Part B, Part C 8–10); requested adjustment: ✕ on the PC popup.
 - 2026-12-21 — v61: R2-22 × R2-25: `tools/check_tasks.py` accepts format 4 and 5 and checks `remind` / `remind_text` (real `YYYY-MM-DD HH:MM`, sorted flow list, key order, format 4 with reminders, BOM now a warning); the guidance master gets the reminder keys and a "Reminders" how-to (no hand-written reminders while `_todo.json` says 4; edit only the remind line). Recopy into the task folder when R2-22 is merged.
 - 2026-12-21 — v60: merged `main` into the R2-22 branch (v58/v59 renumbered from v57/v58 so versions run in date order).

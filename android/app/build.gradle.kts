@@ -1,7 +1,7 @@
 plugins { id("com.android.application") }   // AGP 9: Kotlin support is built in
 
 // versionName = the HTA BUILD-style date; versionCode must always go up (CI passes the run number)
-val htaVersion = (findProperty("htaVersion") as String?) ?: "2026-11-15a"
+val htaVersion = (findProperty("htaVersion") as String?) ?: "2026-12-21a"
 val htaCode = ((findProperty("htaCode") as String?) ?: "1").toInt()
 
 android {
