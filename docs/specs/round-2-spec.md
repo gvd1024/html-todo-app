@@ -6,7 +6,7 @@
 | **Baseline** | v0.2.0-dev, build 2026-10-19m (the MVP: storage-spec S-9 Phases 1–5, plus round-1 fixes) |
 | **Theme** | Features toward replacing Super Productivity and Microsoft To Do (Geoff's goal, 2026-10-19) |
 | **Spec status** | Discussing. Nothing approved for build. |
-| **Last updated** | 2026-12-21 |
+| **Last updated** | 2026-12-22 |
 
 ## Ground rules
 Same as round 1:
@@ -32,26 +32,26 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
-| R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built** (2026-12-22b, branch) | Order in `_todo.json` (`today`), Today section only, fresh each day |
-| R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built** (2026-12-22b, branch) | Earliest first, no date last |
-| R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built** (2026-12-22b, branch) | Drag right = subtask, left = out a level |
-| R2-35 | Swipe away the bottom message (Undo, notices) | **Built** (2026-12-22b, branch) | Sideways swipe; Undo not applied |
+| R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Order in `_todo.json` (`today`), Today section only, fresh each day |
+| R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Earliest first, no date last |
+| R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Drag right = subtask, left = out a level |
+| R2-35 | Swipe away the bottom message (Undo, notices) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Sideways swipe; Undo not applied |
 | R2-34 | Today view: drag to reorder, same on every device (L8) | Unparked as **R2-38** (2026-12-21) | `_todo.json` |
 | R2-33 | Search needs work (L6) | **Parked** (2026-12-21) | Find out what goes wrong first |
-| R2-32 | Rename the file to match the title (E2) | **Built** (2026-12-22a, branch) | ⋯ → Rename file to match title; demote links updated |
-| R2-31 | Click outside the editor closes it (E1) | **Built** (2026-12-22a, branch) | Like ✕; asks Save / Discard / Keep editing |
-| R2-30 | Tag and folder shortcuts on rows; slide a task's number | **Built** (2026-12-22a, branch) | Tap = tag editor / folder picker; hold-slide (PC drag) = number tag |
-| R2-29 | Due date on rows: colours, day backgrounds, date popup, gestures (L1, L2) | **Built** (2026-12-22a, branch) | Phone: date + ⋮ only; PC: ↑ ● ↓; tap = popup, hold-slide = ±days |
-| R2-28 | Second line: tag pills + folder; Details toggle (L9) | **Built** (2026-12-22a, branch) | Folder only in Today view; toggle per device |
-| R2-27 | Filter popup: tags and folders | **Built** (2026-12-22a, branch) | Funnel icon; per device; blue bar with ✕ |
-| R2-26 | Tags: sort each day by tags; Collections → Tags | **Built** (2026-12-22a, branch) | Dictionary-style compare, numbers first; Manual / By tags switch |
+| R2-32 | Rename the file to match the title (E2) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | ⋯ → Rename file to match title; demote links updated |
+| R2-31 | Click outside the editor closes it (E1) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Like ✕; asks Save / Discard / Keep editing |
+| R2-30 | Tag and folder shortcuts on rows; slide a task's number | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Tap = tag editor / folder picker; hold-slide (PC drag) = number tag |
+| R2-29 | Due date on rows: colours, day backgrounds, date popup, gestures (L1, L2) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Phone: date + ⋮ only; PC: ↑ ● ↓; tap = popup, hold-slide = ±days |
+| R2-28 | Second line: tag pills + folder; Details toggle (L9) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Folder only in Today view; toggle per device |
+| R2-27 | Filter popup: tags and folders | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Funnel icon; per device; blue bar with ✕ |
+| R2-26 | Tags: sort each day by tags; Collections → Tags | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Dictionary-style compare, numbers first; Manual / By tags switch |
 | R2-25 | Guidance file for other Claude surfaces in the task folder | **Built** (README + master copy + checker, 2026-12-12) · rename to `CLAUDE.md` waits for R2-24 | `README.md` in the task folder, master `docs/task-folder-README.md`; `tools/check_tasks.py`; one pointer line in each surface's instructions |
 | R2-24 | The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md` | **Decided** (2026-12-12), not approved for build | A + B: reserve the names in `slug()` (→ `readme-task.md`); one shared not-a-task list in `isTaskPath` and the tools |
 | R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
 | R2-22 | Reminders: always-on-top PC popup; spoken alarm on the phone (HTA Alarms) | **Built**, released 2026-12-21 (build 2026-12-21b on `main`); Geoff's phone and PC tests passed except step 13 (repeating task, on real data) | Data format 5 `remind:`/`remind_text:`; HTA Alarms (Kotlin, TTS); report `docs/briefs/r2-22-report.md` |
 | R2-21 | Home ↔ work: shuttle one package by email (two Claude instances) | Roles decided | git bundle + hand-off .md; no data; only home pushes |
 | R2-20 | Work PC: no Reconnect every start; sharing with coworkers | Open | Installed app from a web address keeps the folder (tested); stable address before sharing |
-| R2-19 | A way to hide the "Add subtask…" lines | Open | Show the line only on demand (recommended) |
+| R2-19 | A way to hide the "Add subtask…" lines | Open (partly: Details off hides them, 2026-12-22c) | Show the line only on demand (recommended) |
 | R2-18 | Show that files are being changed (busy indicator) | Open | Spinning status icon + progress toast for multi-file actions (recommended) |
 | R2-17 | Review the repeat options; month-end dates drift | Open | Plain `monthly` from the 29th–31st drifts to the 28th; Geoff to review |
 | R2-16 | Explain the repeat "Next date" choices | **Built** (2026-11-09a, branch) | Tooltips (PC only) |
@@ -2286,6 +2286,12 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 - Phone: the date, the tags button ("＋ tag" too) and the folder name are each at least 34 × 32 px (`max(34px, 34px × text size)`), measured in the tests. The title line is 28 px × text size; a row with its second line is at most 64 px × text size (the Today view's date + folder column sets that height; folder views come out a little shorter).
 - Folder views show the second line on every row while Details is on.
 
+**Last changes before release (Geoff, 2026-12-22), built in 2026-12-22c:**
+- "having details unchecked also hides the enter subtask text entry box, keeping it compact": with Details off, the "Add subtask…" line under an open parent is hidden too (one you open on purpose, e.g. from ⋯, still shows). This is most of R2-19.
+- Number slide bug: "If I try to drag a tasks tag that is below a number i.e. 1... It doesn't let me select the next lower number (i.e. 2)... Instead it skips to and goes straight to 3". Fixed: a task without a number gets the next one after its peers' highest on the **first** step, either way, then counts on (`numAt`). The old test had checked the wrong behaviour (one step → 12 after a 10); it now expects 11.
+- "when you tap the "Details" button, it no longer shows a check mark but instead shows its state by the background (same blue color as the Tags/date/manual sort options": done.
+- "once you are done implementing it, go ahead and push this out as the latest production": **released** 2026-12-22 (merged to `main`, build 2026-12-22c).
+
 ---
 
 ## R2-35 — Swipe away the bottom message (Undo and notices)
@@ -2463,6 +2469,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-22 | R2-26–R2-32, R2-35–R2-38 | **Released** (merged to `main`, build 2026-12-22c) at Geoff's request ("go ahead and push this out as the latest production"), after three last changes: Details off also hides the Add subtask line; the number slide's first step gives the next number (bug); Details shows its state by its blue background, no check mark | Geoff tests on the phone with real tasks |
 | 2026-12-21 | R2-35–R2-38 + follow-ups | **Built** on `r2-26-list-view` (build 2026-12-22b). The drag shows the task itself moving through the list (no floating copy); the sort switch reads Manual · Date · Tags; the Undo bar takes every touch (Geoff: "the undo bar should be on top…") | Awaiting Geoff's phone test |
 | 2026-12-21 | R2-26–R2-30 | Geoff's PC test of 2026-12-22a: "everything else looks perfect on the PC". Answers: sort per folder; PC arrows in folder views too; ⋯ → Change due date… keeps the new popup; phone tap areas for date, folder and tags at least 34 × 32 px with rows kept compact; no Undo in the tag popup; ⋯ → Move to folder… stays without Undo; "＋ tag" in folder views too | **Approved for build** |
 | 2026-12-21 | R2-35–R2-38 | **Approved for build:** swipe away the bottom message (R2-35); drag opens a gap where the task lands, drag right = subtask (R2-36, option A); folder views sort Manual · Date · Tags (R2-37); Today section drag order in `_todo.json` `today` (R2-38, option A; R2-34 unparked) | Building on `r2-26-list-view` |
@@ -2527,6 +2534,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-22 — v69: last changes (Details hides the Add subtask line, number-slide first step, Details button) built as 2026-12-22c; R2-26–R2-32 and R2-35–R2-38 released to `main`.
 - 2026-12-21 — v68: R2-35 to R2-38 and the PC-test follow-ups built (2026-12-22b, branch); "As built" notes.
 - 2026-12-21 — v67: Geoff's PC test of 2026-12-22a answered; R2-35 to R2-38 added and approved for build (R2-34 unparked as R2-38); line endings of the R2-26 section fixed.
 - 2026-12-22 — v66: R2-26 to R2-32 built on branch `r2-26-list-view` (build 2026-12-22a); "As built" notes added to each item.

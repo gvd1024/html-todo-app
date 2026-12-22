@@ -3073,9 +3073,11 @@ def test_r226_list_view(browser):
     check("…the bubble said where it lands", "Number 1" in nb and ("below" in nb or "at the top" in nb), nb)
     te = ids["Sort errands"]; fe = page.evaluate(f"__ftxt('{te}')")
     r226_slide(page, touch, row(page, "Sort errands").locator(".row-tags"), 26 + 8)
-    check("R2-30: a task without a number gets one after the highest among its peers (10 → 11, one step down → 12)", page.evaluate(f"__todo.get('{te}').collections") == ["12", "ERRANDS"]
-          and page.evaluate(f"__ftxt('{te}')") == fe.replace("collections: [ERRANDS]", "collections: ['12', ERRANDS]"), page.evaluate(f"__ftxt('{te}')"))
+    check("R2-30: a task without a number gets the next after the highest among its peers on the first step (10 → one step down = 11; Geoff 2026-12-22)", page.evaluate(f"__todo.get('{te}').collections") == ["11", "ERRANDS"]
+          and page.evaluate(f"__ftxt('{te}')") == fe.replace("collections: [ERRANDS]", "collections: ['11', ERRANDS]"), page.evaluate(f"__ftxt('{te}')"))
     page.click("#undo-btn"); page.wait_for_timeout(300)
+    check("…pure: no number, peers up to 1: down 1 = 2, down 2 = 3, up 1 = 2, up 2 = 1; with a number 3: down 1 = 4, up 1 = 2",
+          page.evaluate("[[null,2,-1],[null,2,-2],[null,2,1],[null,2,2],[null,2,5],[3,3,-1],[3,3,1]].map(([num, base, steps]) => __todo.numAt({ num, base, steps })).join()") == "2,3,2,1,1,4,2")
     check("…Undo takes it back", page.evaluate(f"__todo.get('{te}').collections") == ["ERRANDS"] and page.evaluate(f"__ftxt('{te}')") == fe)
     # the bubble screenshot
     b = row(page, "Sort ten").locator(".row-date").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
@@ -3319,9 +3321,17 @@ def test_r235_followups(browser):
     check("PC: ↑ ● ↓ next to the date in a folder view too", page.locator("#rows .row-arr").count() >= 1
           and page.locator("#rows .row-arr").count() == page.evaluate("__todo.all().filter(t => t.list === 'Home' && /^\\d{4}-\\d{2}-\\d{2}$/.test(t.due) && document.querySelector(`.row[data-id='${t.id}']`)).length"))
     check("folder view: an untagged task shows the grey “＋ tag”", row(page, "A deliberately long").locator(".row-addtag").count() == 1)
+    row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(100)
+    on_bg = page.evaluate("getComputedStyle(document.querySelector('#lv-details')).backgroundColor")
+    sort_bg = page.evaluate("getComputedStyle(document.querySelector('#lv-sort .lv-on')).backgroundColor")
+    check("Details on: no check mark, the sort switch's blue; the open parent has its Add subtask line", page.inner_text("#lv-details").strip() == "Details"
+          and on_bg == sort_bg and page.locator("#rows .addsub").count() == 1, (page.inner_text("#lv-details"), on_bg, sort_bg))
     page.click("#lv-details"); page.wait_for_timeout(100)
-    check("…and Details off hides every second line", page.locator("#rows .row-l2").count() == 0)
+    check("…Details off hides every second line and the Add subtask line (2026-12-22), and the button isn't blue",
+          page.locator("#rows .row-l2").count() == 0 and page.locator("#rows .addsub").count() == 0
+          and page.evaluate("getComputedStyle(document.querySelector('#lv-details')).backgroundColor") != sort_bg)
     page.click("#lv-details"); page.wait_for_timeout(100)
+    row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(100)
 
     # R2-37: Manual · Date · Tags
     page.evaluate(f"""() => {{ const ts = __todo.all().filter(t => t.list === 'Home' && !t.parent);

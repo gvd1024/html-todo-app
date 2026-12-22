@@ -4,6 +4,9 @@
 **Brief:** `docs/briefs/r2-26-build.md`. **Spec:** `docs/specs/round-2-spec.md`, each item now has an "As built" note.
 **Where it ran:** a Claude Code worktree on the home PC (not the cloud), unattended. It never opened any real task folder: every test uses the demo store, the browser's private file system (OPFS) or `tests/fake_graph.py`.
 
+## 00. Released: build 2026-12-22c (2026-12-22)
+Three last changes, then merged to `main` at Geoff's request: Details off also hides the "Add subtask…" line; the number slide's first step gives the next number (it skipped one: below a 1 it went straight to 3); the Details button shows its state by its blue background instead of a check mark. 1021 checks pass.
+
 ## 0. Update: build 2026-12-22b (after Geoff's PC test, 2026-12-21)
 Geoff tested 2026-12-22a on the PC ("everything else looks perfect on the PC") and asked for the follow-ups below. All are in the spec (R2-35 to R2-38 plus the follow-up notes) and built on the same branch:
 - **PC arrows** ↑ ● ↓ in folder views too.

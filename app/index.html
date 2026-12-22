@@ -163,6 +163,7 @@ html.phone .row.has-l2{padding-bottom:0}
 .lv-bar[hidden]{display:none}
 .lv-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:4px 8px;white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
 .lv-btn.lv-on{background:#1f3a5f;border-color:#2f5d93}
+#lv-details.lv-on{background:var(--accent);border-color:var(--accent);color:#fff}   /* on = the sort switch's blue, no check mark (saves room on phones) */
 .lv-btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
 .lv-cnt{background:var(--accent);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:17px}
 .lv-sw{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);flex:0 0 auto}
@@ -554,7 +555,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-22b';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-22c';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -1974,7 +1975,7 @@ function rowHTML(t, depth, opts = {}){
     const hid = fltOn() ? subs.filter(k => visible(k) && !rowShown(k)).length : 0;
     if (hid) html += `<div class="flt-hid" style="padding-left:calc(${(depth + 1) * 22 + 12}px*var(--z))">+${hid} subtask${hid > 1 ? 's' : ''} hidden by the filter</div>`;
   }
-  if (!opts.flat && S.view === 'list' && ((expanded && subs.length) || S.addSub === t.id)) html += addSubHTML(t, depth + 1);
+  if (!opts.flat && S.view === 'list' && ((expanded && subs.length && S.details) || S.addSub === t.id)) html += addSubHTML(t, depth + 1);   // Details off hides it (2026-12-22)
   return html;
 }
 /* R2-5 decision 6: a family must share one folder. Subtasks moved elsewhere outside the app (e.g. the parent dragged in
@@ -2248,7 +2249,7 @@ function lvBar(hidden){
   const n = S.flt.tags.length + (S.view === 'due' ? S.flt.folders.length : 0);
   $('#lv-filter').classList.toggle('lv-on', n > 0);
   $('#lv-filter-lbl').innerHTML = 'Filter' + (n ? ` <span class="lv-cnt">${n}</span>` : '');
-  const d = $('#lv-details'); d.classList.toggle('lv-on', S.details); d.setAttribute('aria-pressed', String(S.details)); d.textContent = S.details ? 'Details ✓' : 'Details';
+  const d = $('#lv-details'); d.classList.toggle('lv-on', S.details); d.setAttribute('aria-pressed', String(S.details)); d.textContent = 'Details';
   const fb = $('#flt-bar'); fb.hidden = !fltOn();
   if (fltOn()) $('#flt-text').textContent = 'Filter: ' + [...S.flt.tags.map(g => g === UNTAGGED ? 'untagged' : g), ...(S.view === 'due' ? S.flt.folders.map(fname) : [])].join(', ') + ` · ${hidden} hidden`;
 }
@@ -2286,6 +2287,10 @@ function peersOf(t){
   const p = hasParent(t) ? t.parent : '';
   return all().filter(x => !x.isNew && x.list === t.list && (hasParent(x) ? x.parent : '') === p && visibleSelf(x));
 }
+/* the number a slide of `steps` lands on (up = positive = smaller). A task without a number gets `base` (the next after
+   its peers' highest) on the first step either way, then counts on from there (Geoff 2026-12-22: below a 1, one step = 2). */
+function numAt(g){ if (g.num != null || !g.steps) return Math.max(1, g.base - g.steps);
+  return Math.max(1, g.steps < 0 ? g.base - g.steps - 1 : g.base - g.steps + 1); }
 function numStart(t){ const i = (t.collections || []).findIndex(isNumTag); if (i >= 0) return { num: +t.collections[i], base: +t.collections[i] };
   const nums = peersOf(t).filter(x => x.id !== t.id).flatMap(x => (x.collections || []).filter(isNumTag).map(Number));
   return { num: null, base: (nums.length ? Math.max(...nums) : 0) + 1 }; }
@@ -2310,7 +2315,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
       bub.innerHTML = `${esc(niceDate(to))}<small>${s ? (s > 0 ? '+' : '−') + Math.abs(s) + ' day' + (Math.abs(s) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
       bub.classList.remove('lv-bubble-r'); bub.style.left = (r.left / Z - 8) + 'px'; bub.style.top = ((r.top + r.height / 2) / Z) + 'px';
     } else {
-      const n = Math.max(1, G.base - G.steps);
+      const n = numAt(G);
       bub.innerHTML = (G.steps || G.num != null ? `Number ${n}` : 'Number') + `<small>${G.steps ? esc(rankInfo(t, n)) : 'up: higher in the day · down: lower'}</small>`;
       bub.classList.add('lv-bubble-r'); bub.style.left = Math.max(8, Math.min(r.left / Z, innerWidth / Z - 260)) + 'px'; bub.style.top = (r.top / Z - 26) + 'px';
     }
@@ -2353,7 +2358,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
     const t = get(g.id); if (!t) return;
     if (!g.steps) return toast('No change');
     if (g.kind === 'date') setDue(t, ymdAdd(g.base, g.steps));
-    else setNumTag(t, Math.max(1, g.base - g.steps));
+    else setNumTag(t, numAt(g));
   }
   document.addEventListener('pointerup', e => end(e, true));
   document.addEventListener('pointercancel', e => end(e, false));
@@ -4404,7 +4409,7 @@ function sampleFiles(){
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));
