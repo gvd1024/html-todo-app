@@ -32,7 +32,11 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
-| R2-34 | Today view: drag to reorder, same on every device (L8) | **Parked** (2026-12-21) | Mostly covered by R2-30's number slide; else `_todo.json` |
+| R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Approved for build** (2026-12-21) | Order in `_todo.json` (`today`), Today section only, fresh each day |
+| R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Approved for build** (2026-12-21) | Earliest first, no date last |
+| R2-36 | Drag in a folder: the list opens a gap where the task lands | **Approved for build** (2026-12-21) | Drag right = subtask, left = out a level |
+| R2-35 | Swipe away the bottom message (Undo, notices) | **Approved for build** (2026-12-21) | Sideways swipe; Undo not applied |
+| R2-34 | Today view: drag to reorder, same on every device (L8) | Unparked as **R2-38** (2026-12-21) | `_todo.json` |
 | R2-33 | Search needs work (L6) | **Parked** (2026-12-21) | Find out what goes wrong first |
 | R2-32 | Rename the file to match the title (E2) | **Built** (2026-12-22a, branch) | ⋯ → Rename file to match title; demote links updated |
 | R2-31 | Click outside the editor closes it (E1) | **Built** (2026-12-22a, branch) | Like ✕; asks Save / Discard / Keep editing |
@@ -1940,325 +1944,436 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 ---
 
-## R2-26 to R2-34 — List view: tags, filters, dates and shortcuts (discussion of 2026-12-21)
-
-**Where these came from:** Geoff's Feedback tasks "Edit task screen" and "List view" (items E1, E2, L1–L9 in the discussion), plus one new request that Geoff called "actually the most important" (R2-26). They were discussed through a mockup, which shows everything below except E1 and E2 in the app's own style:
-- **Mockup (look only, made-up tasks):** https://gvd1024.github.io/html-todo-app/mockups/r2-26-tags/ (source `mockups/r2-26-tags/index.html`). Its yellow bar switches Today / Folder and Phone / PC.
-- **Disposition of the other List view lines:** L4 (stress test, done in R2-7 A), L5 (phone pull to refresh, "CND") and L7 (Today ↑ ↓ ●, done in R2-14) were checked off in the Feedback task at Geoff's request. L6 (search) and L8 (Today drag order) are parked as R2-33 and R2-34.
-
-**Rules for all of these (Geoff, 2026-12-21):**
-- "do not change the current app font size for the task titles and preserve the ability to swipe left/right to view all of a long title." The mockup cuts long titles with "…"; the app keeps its sideways scroll.
-- "I only want a tap of the checkbox to actually check off the task." No other tap or gesture on a row checks it off.
-- "tap on any of these three (tag, folder, date) on a task in list view brings up a pop up to change. 2 of the 3 (tag and date) allow longpress/swipe to adjust." On the PC, a click does what a tap does, and dragging does what hold-and-slide does.
-- Popups apply a choice with **one tap** (no OK). Each has ✕ and Cancel (Done where several changes are made); tapping outside or Esc closes it without changing anything.
-
-**Claude's proposals included without being discussed** (in the mockup; strike any of them):
-- tags are matched ignoring case
-- the Tags box suggests tags already in use
-- filters are remembered on each device, not shared
-- a blue bar shows what's filtered and how many tasks are hidden, with ✕
-- day backgrounds only in the Today view
-- Undo on date and folder changes from the list
-- the ⓘ tip replaces the explanation line under the bar
-- the defaults: Today view sorted *By tags*, folder views *Manual*
-
-**Order to build** (hardest and most layout-dependent first, rule 7): R2-29 (the row layout with the date column and gestures) → R2-28 → R2-26 → R2-30 → R2-27 → R2-32 → R2-31. **Size:** about 6 days in all. **No data format change.**
-
-**Status (all of R2-26 to R2-32):** **Approved for build** (Geoff, 2026-12-21: "once you are done with the spec, i would like you to work on this while we watch a movie. But can you do this in the cloud instead of my pc?"). Built in a cloud session on a branch from `docs/briefs/r2-26-build.md`; not merged until Geoff tests it.
-**Built (2026-12-22a)** on branch `r2-26-list-view`: see each item's "As built" note and `docs/briefs/r2-26-report.md`.
-
----
-
-## R2-26 — Tags: sort each day by tags ("what do I work on next")
-**Asked (Geoff, 2026-12-21):** "When I have a day with lots of items, I want some way to more easily determine which items i work on next. maybe allow me to drag or use up down arrows to change its position in the list for the day or maybe a filter for tags, like I tag 3 of the 20 items for the day as Now or Prio 1. then filter so I only see the items with the tags that I want. or maybe both??" Then: "lets abandon the Now Star idea and use the tags. For now we can call it 'Tags'" and "I'm thinking of using the collections (tags) as a way to sort the tasks per day. Just sort by order of whatever is in the collections array alpha numerically." Also R1-5 ("What is Collections for? Is it just a tag?"), open since round 1.
-
-**Problem:** today's section has no meaningful order. It's sorted by each task's position inside its own folder, so tasks from different folders interleave in a way that means nothing. `collections:` exists in the contract and the editor but does nothing.
-
-**Options considered:**
-- **A.** Drag order for the day, stored in `_todo.json`. Full control, but the hardest; parked as R2-34.
-- **B.** Tags plus a filter. *(Chosen, with C's sort.)*
-- **C.** Sort by tags. *(Chosen.)*
-- **D.** A one-tap "Now" star with its own section. Dropped by Geoff in favour of tags.
-- **E.** A `priority:` key. A contract change and goes stale. Not chosen.
-
-**Decision (Geoff, 2026-12-21):**
-- **Rename "Collections" to "Tags"** everywhere in the app. The file keeps `collections:`.
-    - Geoff: "the next time we have to change the frontmatter keys, I want you to remind me to rename that frontmatter key from 'Collections' to 'Tags'." Recorded in Claude's memory.
-- **No `#` shown anywhere.** A `#` typed in front of a tag is dropped quietly. In the file a leading `#` would start a YAML comment and lose the tag.
-- **Sort "By tags":**
-    - each task's tags are put in order, then compared one by one, like words in a dictionary
-    - numbers compare as numbers (2 before 10) and come before words
-    - case is ignored
-    - untagged tasks go last
-    - ties keep the current order
-    - So `[1]` < `[1a, errands]` < `[2, bills]` < `[3, bills]` < `[10]` < `[errands]` < untagged.
-- **Where it applies:** every view (Geoff: "I want to be able to filter and sort the tags in all views"), through a **Manual / By tags** switch in the bar.
-    - The Today view defaults to *By tags*; folder views default to *Manual*. Each device remembers its own choice per view.
-    - In the Today view the order applies inside each day.
-    - In *By tags*, dragging is off: a long-press says "Switch to Manual to drag".
-    - Subtasks stay under their parent and sort among themselves the same way.
-- **Editor:** the Tags box suggests tags already in use (with how many tasks have each) and drops a typed `#`.
-
-**Implementation notes:**
-- One comparison function, `tagCmp`, with no DOM or store dependency (rule 15). The view settings go in localStorage (`todo.sort|<view>`).
-- Tags are written through the usual `saveTask` with `If-Match`, so the `collections:` line changes and nothing else does.
-
-**Acceptance:**
-- In *By tags* the mockup's example order holds, in the Today view and in a folder view.
-- *Manual* keeps today's drag order exactly.
-- A typed `#now` is saved as `now`.
-- No task file changes just from switching the sort.
-- All three stores pass.
-
-**R2-23 impact:** none to the keys (`collections` is already on the allowlist). The guidance master `docs/task-folder-README.md` gets a line explaining that tags are plain words without `#` and that number tags order the day. Recopy it, and `check_tasks.py` may warn on a tag starting with `#`.
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- "Collections" reads **Tags** in the editor, the conflict dialog's differences, the demote dialog and the search box. The key stays `collections`.
-- `tagCmpL` (pure) compares as specified; ties fall back to the Manual order. A **Manual / By tags** switch sits in a new bar under the header. Stored per device as `todo.sort|today` and `todo.sort|folder:<folder>`: **each folder remembers its own choice** (the spec said "per view"; I read each folder as a view). Today defaults to By tags, folders to Manual.
-- In By tags a long-press (or a PC mouse drag) on a row shows "Sorted by tags: switch to Manual to drag." and doesn't open the task. In the Today view a long-press stays silent as before (Manual doesn't drag there either, R2-34).
-- Subtasks sort among themselves with the view's order.
-- The editor's Tags box shows up to 12 suggestion chips (tags in use, with counts, filtered by what you're typing) while it has focus; a tap adds one. A typed `#` is dropped and duplicates (ignoring case) are removed, but only when the Tags box was changed (an untouched box rewrites nothing).
-- The ⓘ tip explains sort, filter, Details and the gestures, worded for phone or PC.
-
----
-
-## R2-27 — Filter popup: tags and folders (later more)
-**Asked (Geoff, 2026-12-21):** "for the filters (just add a standard filter icon at the top that brings up a pop up that allows me to choose tags, folders, and maybe later other things)". Also L9: "maybe a folder filter that allows me to select which folders tasks are included in the view".
-
-**Decision:**
-- **A filter (funnel) icon** in the bar opens a popup with two sections, **Tags** (every tag in use, plus "untagged") and **Folders**.
-    - One tap turns a choice on or off, and the list behind updates at once.
-    - **Clear all** and **Done** buttons.
-    - Room for more kinds later (status, a due-date range).
-- **Matching:** any of the picked tags AND any of the picked folders.
-- **Folder views:** the folder section is greyed out there (a folder view already shows one folder), with a short note. Tags still filter.
-- **Subtasks:** a parent shows when it or any of its subtasks match, so a subtask is never shown without its parent. Inside it, only matching subtasks show, plus a "+N subtask hidden by the filter" line.
-- **What shows while a filter is on:** the icon shows a count, and a blue bar under the bar reads e.g. "Filter: bills, Errands · 5 hidden ✕". The ✕ clears it.
-- **Remembered on this device only:** the phone's filter doesn't change the PC's.
-
-**Acceptance:**
-- Filtering by a tag or folder hides exactly the tasks that don't match, and the count is right.
-- A matching subtask brings its parent along.
-- Clear all and ✕ restore everything.
-- Filters survive a reload on the same device.
-- No file changes.
-
-**R2-23 impact:** none (display only).
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- As specified. Stored as `todo.filter` (`{tags: [...lower case], folders: [...]}`); one filter for all views, the folder part used only in the Today view. A folder that no longer exists drops out of the filter.
-- A parent shown only for a matching subtask opens automatically, so the matching subtask is visible.
-- "N hidden" counts the tasks the filter hides in the current view (a folder: every level; Today: all three sections, collapsed or not).
-
----
-
-## R2-28 — The second line: tags and folder (Details toggle)
-**Asked (Geoff, 2026-12-21):** L9, "under each item (in small font) add the folder it is in". Then: "if we add a folder in smaller font under each task, then the tag(s) can be displayed on that same line", "don't display the number signs (#)", "keep the tags on the left as pills, put the folder on the right (all the way to the right, right justified under the date…)", and "I still want a toggle at the top that hides/shows the details second row per task."
-
-**Decision:**
-- **The second line under a task's title:**
-    - tags as small pills on the left
-    - the folder name on the right, right-aligned under the date
-    - small grey text
-- **Folder views leave the folder out**, since it's the same for every task. Untagged tasks there have no second line at all.
-- **Untagged tasks in the Today view** show a faint "＋ tag" to tap (see R2-30).
-- **A "Details" toggle in the bar** shows or hides every task's second line. Each device remembers it.
-
-**Implementation notes:**
-- The row keeps its sideways scroll and its sticky checkbox and ⋮ columns (Geoff's rule above). The tags scroll with the title; the date and folder stay in the sticky right column, so they're always visible.
-- If a long folder name squeezes the column, cut it with "…" (full name on hover and in the folder popup).
-- Check the CSS class names against Toast UI's: e.g. `row-tags` and `row-folder`, not `tags` or `folder`.
-
-**Acceptance:**
-- The second line looks as in the mockup on phone and PC.
-- Title font size unchanged.
-- A long title still scrolls sideways to its end.
-- The Details toggle hides and shows the line, and is remembered.
-
-**R2-23 impact:** none.
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- As specified. The title cell became `.row-mid` (title + second line, both scrolling sideways together); `.ttl` is still just the title, so the title's font size (`16px × text size`) is unchanged. The folder sits in the pinned right column under the date, cut with "…" past about 110 px (× text size); the full name is in its tooltip and the folder picker.
-- Details: the button reads "Details ✓" when on; `todo.details` per device.
-
----
-
-## R2-29 — Due date on every row: colours, day backgrounds, a date popup and gestures
-**Asked (Geoff):**
-- L2: "If there is a due date, it should show on the file title line just to the left of the 3 dots (very small … month/day i.e. 5/23) blue if later than today, green if today, red if older than today."
-- L3: "when in list view show the due date."
-- L1: "Make up/down/dot larger, but take up less space (especially on phone)."
-- 2026-12-21:
-    - "lets go with inline [arrows], but for the phone … no up/dot/down arrow directly in the list view. Instead just the date and the 3 dots. but if you tap on the date, a pop up appears from which you can pick lots of options (one click only …)"
-    - "make the 3 dots stacked vertically to save room and put the date close to the 3 dots"
-    - "for any task without a due date, instead of a date, add a small calendar icon"
-    - "when you longpress on the (date only) it flashes then swiping up advances the date by one day and swiping down reduces the date by one day", and "upward should be future days and downward should be previous days"
-    - "what do you think about adding a click and drag of the date to adjust the due date like the phones longpress and swipe?"
-    - "making today have a slight green background (still mostly black) but then for the days previous and future the background should alternate per day …"
-
-**Decision:**
-- **On every row, in every view:** a small date (`12/23`, with the year when it's another year) just left of a **vertical ⋮**.
-    - Colours: blue = later, green = today, red = overdue. Done and archived tasks show it grey.
-    - **No due date:** a small calendar icon instead.
-- **Phone:** no ↑ ● ↓ in the rows, so the title gets the room.
-- **PC:** compact inline **↑ ● ↓**, drawn bolder, in that order, about 45 px for all three. ↑ = a day later, ↓ = a day earlier (as R2-14). The ● stays hidden on rows due today.
-- **Tap (phone) or click (PC) on the date or the calendar icon opens the date popup.** One tap applies a choice:
-    - **↑ 1 day later · ● Today · ↓ 1 day earlier** (counted from the due date)
-    - **−1 week · Tomorrow · +1 week**
-    - **Next Mon · Weekend · +1 month**
-    - **Pick a date…** (a month calendar inside the popup; tapping a day sets it)
-    - **No date**
-    - Each choice shows the date it gives, and the toast offers Undo.
-- **Hold and slide (phone):**
-    - Hold the date about 450 ms: it flashes and the phone buzzes.
-    - Slide **up for later days, down for earlier days**, one day per small step (about 26 px). A bubble shows the new date and the change ("+2 days"), with a short buzz per step.
-    - Let go to save. Back at the start = no change. Tasks without a date start from today.
-    - While holding, the list doesn't scroll.
-    - Geoff on the mockup: "perfect delay and vibration!"
-- **Drag (PC):** press on the date and drag up or down. It starts after a 6 px dead zone, with no hold, and the same bubble; a plain click opens the popup.
-- **Day backgrounds (Today view only):**
-    - today's rows: a faint green tint (`#0f2117`)
-    - other days alternate per date between near-black (`#0a0d11`) and slightly grey (`#171c23`), so one day's tasks share a background
-    - Folder views keep the plain background, since they aren't grouped by date.
-
-**Implementation notes:**
-- The date is its own control, so its gestures never start the row's long-press move, and nothing but the checkbox checks a task off.
-- Date changes go through the same code as today's ↑ ↓ (`saveTask`, the `due:` line only, Undo).
-- **A repeating task's reminders don't move when only the due date changes**, the same as today's arrows. Worth a separate look.
-- The popup is the same component on phone (a bottom sheet) and PC (centred).
-- Open popups from the click event, not from the finger lifting: the mockup's first try opened on lift-off, and the phone's follow-up click landed on the new popup's ✕.
-
-**Acceptance:**
-- Dates and colours are right for later, today, overdue and other years.
-- Every popup choice gives the date it shows.
-- Hold-and-slide: up = later, down = earlier, one day per step; let go saves, back to the start doesn't.
-- The list doesn't scroll during a slide, and the row's long-press move still works away from the date.
-- PC drag and click both work.
-- Day backgrounds alternate per date, with today green.
-- Only the `due:` line changes in the file.
-
-**R2-23 impact:** none (the `due` rules are unchanged).
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- **PC arrows only in the Today view**, as in the approved mockup (the spec text said "every row, in every view"; the mockup's folder view has none, and a folder view's undated rows have nothing to step from). The date, the popup and drag work in every view. "Phone vs PC" is the app's own `IS_PHONE`, so a narrow PC window keeps the arrows; the gesture itself follows the pointer (a mouse drags, a finger holds), so a touch laptop's screen also holds-and-slides.
-- The date shows `M/D`, plus `/YY` in another year. A due that isn't a real date shows ⚠ (orange); the popup and gestures start from today for it.
-- **⋯ → Change due date…** now opens the same date popup (the old dialog is gone).
-- **Only the `due:` line changes:** list-view date and tag changes go through `saveField` → `fmSetKey` (a pure line-level edit like R2-22's `remindPatch`: key order, quoting, comments, unknown keys, CRLF and BOM kept), queued per task so quick taps can't race their own `If-Match`. A file that edit can't handle safely is written whole, as before.
-- No-change cases: hold and let go without a step says "No change"; a move of more than 10 px before the hold is a scroll. A redraw (polling) waits while a slide is in progress.
-- The row's ⋮ is now vertical and narrower (26 px × text size). On the phone the date is a 34 × 32 px target (× text size); the folder link under it is smaller (20 px tall), as in the mockup.
-
----
-
-## R2-30 — Tag and folder shortcuts on the row (and sliding a task's number)
-**Asked (Geoff, 2026-12-21):** "that makes me wonder about longpressing the tags and folders… any ideas on phone gestures for those 2 traits", "on the pc, a mouse click should do the same thing", then "i want a tap on a task tag to bring up a tag editor, i want a tap on a folder to bring up the folder picker" and "I love the longpress / swipe of tags to change the tag number (great idea)".
-
-**Decision:**
-- **Tap or click the tags** (the left side of the second line, or "＋ tag") to open the **tag editor popup**:
-    - every tag in use as a chip, lit when this task has it; one tap adds or removes it and saves
-    - a **New tag** box (a typed `#` is dropped)
-    - **Show only tasks with:** chips that set the filter (R2-27)
-    - ✕ / Done
-- **Hold and slide on the tags (phone), or drag on the PC,** to change the task's **number tag**:
-    - Up = smaller number = higher in the day; down = larger. The lowest is 1.
-    - The bubble shows the number and where the task will land ("Number 1 · below *Call the bank*").
-    - Only the first all-digits tag changes. The other tags are never touched.
-    - A task with no number tag gets one on the first step, starting just after the highest number among the tasks it's sorted with (the same day in the Today view, the same folder and parent in a folder view).
-    - This gives most of what R2-34 (drag order in Today) asked for, without its storage problem.
-- **Tap or click the folder name** to open the **folder picker**:
-    - **Open \<folder\>** at the top (jumps to that folder)
-    - **Move to** with every other folder: one tap moves the task and its whole family, with Undo
-    - the current folder shown ticked
-    - Moving uses the app's existing family move (`placeTask` / `moveFile`).
-- No hold gesture on the folder: there's nothing to step through.
-
-**Acceptance:**
-- Tag editor changes save at once, and only the `collections:` line changes.
-- The number slide renumbers as shown and reorders the day in *By tags*.
-- A task without a number gets the right starting number.
-- The folder picker opens the folder or moves the family (on OneDrive as a real move), with Undo.
-- All three stores pass.
-
-**R2-23 impact:** none to the keys or rules.
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- As specified. The tag editor's changes save at once (no Undo; tap again). The number slide has Undo. New tags drop a leading `#`; a tag you type that exists in another case isn't added twice.
-- The number bubble says "Number N · below “…”", "top of the day" (Today) or "at the top" (a folder).
-- The folder picker's Move to uses the existing family move with a new **Undo** (only from the picker; ⋯ → Move to folder… keeps its toast). A subtask asks first, as in Move to folder… (it becomes a top-level task there).
-
----
-
-## R2-31 — Click outside the editor closes it (E1)
-**Asked (Feedback "Edit task screen"):** "When you click or tap outside the edit task screen it does the exact same thing a clicking the x at the top left of the edit task screen (or the esc)". Geoff, 2026-12-21: "you described the behaviour i want perfectly."
-
-**Decision:**
-- A click on the list area behind the open editor acts like ✕. With unsaved changes it asks **Save / Discard / Keep editing**.
-- **Not counted as outside:**
-    - a text selection or drag that started inside the editor
-    - clicks while a dialog or a popup is open
-- **Clicking another task's row** closes the current one (with the same question if needed) and opens the one clicked.
-- On the phone the editor fills the screen, so this is mostly a PC change. The mockup's PC view shows it.
-
-**Acceptance:**
-- Outside click without changes closes it.
-- With changes, the three choices work.
-- Selecting text and letting go outside doesn't close it.
-- Clicking another row switches tasks.
-
-**R2-23 impact:** none.
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- A click on the list area (`main`) while the editor is open acts like ✕. Not counted: a press that started in the editor (a drag or text selection), anything while a dialog, popup menu or date picker is open (including the click that closes a popup menu), and a row's own controls (checkbox, date, tags, folder, ⋮, arrows, badge), which keep doing their own thing. A task's title or second line opens that task (asking first when there are unsaved changes).
-- The header and the quick-add line don't count as "the list area".
-
----
-
-## R2-32 — Rename the file to match the title (E2)
-**Asked (Feedback "Edit task screen"):** "Allow me to change the file name". Geoff, 2026-12-21: option **B**.
-
-**Options:**
-- **A.** An editable "File name" box.
-- **B.** A one-tap "Rename file to match title" in the editor's ⋯ menu. *(Chosen: simplest, and it can't produce a bad name.)*
-- **C.** Both.
-
-**Decision:**
-- **⋯ → Rename file to match title**, showing the old and new names (e.g. `electric-bill-old.md → pay-the-electric-bill.md`).
-- The new name follows the S-11 slug rules: unique ignoring case, reserved names avoided. It's hidden when the name already matches.
-- HTA never offers it on its own.
-
-**Implementation notes:**
-- A real move, through `moveFile`, with `If-Match`. On OneDrive that's `PATCH`, so the file keeps its history.
-- Safe already, since they don't use the file name:
-    - subtasks (`parent:` is by id)
-    - HTA Alarms (it tracks the OneDrive item)
-    - reminders, trash, the device copy
-- **Demote links:** an archived task linked from another task's checklist line (`[↗](old.md)`) needs that line updated too, or Promote breaks.
-    - Rename first, then update the linking task's line.
-    - If that second write fails, say so; the Promote fallback finds the archived file by `id`.
-    - Two separate writes, not one atomic change (rule 15).
-
-**Acceptance:**
-- The file is renamed (history kept on OneDrive) and the content is unchanged.
-- A demoted task's link still promotes.
-- A name clash gets a unique name.
-- All three stores pass.
-
-**R2-23 impact:** the contract line "Renaming the title doesn't rename the file" becomes "… unless Geoff uses Rename file to match title". Update CLAUDE.md, the guidance master and the plan's §2. No key change.
-
-**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
-- A new **⋯** button in the editor's bottom row. Its menu offers **Rename file to match title…** only when the name differs; otherwise it says the name already matches (also when the name is `<slug>-2.md` because `<slug>.md` belongs to another task). The dialog shows `old.md → new.md`; unsaved edits are saved first.
-- The rename is `moveFile` with a new name (store `move`, `If-Match`; OneDrive `PATCH`, same item). Then every task in the same folder whose checklist line links the old name (`[↗](old.md)`) gets that link rewritten, line-level (`relinkText`, pure), as a separate write. If that fails it says so.
-- Promote's fallback also finds an archived task by `demoted_into` + its title, for a link that couldn't be updated.
-
----
-
-## R2-33 — Search needs work (L6) — Parked
-**Asked:** "Search function needs work". **Status:** Parked (Geoff, 2026-12-21: "lets put this off for now"). Before picking it up, find out what goes wrong: missing results, speed, searching inside notes, or scope across folders.
-
-## R2-34 — Today view: drag to reorder, the same on every device (L8) — Parked
-**Asked:** "In Today view, I want to be able to customize the order the task files appear by dragging them up or down just like I can in lis/folder view. And the order should be remembered and replicated on all devices looking at the Today view". **Status:** Parked (2026-12-21). R2-30's number-tag slide covers most of it. If it's still wanted, store the order in `_todo.json` (option B in the discussion), not in each file.
-
----
-
+## R2-26 to R2-34 — List view: tags, filters, dates and shortcuts (discussion of 2026-12-21)
+
+**Where these came from:** Geoff's Feedback tasks "Edit task screen" and "List view" (items E1, E2, L1–L9 in the discussion), plus one new request that Geoff called "actually the most important" (R2-26). They were discussed through a mockup, which shows everything below except E1 and E2 in the app's own style:
+- **Mockup (look only, made-up tasks):** https://gvd1024.github.io/html-todo-app/mockups/r2-26-tags/ (source `mockups/r2-26-tags/index.html`). Its yellow bar switches Today / Folder and Phone / PC.
+- **Disposition of the other List view lines:** L4 (stress test, done in R2-7 A), L5 (phone pull to refresh, "CND") and L7 (Today ↑ ↓ ●, done in R2-14) were checked off in the Feedback task at Geoff's request. L6 (search) and L8 (Today drag order) are parked as R2-33 and R2-34.
+
+**Rules for all of these (Geoff, 2026-12-21):**
+- "do not change the current app font size for the task titles and preserve the ability to swipe left/right to view all of a long title." The mockup cuts long titles with "…"; the app keeps its sideways scroll.
+- "I only want a tap of the checkbox to actually check off the task." No other tap or gesture on a row checks it off.
+- "tap on any of these three (tag, folder, date) on a task in list view brings up a pop up to change. 2 of the 3 (tag and date) allow longpress/swipe to adjust." On the PC, a click does what a tap does, and dragging does what hold-and-slide does.
+- Popups apply a choice with **one tap** (no OK). Each has ✕ and Cancel (Done where several changes are made); tapping outside or Esc closes it without changing anything.
+
+**Claude's proposals included without being discussed** (in the mockup; strike any of them):
+- tags are matched ignoring case
+- the Tags box suggests tags already in use
+- filters are remembered on each device, not shared
+- a blue bar shows what's filtered and how many tasks are hidden, with ✕
+- day backgrounds only in the Today view
+- Undo on date and folder changes from the list
+- the ⓘ tip replaces the explanation line under the bar
+- the defaults: Today view sorted *By tags*, folder views *Manual*
+
+**Order to build** (hardest and most layout-dependent first, rule 7): R2-29 (the row layout with the date column and gestures) → R2-28 → R2-26 → R2-30 → R2-27 → R2-32 → R2-31. **Size:** about 6 days in all. **No data format change.**
+
+**Status (all of R2-26 to R2-32):** **Approved for build** (Geoff, 2026-12-21: "once you are done with the spec, i would like you to work on this while we watch a movie. But can you do this in the cloud instead of my pc?"). Built in a cloud session on a branch from `docs/briefs/r2-26-build.md`; not merged until Geoff tests it.
+**Built (2026-12-22a)** on branch `r2-26-list-view`: see each item's "As built" note and `docs/briefs/r2-26-report.md`.
+
+---
+
+## R2-26 — Tags: sort each day by tags ("what do I work on next")
+**Asked (Geoff, 2026-12-21):** "When I have a day with lots of items, I want some way to more easily determine which items i work on next. maybe allow me to drag or use up down arrows to change its position in the list for the day or maybe a filter for tags, like I tag 3 of the 20 items for the day as Now or Prio 1. then filter so I only see the items with the tags that I want. or maybe both??" Then: "lets abandon the Now Star idea and use the tags. For now we can call it 'Tags'" and "I'm thinking of using the collections (tags) as a way to sort the tasks per day. Just sort by order of whatever is in the collections array alpha numerically." Also R1-5 ("What is Collections for? Is it just a tag?"), open since round 1.
+
+**Problem:** today's section has no meaningful order. It's sorted by each task's position inside its own folder, so tasks from different folders interleave in a way that means nothing. `collections:` exists in the contract and the editor but does nothing.
+
+**Options considered:**
+- **A.** Drag order for the day, stored in `_todo.json`. Full control, but the hardest; parked as R2-34.
+- **B.** Tags plus a filter. *(Chosen, with C's sort.)*
+- **C.** Sort by tags. *(Chosen.)*
+- **D.** A one-tap "Now" star with its own section. Dropped by Geoff in favour of tags.
+- **E.** A `priority:` key. A contract change and goes stale. Not chosen.
+
+**Decision (Geoff, 2026-12-21):**
+- **Rename "Collections" to "Tags"** everywhere in the app. The file keeps `collections:`.
+    - Geoff: "the next time we have to change the frontmatter keys, I want you to remind me to rename that frontmatter key from 'Collections' to 'Tags'." Recorded in Claude's memory.
+- **No `#` shown anywhere.** A `#` typed in front of a tag is dropped quietly. In the file a leading `#` would start a YAML comment and lose the tag.
+- **Sort "By tags":**
+    - each task's tags are put in order, then compared one by one, like words in a dictionary
+    - numbers compare as numbers (2 before 10) and come before words
+    - case is ignored
+    - untagged tasks go last
+    - ties keep the current order
+    - So `[1]` < `[1a, errands]` < `[2, bills]` < `[3, bills]` < `[10]` < `[errands]` < untagged.
+- **Where it applies:** every view (Geoff: "I want to be able to filter and sort the tags in all views"), through a **Manual / By tags** switch in the bar.
+    - The Today view defaults to *By tags*; folder views default to *Manual*. Each device remembers its own choice per view.
+    - In the Today view the order applies inside each day.
+    - In *By tags*, dragging is off: a long-press says "Switch to Manual to drag".
+    - Subtasks stay under their parent and sort among themselves the same way.
+- **Editor:** the Tags box suggests tags already in use (with how many tasks have each) and drops a typed `#`.
+
+**Implementation notes:**
+- One comparison function, `tagCmp`, with no DOM or store dependency (rule 15). The view settings go in localStorage (`todo.sort|<view>`).
+- Tags are written through the usual `saveTask` with `If-Match`, so the `collections:` line changes and nothing else does.
+
+**Acceptance:**
+- In *By tags* the mockup's example order holds, in the Today view and in a folder view.
+- *Manual* keeps today's drag order exactly.
+- A typed `#now` is saved as `now`.
+- No task file changes just from switching the sort.
+- All three stores pass.
+
+**R2-23 impact:** none to the keys (`collections` is already on the allowlist). The guidance master `docs/task-folder-README.md` gets a line explaining that tags are plain words without `#` and that number tags order the day. Recopy it, and `check_tasks.py` may warn on a tag starting with `#`.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- "Collections" reads **Tags** in the editor, the conflict dialog's differences, the demote dialog and the search box. The key stays `collections`.
+- `tagCmpL` (pure) compares as specified; ties fall back to the Manual order. A **Manual / By tags** switch sits in a new bar under the header. Stored per device as `todo.sort|today` and `todo.sort|folder:<folder>`: **each folder remembers its own choice** (the spec said "per view"; I read each folder as a view). Today defaults to By tags, folders to Manual.
+- In By tags a long-press (or a PC mouse drag) on a row shows "Sorted by tags: switch to Manual to drag." and doesn't open the task. In the Today view a long-press stays silent as before (Manual doesn't drag there either, R2-34).
+- Subtasks sort among themselves with the view's order.
+- The editor's Tags box shows up to 12 suggestion chips (tags in use, with counts, filtered by what you're typing) while it has focus; a tap adds one. A typed `#` is dropped and duplicates (ignoring case) are removed, but only when the Tags box was changed (an untouched box rewrites nothing).
+- The ⓘ tip explains sort, filter, Details and the gestures, worded for phone or PC.
+
+---
+
+## R2-27 — Filter popup: tags and folders (later more)
+**Asked (Geoff, 2026-12-21):** "for the filters (just add a standard filter icon at the top that brings up a pop up that allows me to choose tags, folders, and maybe later other things)". Also L9: "maybe a folder filter that allows me to select which folders tasks are included in the view".
+
+**Decision:**
+- **A filter (funnel) icon** in the bar opens a popup with two sections, **Tags** (every tag in use, plus "untagged") and **Folders**.
+    - One tap turns a choice on or off, and the list behind updates at once.
+    - **Clear all** and **Done** buttons.
+    - Room for more kinds later (status, a due-date range).
+- **Matching:** any of the picked tags AND any of the picked folders.
+- **Folder views:** the folder section is greyed out there (a folder view already shows one folder), with a short note. Tags still filter.
+- **Subtasks:** a parent shows when it or any of its subtasks match, so a subtask is never shown without its parent. Inside it, only matching subtasks show, plus a "+N subtask hidden by the filter" line.
+- **What shows while a filter is on:** the icon shows a count, and a blue bar under the bar reads e.g. "Filter: bills, Errands · 5 hidden ✕". The ✕ clears it.
+- **Remembered on this device only:** the phone's filter doesn't change the PC's.
+
+**Acceptance:**
+- Filtering by a tag or folder hides exactly the tasks that don't match, and the count is right.
+- A matching subtask brings its parent along.
+- Clear all and ✕ restore everything.
+- Filters survive a reload on the same device.
+- No file changes.
+
+**R2-23 impact:** none (display only).
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. Stored as `todo.filter` (`{tags: [...lower case], folders: [...]}`); one filter for all views, the folder part used only in the Today view. A folder that no longer exists drops out of the filter.
+- A parent shown only for a matching subtask opens automatically, so the matching subtask is visible.
+- "N hidden" counts the tasks the filter hides in the current view (a folder: every level; Today: all three sections, collapsed or not).
+
+---
+
+## R2-28 — The second line: tags and folder (Details toggle)
+**Asked (Geoff, 2026-12-21):** L9, "under each item (in small font) add the folder it is in". Then: "if we add a folder in smaller font under each task, then the tag(s) can be displayed on that same line", "don't display the number signs (#)", "keep the tags on the left as pills, put the folder on the right (all the way to the right, right justified under the date…)", and "I still want a toggle at the top that hides/shows the details second row per task."
+
+**Decision:**
+- **The second line under a task's title:**
+    - tags as small pills on the left
+    - the folder name on the right, right-aligned under the date
+    - small grey text
+- **Folder views leave the folder out**, since it's the same for every task. Untagged tasks there have no second line at all.
+- **Untagged tasks in the Today view** show a faint "＋ tag" to tap (see R2-30).
+- **A "Details" toggle in the bar** shows or hides every task's second line. Each device remembers it.
+
+**Implementation notes:**
+- The row keeps its sideways scroll and its sticky checkbox and ⋮ columns (Geoff's rule above). The tags scroll with the title; the date and folder stay in the sticky right column, so they're always visible.
+- If a long folder name squeezes the column, cut it with "…" (full name on hover and in the folder popup).
+- Check the CSS class names against Toast UI's: e.g. `row-tags` and `row-folder`, not `tags` or `folder`.
+
+**Acceptance:**
+- The second line looks as in the mockup on phone and PC.
+- Title font size unchanged.
+- A long title still scrolls sideways to its end.
+- The Details toggle hides and shows the line, and is remembered.
+
+**R2-23 impact:** none.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. The title cell became `.row-mid` (title + second line, both scrolling sideways together); `.ttl` is still just the title, so the title's font size (`16px × text size`) is unchanged. The folder sits in the pinned right column under the date, cut with "…" past about 110 px (× text size); the full name is in its tooltip and the folder picker.
+- Details: the button reads "Details ✓" when on; `todo.details` per device.
+
+---
+
+## R2-29 — Due date on every row: colours, day backgrounds, a date popup and gestures
+**Asked (Geoff):**
+- L2: "If there is a due date, it should show on the file title line just to the left of the 3 dots (very small … month/day i.e. 5/23) blue if later than today, green if today, red if older than today."
+- L3: "when in list view show the due date."
+- L1: "Make up/down/dot larger, but take up less space (especially on phone)."
+- 2026-12-21:
+    - "lets go with inline [arrows], but for the phone … no up/dot/down arrow directly in the list view. Instead just the date and the 3 dots. but if you tap on the date, a pop up appears from which you can pick lots of options (one click only …)"
+    - "make the 3 dots stacked vertically to save room and put the date close to the 3 dots"
+    - "for any task without a due date, instead of a date, add a small calendar icon"
+    - "when you longpress on the (date only) it flashes then swiping up advances the date by one day and swiping down reduces the date by one day", and "upward should be future days and downward should be previous days"
+    - "what do you think about adding a click and drag of the date to adjust the due date like the phones longpress and swipe?"
+    - "making today have a slight green background (still mostly black) but then for the days previous and future the background should alternate per day …"
+
+**Decision:**
+- **On every row, in every view:** a small date (`12/23`, with the year when it's another year) just left of a **vertical ⋮**.
+    - Colours: blue = later, green = today, red = overdue. Done and archived tasks show it grey.
+    - **No due date:** a small calendar icon instead.
+- **Phone:** no ↑ ● ↓ in the rows, so the title gets the room.
+- **PC:** compact inline **↑ ● ↓**, drawn bolder, in that order, about 45 px for all three. ↑ = a day later, ↓ = a day earlier (as R2-14). The ● stays hidden on rows due today.
+- **Tap (phone) or click (PC) on the date or the calendar icon opens the date popup.** One tap applies a choice:
+    - **↑ 1 day later · ● Today · ↓ 1 day earlier** (counted from the due date)
+    - **−1 week · Tomorrow · +1 week**
+    - **Next Mon · Weekend · +1 month**
+    - **Pick a date…** (a month calendar inside the popup; tapping a day sets it)
+    - **No date**
+    - Each choice shows the date it gives, and the toast offers Undo.
+- **Hold and slide (phone):**
+    - Hold the date about 450 ms: it flashes and the phone buzzes.
+    - Slide **up for later days, down for earlier days**, one day per small step (about 26 px). A bubble shows the new date and the change ("+2 days"), with a short buzz per step.
+    - Let go to save. Back at the start = no change. Tasks without a date start from today.
+    - While holding, the list doesn't scroll.
+    - Geoff on the mockup: "perfect delay and vibration!"
+- **Drag (PC):** press on the date and drag up or down. It starts after a 6 px dead zone, with no hold, and the same bubble; a plain click opens the popup.
+- **Day backgrounds (Today view only):**
+    - today's rows: a faint green tint (`#0f2117`)
+    - other days alternate per date between near-black (`#0a0d11`) and slightly grey (`#171c23`), so one day's tasks share a background
+    - Folder views keep the plain background, since they aren't grouped by date.
+
+**Implementation notes:**
+- The date is its own control, so its gestures never start the row's long-press move, and nothing but the checkbox checks a task off.
+- Date changes go through the same code as today's ↑ ↓ (`saveTask`, the `due:` line only, Undo).
+- **A repeating task's reminders don't move when only the due date changes**, the same as today's arrows. Worth a separate look.
+- The popup is the same component on phone (a bottom sheet) and PC (centred).
+- Open popups from the click event, not from the finger lifting: the mockup's first try opened on lift-off, and the phone's follow-up click landed on the new popup's ✕.
+
+**Acceptance:**
+- Dates and colours are right for later, today, overdue and other years.
+- Every popup choice gives the date it shows.
+- Hold-and-slide: up = later, down = earlier, one day per step; let go saves, back to the start doesn't.
+- The list doesn't scroll during a slide, and the row's long-press move still works away from the date.
+- PC drag and click both work.
+- Day backgrounds alternate per date, with today green.
+- Only the `due:` line changes in the file.
+
+**R2-23 impact:** none (the `due` rules are unchanged).
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- **PC arrows only in the Today view**, as in the approved mockup (the spec text said "every row, in every view"; the mockup's folder view has none, and a folder view's undated rows have nothing to step from). The date, the popup and drag work in every view. "Phone vs PC" is the app's own `IS_PHONE`, so a narrow PC window keeps the arrows; the gesture itself follows the pointer (a mouse drags, a finger holds), so a touch laptop's screen also holds-and-slides.
+- The date shows `M/D`, plus `/YY` in another year. A due that isn't a real date shows ⚠ (orange); the popup and gestures start from today for it.
+- **⋯ → Change due date…** now opens the same date popup (the old dialog is gone).
+- **Only the `due:` line changes:** list-view date and tag changes go through `saveField` → `fmSetKey` (a pure line-level edit like R2-22's `remindPatch`: key order, quoting, comments, unknown keys, CRLF and BOM kept), queued per task so quick taps can't race their own `If-Match`. A file that edit can't handle safely is written whole, as before.
+- No-change cases: hold and let go without a step says "No change"; a move of more than 10 px before the hold is a scroll. A redraw (polling) waits while a slide is in progress.
+- The row's ⋮ is now vertical and narrower (26 px × text size). On the phone the date is a 34 × 32 px target (× text size); the folder link under it is smaller (20 px tall), as in the mockup.
+
+---
+
+## R2-30 — Tag and folder shortcuts on the row (and sliding a task's number)
+**Asked (Geoff, 2026-12-21):** "that makes me wonder about longpressing the tags and folders… any ideas on phone gestures for those 2 traits", "on the pc, a mouse click should do the same thing", then "i want a tap on a task tag to bring up a tag editor, i want a tap on a folder to bring up the folder picker" and "I love the longpress / swipe of tags to change the tag number (great idea)".
+
+**Decision:**
+- **Tap or click the tags** (the left side of the second line, or "＋ tag") to open the **tag editor popup**:
+    - every tag in use as a chip, lit when this task has it; one tap adds or removes it and saves
+    - a **New tag** box (a typed `#` is dropped)
+    - **Show only tasks with:** chips that set the filter (R2-27)
+    - ✕ / Done
+- **Hold and slide on the tags (phone), or drag on the PC,** to change the task's **number tag**:
+    - Up = smaller number = higher in the day; down = larger. The lowest is 1.
+    - The bubble shows the number and where the task will land ("Number 1 · below *Call the bank*").
+    - Only the first all-digits tag changes. The other tags are never touched.
+    - A task with no number tag gets one on the first step, starting just after the highest number among the tasks it's sorted with (the same day in the Today view, the same folder and parent in a folder view).
+    - This gives most of what R2-34 (drag order in Today) asked for, without its storage problem.
+- **Tap or click the folder name** to open the **folder picker**:
+    - **Open \<folder\>** at the top (jumps to that folder)
+    - **Move to** with every other folder: one tap moves the task and its whole family, with Undo
+    - the current folder shown ticked
+    - Moving uses the app's existing family move (`placeTask` / `moveFile`).
+- No hold gesture on the folder: there's nothing to step through.
+
+**Acceptance:**
+- Tag editor changes save at once, and only the `collections:` line changes.
+- The number slide renumbers as shown and reorders the day in *By tags*.
+- A task without a number gets the right starting number.
+- The folder picker opens the folder or moves the family (on OneDrive as a real move), with Undo.
+- All three stores pass.
+
+**R2-23 impact:** none to the keys or rules.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. The tag editor's changes save at once (no Undo; tap again). The number slide has Undo. New tags drop a leading `#`; a tag you type that exists in another case isn't added twice.
+- The number bubble says "Number N · below “…”", "top of the day" (Today) or "at the top" (a folder).
+- The folder picker's Move to uses the existing family move with a new **Undo** (only from the picker; ⋯ → Move to folder… keeps its toast). A subtask asks first, as in Move to folder… (it becomes a top-level task there).
+
+---
+
+## R2-31 — Click outside the editor closes it (E1)
+**Asked (Feedback "Edit task screen"):** "When you click or tap outside the edit task screen it does the exact same thing a clicking the x at the top left of the edit task screen (or the esc)". Geoff, 2026-12-21: "you described the behaviour i want perfectly."
+
+**Decision:**
+- A click on the list area behind the open editor acts like ✕. With unsaved changes it asks **Save / Discard / Keep editing**.
+- **Not counted as outside:**
+    - a text selection or drag that started inside the editor
+    - clicks while a dialog or a popup is open
+- **Clicking another task's row** closes the current one (with the same question if needed) and opens the one clicked.
+- On the phone the editor fills the screen, so this is mostly a PC change. The mockup's PC view shows it.
+
+**Acceptance:**
+- Outside click without changes closes it.
+- With changes, the three choices work.
+- Selecting text and letting go outside doesn't close it.
+- Clicking another row switches tasks.
+
+**R2-23 impact:** none.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- A click on the list area (`main`) while the editor is open acts like ✕. Not counted: a press that started in the editor (a drag or text selection), anything while a dialog, popup menu or date picker is open (including the click that closes a popup menu), and a row's own controls (checkbox, date, tags, folder, ⋮, arrows, badge), which keep doing their own thing. A task's title or second line opens that task (asking first when there are unsaved changes).
+- The header and the quick-add line don't count as "the list area".
+
+---
+
+## R2-32 — Rename the file to match the title (E2)
+**Asked (Feedback "Edit task screen"):** "Allow me to change the file name". Geoff, 2026-12-21: option **B**.
+
+**Options:**
+- **A.** An editable "File name" box.
+- **B.** A one-tap "Rename file to match title" in the editor's ⋯ menu. *(Chosen: simplest, and it can't produce a bad name.)*
+- **C.** Both.
+
+**Decision:**
+- **⋯ → Rename file to match title**, showing the old and new names (e.g. `electric-bill-old.md → pay-the-electric-bill.md`).
+- The new name follows the S-11 slug rules: unique ignoring case, reserved names avoided. It's hidden when the name already matches.
+- HTA never offers it on its own.
+
+**Implementation notes:**
+- A real move, through `moveFile`, with `If-Match`. On OneDrive that's `PATCH`, so the file keeps its history.
+- Safe already, since they don't use the file name:
+    - subtasks (`parent:` is by id)
+    - HTA Alarms (it tracks the OneDrive item)
+    - reminders, trash, the device copy
+- **Demote links:** an archived task linked from another task's checklist line (`[↗](old.md)`) needs that line updated too, or Promote breaks.
+    - Rename first, then update the linking task's line.
+    - If that second write fails, say so; the Promote fallback finds the archived file by `id`.
+    - Two separate writes, not one atomic change (rule 15).
+
+**Acceptance:**
+- The file is renamed (history kept on OneDrive) and the content is unchanged.
+- A demoted task's link still promotes.
+- A name clash gets a unique name.
+- All three stores pass.
+
+**R2-23 impact:** the contract line "Renaming the title doesn't rename the file" becomes "… unless Geoff uses Rename file to match title". Update CLAUDE.md, the guidance master and the plan's §2. No key change.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- A new **⋯** button in the editor's bottom row. Its menu offers **Rename file to match title…** only when the name differs; otherwise it says the name already matches (also when the name is `<slug>-2.md` because `<slug>.md` belongs to another task). The dialog shows `old.md → new.md`; unsaved edits are saved first.
+- The rename is `moveFile` with a new name (store `move`, `If-Match`; OneDrive `PATCH`, same item). Then every task in the same folder whose checklist line links the old name (`[↗](old.md)`) gets that link rewritten, line-level (`relinkText`, pure), as a separate write. If that fails it says so.
+- Promote's fallback also finds an archived task by `demoted_into` + its title, for a link that couldn't be updated.
+
+---
+
+## R2-33 — Search needs work (L6) — Parked
+**Asked:** "Search function needs work". **Status:** Parked (Geoff, 2026-12-21: "lets put this off for now"). Before picking it up, find out what goes wrong: missing results, speed, searching inside notes, or scope across folders.
+
+## R2-34 — Today view: drag to reorder, the same on every device (L8) — see R2-38
+**Asked:** "In Today view, I want to be able to customize the order the task files appear by dragging them up or down just like I can in lis/folder view. And the order should be remembered and replicated on all devices looking at the Today view". **Status:** Parked (2026-12-21), then **unparked as R2-38** the same day (Geoff, after testing 2026-12-22a): the order is kept in `_todo.json`, Today section only.
+
+## R2-35 to R2-38 — Follow-ups from Geoff's PC test of build 2026-12-22a (2026-12-21)
+Geoff tested the branch build on the PC ("everything else looks perfect on the PC") and answered the build's questions. Phone testing comes next.
+
+**Answers to the build's questions** (`docs/briefs/r2-26-report.md` §5):
+1. **Sort memory:** per folder, as built ("per folder is fine").
+2. **PC arrows:** in folder views too ("add the arrows to folder views too"). Change to R2-29 below.
+3. **⋯ → Change due date…** opens the new date popup ("keep the new popup").
+4. **Phone tap size:** "make the date, folder, and tags tap area at least the size of at least (34x32) any dimension can be larger. The adjust everything around it to keep each task as small as it can be while still looking good." Change to R2-29 below.
+5. **No Undo in the tag popup:** fine ("tag undo is fine").
+6. **⋯ → Move to folder…** keeps its plain message without Undo: "no these actions are meant to be quick minimal tap required and to quickly make changes without dealing with extra interactions."
+
+**Changes to built items:**
+- **R2-29, PC arrows in every view:** the ↑ ● ↓ next to the date show in folder views too (PC only, rows with a real due date, as in the Today view).
+- **R2-29, phone tap areas:** on the phone the date, the folder name and the tags button each take taps over at least 34 × 32 px (wider or taller is fine, and they grow with the text size). The look stays small: the extra room comes from the row's spacing, so each row is only as tall as those tap areas need.
+- **R2-28, "＋ tag" in folder views:** "for the today view, tasks without tags still have the greyed out "+ tag" that I can click on. can you fix it so tasks without tags in the other folder get the same greyed out "+ tag"". Folder views show the second line (with "＋ tag" when untagged) on every task while Details is on, like the Today view.
+
+**R2-23 impact:** none for these.
+
+**Status:** **Approved for build** (Geoff, 2026-12-21: "lets get these changes into the spec and then try to make the adjustments").
+
+---
+
+## R2-35 — Swipe away the bottom message (Undo and notices)
+**Asked (Geoff, 2026-12-21):** "how hard would it be to give me a way to swipe away that undo pop up?"
+
+**Decision:**
+- Swipe the Undo bar, or any short message at the bottom, sideways (left or right) to dismiss it at once. On the PC, drag it sideways with the mouse.
+- Swiping away an Undo bar means "keep the change": nothing is undone.
+- A plain tap on Undo still undoes; a short sideways wobble (under about 40 px) does nothing.
+- **Size:** small. **Risk:** low.
+
+**Acceptance:** a sideways swipe hides the Undo bar and the change stays; a short message can be swiped away the same way; tapping Undo still works.
+
+**R2-23 impact:** none. **Status:** **Approved for build** (2026-12-21).
+
+---
+
+## R2-36 — Dragging a task in a folder: the list opens a gap where it will land
+**Asked (Geoff, 2026-12-21):** "when i drag and drop a task in its folder, the animation transition isn't what I want. Is there a way to change it so when I drag a task inbetween to existing tasks, the bottom task moves down and places the moved task in place so I can see where it will be and what it will look like when I let go?"
+
+**Problem:** today a drag shows a floating copy of the task and a thin line on the row it will go above or below; dropping on the middle of a task makes it a subtask. You can't see the result until you let go.
+
+**Options for making a subtask** (the middle-of-a-task drop fights with a moving gap, since the rows keep sliding under the finger):
+- **A.** Drag right = subtask of the task above (the gap shows indented); drag left = out a level, as now. *(Chosen.)*
+- **B.** Keep "pause over a task's middle"; gaps only near the edges. Rows would jump as the gap opens and closes.
+
+**Decision (Geoff, 2026-12-21: "Drag right = subtask"):**
+- While dragging, the rows **slide apart** (a short animation) and a faded copy of the task sits in the gap, exactly where and how it will land. The floating copy still follows the finger.
+- The task's subtasks travel with it (hidden while dragging; they come back under it).
+- **Drag right** (about 40 px × text size) to make it a subtask of the task above the gap; the faded copy indents to show it. **Drag left** to go out a level. The levels on offer are the ones that make sense at that spot: from the level of the task below the gap, up to one deeper than the task above it.
+- Moving a task into the middle of an open parent's subtasks makes it one of those subtasks (it lands where it's shown).
+- Dropping on a closed parent's "subtask" level puts it at the end of that parent's subtasks.
+- The hint line says what will happen ("Place here" / "Subtask of “…”"). Undo as before.
+- Same on the PC (mouse drag) and the phone (hold, then drag). Turned off in *By date* and *By tags* (R2-37, R2-26).
+
+**Acceptance:**
+- The gap opens and moves with the finger, with rows animating out of the way.
+- Dropping puts the task where the faded copy was, at the level shown.
+- Drag right under a task = its subtask; drag left = out a level.
+- A task can't be dropped inside its own subtasks.
+- A quick tap still opens the task; a swipe still scrolls.
+- Undo works. All three stores pass.
+
+**R2-23 impact:** none (`parent:` and `order:` as before).
+
+**Status:** **Approved for build** (2026-12-21).
+
+---
+
+## R2-37 — Folder views: sort by date as a third choice
+**Asked (Geoff, 2026-12-21):** "for folder views (not the Today view) can we have a button to sort by date? so you would be able to sort 3 ways: manual (drag & drop), date, tags"
+
+**Decision:**
+- Folder views get **Manual · Date · Tags**. The Today view keeps Manual · Tags (it's already by date).
+- **Date:** earliest first, so overdue tasks come first, then today, then later dates. A due that isn't a real date comes next, then tasks with no date. The same date keeps your manual order. Subtasks sort the same way under their parent.
+- Dragging is off in *Date*, as in *Tags* (a long-press says to switch to Manual).
+- Remembered per folder, like the other two (answer 1 above).
+
+**Acceptance:** the order above; the choice is remembered per folder; dragging is off in Date; the ⓘ tip explains it.
+
+**R2-23 impact:** none.
+
+**Status:** **Approved for build** (2026-12-21).
+
+---
+
+## R2-38 — Today view: drag to reorder today's tasks (R2-34 unparked)
+**Asked (Geoff, 2026-12-21):** "lets discuss the idea of drag and drop tasks for (today only) in the Today view...? … it appears you already handled the logistics of capturing the order of tasks in their own folder. Is there any way you can leverage the logic you already implemented for tracking task order in folder but for the today section of the today view? Can't you just use the same logic for Today view?"
+
+**Answer given:** the drag code and the "place it between its neighbours" math are reused. What can't be reused is where the position is saved: each task's `order:` is its place inside its own folder, so if Today wrote to it, dragging in Today would also shuffle the task in its folder.
+
+**Options:**
+- **A.** A list of today's task ids in the task folder's `_todo.json`, the file that already saves the folder order: one write per drag, no new key in the task files, no data format change; it starts fresh each day. *(Chosen.)*
+- **B.** A new key in each task file (e.g. `today_order:`): a contract change (data format 6), the first drag can write many files, and a value left over from another day has to be cleared.
+
+**Decision (Geoff, 2026-12-21: option A):**
+- **Only the Today section** of the Today view, in *Manual*. Upcoming and Overdue don't drag. *By tags* turns dragging off, as in folders.
+- Dragging works like R2-36 (the gap opens where it will land), without levels: Today's rows are flat.
+- **Saved in `_todo.json`:** `"today": {"date": "YYYY-MM-DD", "order": ["t-…", "t-…"]}`. It counts only on that date. Each drag rewrites the whole list (today's tasks in their new order).
+- Tasks that become due today after the last drag (or aren't in the list) go **at the bottom**, in their old order.
+- Synced like the folder order: other devices pick it up with the next change check. If two devices drag at once, the app re-reads the file and applies the drag again (`If-Match`), as it does for folder order.
+- Undo puts the previous order back.
+
+**Implementation notes:** keep `today` among `_todo.json`'s other keys (`S.cfgExtra`); saving re-applies the move after a conflict re-read. The pure part (sort today's tasks by the list; insert an id after/before another) has no DOM or store dependency (rule 15).
+
+**Acceptance:** dragging in the Today section reorders it and survives a reload and a second device; tomorrow it starts from the default order; tasks added to today go at the bottom; the other keys of `_todo.json` stay; Undo; all three stores pass.
+
+**R2-23 impact:** a new `_todo.json` key, `today` (display only, not a source of truth for any task). Add it to the task file contract (CLAUDE.md), the guidance master and the plan's §2. Older builds keep unknown `_todo.json` keys, so no data format change.
+
+**Status:** **Approved for build** (2026-12-21).
+
+---
+
 ## Agent rounds (designer/tester, 2026-10-23)
 An automated tester agent tests the app and writes a report; a designer agent fixes what it finds. Work happens on the `agent-rounds` branch (not `main`). Findings are numbered **T1-n** (round 1). Rule: data safety first; nothing that changes how the app looks or behaves beyond what the specs already decide is built without Geoff.
 
@@ -2325,6 +2440,8 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-21 | R2-26–R2-30 | Geoff's PC test of 2026-12-22a: "everything else looks perfect on the PC". Answers: sort per folder; PC arrows in folder views too; ⋯ → Change due date… keeps the new popup; phone tap areas for date, folder and tags at least 34 × 32 px with rows kept compact; no Undo in the tag popup; ⋯ → Move to folder… stays without Undo; "＋ tag" in folder views too | **Approved for build** |
+| 2026-12-21 | R2-35–R2-38 | **Approved for build:** swipe away the bottom message (R2-35); drag opens a gap where the task lands, drag right = subtask (R2-36, option A); folder views sort Manual · Date · Tags (R2-37); Today section drag order in `_todo.json` `today` (R2-38, option A; R2-34 unparked) | Building on `r2-26-list-view` |
 | 2026-12-22 | R2-26–R2-32 | **Built** on branch `r2-26-list-view` (build 2026-12-22a), unattended. Choices made in the build: sort remembered per folder; PC arrows in the Today view only (as the mockup); ⋯ → Change due date… opens the new popup; list-view date/tag writes change only that line | Not merged; Geoff tests from the branch (`docs/briefs/r2-26-report.md`) |
 | 2026-12-21 | R2-26–R2-34 | **Decided** through the mockup (`mockups/r2-26-tags/`): tags sort and filter, filter popup, second line + Details, dates on rows with popup, hold-slide and PC drag, day backgrounds, tag/folder popups with number slide, E1, E2 (B). L4/L5/L7 checked off; L6, L8 parked. **R2-26–R2-32 approved for build** ("work on this while we watch a movie … in the cloud") | Cloud build on a branch from `docs/briefs/r2-26-build.md`; rename `collections` → `tags` at the next key change |
 | 2026-12-21 | R2-22 | **Released** (merged to `main`, build 2026-12-21b). Open questions 1–5 answered as recommended (repeating Dismiss/Snooze on the device; 1-day late limit; automatic handoff off by default; popup kept on the phone; Snooze until / Reschedule split). Samsung line text approved for the next HTA Alarms change | Step 13 on real data; work PC needs a new pack before it opens a format-5 folder |
@@ -2386,6 +2503,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v67: Geoff's PC test of 2026-12-22a answered; R2-35 to R2-38 added and approved for build (R2-34 unparked as R2-38); line endings of the R2-26 section fixed.
 - 2026-12-22 — v66: R2-26 to R2-32 built on branch `r2-26-list-view` (build 2026-12-22a); "As built" notes added to each item.
 - 2026-12-21 — v65: R2-26 to R2-34 (list view: tags, filters, dates and shortcuts; E1, E2; L6 and L8 parked) from the mockup discussion; R2-26–R2-32 approved for build.
 - 2026-12-21 — v64: R2-22 quick check passed (PC 2026-12-21b: the 🔔 goes grey after ✕; HTA Alarms 2026-12-21a rings); open questions answered; released to `main`.
