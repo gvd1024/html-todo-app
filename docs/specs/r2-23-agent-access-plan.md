@@ -66,6 +66,8 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
     - an S-11 slug as the file name (lowercase, dashes, ≤ 40 characters, unique ignoring case)
     - `status: open`, plus an `order` after its siblings
     - a subtask goes in its parent's folder
+- **Rename:** changing the title never renames the file. Only Geoff does that in the app (⋯ → *Rename file to match title*, R2-32), as a real move, then it updates any demote link (`[↗](old.md)`) to it.
+- **Tags** (`collections`, R2-26): plain words without `#`; number tags (`1`, `2`, `10`) order the day *By tags*.
 - **Complete:** `status: done` plus `completed: YYYY-MM-DD`; unchecking removes `completed`. **Recurring tasks (`repeat:`) roll forward in the app.** Don't check them off by hand.
 - **Move:** move the whole family (subtasks at every level) into the other folder.
 - **Delete:**

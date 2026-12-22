@@ -270,6 +270,10 @@ def main():
             add(p, 'WARN', f'order {fm["order"]!r} is not a number')
         if 'collections' in fm and not isinstance(fm['collections'], list):
             add(p, 'WARN', f'collections {fm["collections"]!r} should be a list, e.g. [a, b]')
+        elif isinstance(fm.get('collections'), list):   # R2-26: tags are plain words; a # would start a YAML comment
+            for g in fm['collections']:
+                if isinstance(g, str) and g.lstrip().startswith('#'):
+                    add(p, 'WARN', f'tag {g!r} starts with #: tags are plain words without # (the app drops a typed #)')
         for k in ('parent', 'series', 'demoted_into', 'repeat', 'prefix'):
             if k in fm and not isinstance(fm[k], str):
                 add(p, 'WARN', f'{k} {fm[k]!r} is not plain text')

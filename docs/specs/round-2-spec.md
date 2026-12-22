@@ -34,13 +34,13 @@ Same as round 1:
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
 | R2-34 | Today view: drag to reorder, same on every device (L8) | **Parked** (2026-12-21) | Mostly covered by R2-30's number slide; else `_todo.json` |
 | R2-33 | Search needs work (L6) | **Parked** (2026-12-21) | Find out what goes wrong first |
-| R2-32 | Rename the file to match the title (E2) | **Approved for build** (2026-12-21) | ⋯ → Rename file to match title; demote links updated |
-| R2-31 | Click outside the editor closes it (E1) | **Approved for build** (2026-12-21) | Like ✕; asks Save / Discard / Keep editing |
-| R2-30 | Tag and folder shortcuts on rows; slide a task's number | **Approved for build** (2026-12-21) | Tap = tag editor / folder picker; hold-slide (PC drag) = number tag |
-| R2-29 | Due date on rows: colours, day backgrounds, date popup, gestures (L1, L2) | **Approved for build** (2026-12-21) | Phone: date + ⋮ only; PC: ↑ ● ↓; tap = popup, hold-slide = ±days |
-| R2-28 | Second line: tag pills + folder; Details toggle (L9) | **Approved for build** (2026-12-21) | Folder only in Today view; toggle per device |
-| R2-27 | Filter popup: tags and folders | **Approved for build** (2026-12-21) | Funnel icon; per device; blue bar with ✕ |
-| R2-26 | Tags: sort each day by tags; Collections → Tags | **Approved for build** (2026-12-21) | Dictionary-style compare, numbers first; Manual / By tags switch |
+| R2-32 | Rename the file to match the title (E2) | **Built** (2026-12-22a, branch) | ⋯ → Rename file to match title; demote links updated |
+| R2-31 | Click outside the editor closes it (E1) | **Built** (2026-12-22a, branch) | Like ✕; asks Save / Discard / Keep editing |
+| R2-30 | Tag and folder shortcuts on rows; slide a task's number | **Built** (2026-12-22a, branch) | Tap = tag editor / folder picker; hold-slide (PC drag) = number tag |
+| R2-29 | Due date on rows: colours, day backgrounds, date popup, gestures (L1, L2) | **Built** (2026-12-22a, branch) | Phone: date + ⋮ only; PC: ↑ ● ↓; tap = popup, hold-slide = ±days |
+| R2-28 | Second line: tag pills + folder; Details toggle (L9) | **Built** (2026-12-22a, branch) | Folder only in Today view; toggle per device |
+| R2-27 | Filter popup: tags and folders | **Built** (2026-12-22a, branch) | Funnel icon; per device; blue bar with ✕ |
+| R2-26 | Tags: sort each day by tags; Collections → Tags | **Built** (2026-12-22a, branch) | Dictionary-style compare, numbers first; Manual / By tags switch |
 | R2-25 | Guidance file for other Claude surfaces in the task folder | **Built** (README + master copy + checker, 2026-12-12) · rename to `CLAUDE.md` waits for R2-24 | `README.md` in the task folder, master `docs/task-folder-README.md`; `tools/check_tasks.py`; one pointer line in each surface's instructions |
 | R2-24 | The app never makes, and always skips, `README.md`, `CLAUDE.md` and `AGENTS.md` | **Decided** (2026-12-12), not approved for build | A + B: reserve the names in `slug()` (→ `readme-task.md`); one shared not-a-task list in `isTaskPath` and the tools |
 | R2-23 | Cloud-agent access to HTA tasks (remote MCP connector) | **Parked** (2026-11-25) | Remote MCP server on Cloudflare Workers over Microsoft Graph, contract enforced in code; full plan in `r2-23-agent-access-plan.md` |
@@ -1965,6 +1965,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 **Order to build** (hardest and most layout-dependent first, rule 7): R2-29 (the row layout with the date column and gestures) → R2-28 → R2-26 → R2-30 → R2-27 → R2-32 → R2-31. **Size:** about 6 days in all. **No data format change.**
 
 **Status (all of R2-26 to R2-32):** **Approved for build** (Geoff, 2026-12-21: "once you are done with the spec, i would like you to work on this while we watch a movie. But can you do this in the cloud instead of my pc?"). Built in a cloud session on a branch from `docs/briefs/r2-26-build.md`; not merged until Geoff tests it.
+**Built (2026-12-22a)** on branch `r2-26-list-view`: see each item's "As built" note and `docs/briefs/r2-26-report.md`.
 
 ---
 
@@ -2011,6 +2012,14 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 **R2-23 impact:** none to the keys (`collections` is already on the allowlist). The guidance master `docs/task-folder-README.md` gets a line explaining that tags are plain words without `#` and that number tags order the day. Recopy it, and `check_tasks.py` may warn on a tag starting with `#`.
 
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- "Collections" reads **Tags** in the editor, the conflict dialog's differences, the demote dialog and the search box. The key stays `collections`.
+- `tagCmpL` (pure) compares as specified; ties fall back to the Manual order. A **Manual / By tags** switch sits in a new bar under the header. Stored per device as `todo.sort|today` and `todo.sort|folder:<folder>`: **each folder remembers its own choice** (the spec said "per view"; I read each folder as a view). Today defaults to By tags, folders to Manual.
+- In By tags a long-press (or a PC mouse drag) on a row shows "Sorted by tags: switch to Manual to drag." and doesn't open the task. In the Today view a long-press stays silent as before (Manual doesn't drag there either, R2-34).
+- Subtasks sort among themselves with the view's order.
+- The editor's Tags box shows up to 12 suggestion chips (tags in use, with counts, filtered by what you're typing) while it has focus; a tap adds one. A typed `#` is dropped and duplicates (ignoring case) are removed, but only when the Tags box was changed (an untouched box rewrites nothing).
+- The ⓘ tip explains sort, filter, Details and the gestures, worded for phone or PC.
+
 ---
 
 ## R2-27 — Filter popup: tags and folders (later more)
@@ -2035,6 +2044,11 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 - No file changes.
 
 **R2-23 impact:** none (display only).
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. Stored as `todo.filter` (`{tags: [...lower case], folders: [...]}`); one filter for all views, the folder part used only in the Today view. A folder that no longer exists drops out of the filter.
+- A parent shown only for a matching subtask opens automatically, so the matching subtask is visible.
+- "N hidden" counts the tasks the filter hides in the current view (a folder: every level; Today: all three sections, collapsed or not).
 
 ---
 
@@ -2062,6 +2076,10 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 - The Details toggle hides and shows the line, and is remembered.
 
 **R2-23 impact:** none.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. The title cell became `.row-mid` (title + second line, both scrolling sideways together); `.ttl` is still just the title, so the title's font size (`16px × text size`) is unchanged. The folder sits in the pinned right column under the date, cut with "…" past about 110 px (× text size); the full name is in its tooltip and the folder picker.
+- Details: the button reads "Details ✓" when on; `todo.details` per device.
 
 ---
 
@@ -2121,6 +2139,14 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 **R2-23 impact:** none (the `due` rules are unchanged).
 
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- **PC arrows only in the Today view**, as in the approved mockup (the spec text said "every row, in every view"; the mockup's folder view has none, and a folder view's undated rows have nothing to step from). The date, the popup and drag work in every view. "Phone vs PC" is the app's own `IS_PHONE`, so a narrow PC window keeps the arrows; the gesture itself follows the pointer (a mouse drags, a finger holds), so a touch laptop's screen also holds-and-slides.
+- The date shows `M/D`, plus `/YY` in another year. A due that isn't a real date shows ⚠ (orange); the popup and gestures start from today for it.
+- **⋯ → Change due date…** now opens the same date popup (the old dialog is gone).
+- **Only the `due:` line changes:** list-view date and tag changes go through `saveField` → `fmSetKey` (a pure line-level edit like R2-22's `remindPatch`: key order, quoting, comments, unknown keys, CRLF and BOM kept), queued per task so quick taps can't race their own `If-Match`. A file that edit can't handle safely is written whole, as before.
+- No-change cases: hold and let go without a step says "No change"; a move of more than 10 px before the hold is a scroll. A redraw (polling) waits while a slide is in progress.
+- The row's ⋮ is now vertical and narrower (26 px × text size). On the phone the date is a 34 × 32 px target (× text size); the folder link under it is smaller (20 px tall), as in the mockup.
+
 ---
 
 ## R2-30 — Tag and folder shortcuts on the row (and sliding a task's number)
@@ -2154,6 +2180,11 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 
 **R2-23 impact:** none to the keys or rules.
 
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- As specified. The tag editor's changes save at once (no Undo; tap again). The number slide has Undo. New tags drop a leading `#`; a tag you type that exists in another case isn't added twice.
+- The number bubble says "Number N · below “…”", "top of the day" (Today) or "at the top" (a folder).
+- The folder picker's Move to uses the existing family move with a new **Undo** (only from the picker; ⋯ → Move to folder… keeps its toast). A subtask asks first, as in Move to folder… (it becomes a top-level task there).
+
 ---
 
 ## R2-31 — Click outside the editor closes it (E1)
@@ -2174,6 +2205,10 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 - Clicking another row switches tasks.
 
 **R2-23 impact:** none.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- A click on the list area (`main`) while the editor is open acts like ✕. Not counted: a press that started in the editor (a drag or text selection), anything while a dialog, popup menu or date picker is open (including the click that closes a popup menu), and a row's own controls (checkbox, date, tags, folder, ⋮, arrows, badge), which keep doing their own thing. A task's title or second line opens that task (asking first when there are unsaved changes).
+- The header and the quick-add line don't count as "the list area".
 
 ---
 
@@ -2208,6 +2243,11 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 - All three stores pass.
 
 **R2-23 impact:** the contract line "Renaming the title doesn't rename the file" becomes "… unless Geoff uses Rename file to match title". Update CLAUDE.md, the guidance master and the plan's §2. No key change.
+
+**As built (build 2026-12-22a, branch `r2-26-list-view`, not merged):**
+- A new **⋯** button in the editor's bottom row. Its menu offers **Rename file to match title…** only when the name differs; otherwise it says the name already matches (also when the name is `<slug>-2.md` because `<slug>.md` belongs to another task). The dialog shows `old.md → new.md`; unsaved edits are saved first.
+- The rename is `moveFile` with a new name (store `move`, `If-Match`; OneDrive `PATCH`, same item). Then every task in the same folder whose checklist line links the old name (`[↗](old.md)`) gets that link rewritten, line-level (`relinkText`, pure), as a separate write. If that fails it says so.
+- Promote's fallback also finds an archived task by `demoted_into` + its title, for a link that couldn't be updated.
 
 ---
 
@@ -2285,6 +2325,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-22 | R2-26–R2-32 | **Built** on branch `r2-26-list-view` (build 2026-12-22a), unattended. Choices made in the build: sort remembered per folder; PC arrows in the Today view only (as the mockup); ⋯ → Change due date… opens the new popup; list-view date/tag writes change only that line | Not merged; Geoff tests from the branch (`docs/briefs/r2-26-report.md`) |
 | 2026-12-21 | R2-26–R2-34 | **Decided** through the mockup (`mockups/r2-26-tags/`): tags sort and filter, filter popup, second line + Details, dates on rows with popup, hold-slide and PC drag, day backgrounds, tag/folder popups with number slide, E1, E2 (B). L4/L5/L7 checked off; L6, L8 parked. **R2-26–R2-32 approved for build** ("work on this while we watch a movie … in the cloud") | Cloud build on a branch from `docs/briefs/r2-26-build.md`; rename `collections` → `tags` at the next key change |
 | 2026-12-21 | R2-22 | **Released** (merged to `main`, build 2026-12-21b). Open questions 1–5 answered as recommended (repeating Dismiss/Snooze on the device; 1-day late limit; automatic handoff off by default; popup kept on the phone; Snooze until / Reschedule split). Samsung line text approved for the next HTA Alarms change | Step 13 on real data; work PC needs a new pack before it opens a format-5 folder |
 | 2026-12-12 | R2-25 | **Built:** guidance `README.md` in the task folder, master `docs/task-folder-README.md`, `tools/check_tasks.py`; frontmatter of 11 real task files fixed by hand (4 quoted titles, 7 `completed:` dates) | Rename to `CLAUDE.md` after R2-24 |
@@ -2345,6 +2386,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-22 — v66: R2-26 to R2-32 built on branch `r2-26-list-view` (build 2026-12-22a); "As built" notes added to each item.
 - 2026-12-21 — v65: R2-26 to R2-34 (list view: tags, filters, dates and shortcuts; E1, E2; L6 and L8 parked) from the mockup discussion; R2-26–R2-32 approved for build.
 - 2026-12-21 — v64: R2-22 quick check passed (PC 2026-12-21b: the 🔔 goes grey after ✕; HTA Alarms 2026-12-21a rings); open questions answered; released to `main`.
 - 2026-12-21 — v63: R2-22 test results (Part C 11–15; 13 after release); HTA Alarms layout fix; ✕ on the popup and HTA's 12-hour date + time picker built (build 2026-12-21a).

@@ -59,7 +59,7 @@ Keys, **in this order**. Leave out any optional key you don't need (don't write 
 | `title` | yes | The text shown in the app, in single quotes (rule 1). |
 | `status` | yes | `open`, `active`, `done` or `archived`. Nothing else. |
 | `prefix` | no | `checkbox` (default), `bullet` or `none`: the mark in front of the task in the list. |
-| `collections` | no | A list, e.g. `[repairs, garden]`. Rarely used. |
+| `collections` | no | The task's **tags**: a list of plain words, e.g. `[1, errands]`. **No `#`** (in YAML a `#` starts a comment, so the tag is lost). Number tags (`1`, `2`, `10`) order the day when Geoff sorts *By tags* (numbers first, then words). |
 | `parent` | no | The `id` of the parent task, which makes this a **subtask**. The parent must be in the **same folder**. |
 | `order` | yes for new tasks | A number; position among its siblings (same folder, same parent). New task: one more than the highest sibling. Decimals are fine (`3.5` to slot between 3 and 4). |
 | `due` | no | `YYYY-MM-DD`, a real date. No times, no words. |
@@ -97,7 +97,8 @@ Optional endings, after a comma: `, keep copies` (each completion leaves a done 
 **Add a subtask:** a new task file in the **same folder** as the parent, with `parent: <the parent's id>` and an `order`
 among that parent's other subtasks.
 
-**Edit a task:** change only the lines you need. **Changing the title never renames the file.**
+**Edit a task:** change only the lines you need. **Changing the title never renames the file** (Geoff can do that in the
+app with ⋯ → *Rename file to match title*; don't rename files yourself).
 
 **Complete / reopen:** rule 2. Subtasks are separate files; complete each one you mean to.
 
