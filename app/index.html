@@ -148,17 +148,19 @@ html:not(.phone) .row-date{cursor:ns-resize}
 #lv-bubble small{display:block;font-size:calc(11px*min(var(--z),1.25));font-weight:500;opacity:.9;overflow:hidden;text-overflow:ellipsis}
 #lv-bubble[hidden]{display:none}
 /* the bar under the header (R2-26/27/28): Filter · Details · Manual / By tags · ⓘ */
-.lv-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);position:relative;font-size:calc(13px*min(var(--z),1.25))}
+.lv-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);font-size:calc(13px*min(var(--z),1.25));min-width:0;overflow-x:auto;column-gap:5px;scrollbar-width:none}
+.lv-bar::-webkit-scrollbar{display:none}   /* a narrow phone at a big text size: the bar scrolls sideways instead of widening the page */
+.lv-bar>*{flex-shrink:0}
 .lv-bar[hidden]{display:none}
-.lv-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:4px 10px;white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
+.lv-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:4px 8px;white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
 .lv-btn.lv-on{background:#1f3a5f;border-color:#2f5d93}
 .lv-btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
 .lv-cnt{background:var(--accent);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:17px}
 .lv-sw{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);flex:0 0 auto}
-.lv-sw button{border:0;border-radius:0;background:none;padding:4px 9px;color:var(--muted);white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
+.lv-sw button{border:0;border-radius:0;background:none;padding:4px 7px;color:var(--muted);white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
 .lv-sw button.lv-on{background:var(--accent);color:#fff}
 .lv-info{border:1px solid var(--line);background:none;color:var(--muted);border-radius:50%;width:26px;height:26px;font-size:13px;font-weight:700;padding:0;line-height:24px;flex:none}
-.lv-tip{position:absolute;right:8px;top:calc(100% + 4px);z-index:25;width:min(320px,92vw);background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d1d9;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:normal}
+.lv-tip{position:fixed;right:8px;z-index:25;width:min(320px,92vw);background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d1d9;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:normal}
 .lv-tip[hidden]{display:none}
 .lv-tip p{margin:0 0 8px} .lv-tip p:last-child{margin:0} .lv-tip b{color:var(--text)}
 /* the list-view popups (date, tags, folder, filter): a bottom sheet on the phone, centred on the PC */
@@ -458,8 +460,8 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <span class="spacer"></span>
   <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">By tags</button></span>
   <button id="lv-info" class="lv-info" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
-  <div class="lv-tip" id="lv-tip" hidden></div>
 </div>
+<div class="lv-tip" id="lv-tip" hidden></div>
 <div id="flt-bar" class="srch-bar" hidden><span id="flt-text"></span><button id="flt-clear" title="Clear the filter" aria-label="Clear the filter">✕</button></div>
 
 <main>
@@ -1366,7 +1368,9 @@ function fmSetKey(text, key, value){
   const old = ks.length ? rpValue(ks[0].rest, lines.slice(ks[0].start + 1, ks[0].end).map(l => l[0])) : [];
   if (!old) return null;
   const rawOf = new Map(old.map(x => [x.value, x.raw]));
-  const tok = v => rawOf.get(v) ?? jsyaml.dump(String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
+  const dump = v => jsyaml.dump(String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
+  const flowOk = x => /^['"]/.test(x) || !/[,\[\]{}]/.test(x);          // inside [ … ] a bare , [ ] { } would split or break the list
+  const tok = v => { const x = rawOf.get(v) ?? dump(v); return !Array.isArray(value) || flowOk(x) ? x : rpQuote(v); };
   const empty = value == null || value === '' || (Array.isArray(value) && !value.length);
   const line = empty ? null : `${key}: ${Array.isArray(value) ? '[' + value.map(tok).join(', ') + ']' : tok(value)}`;
   if (line && /\n/.test(line)) return null;
@@ -2166,8 +2170,8 @@ function tagPopup(t){
       ${own.length ? `<div class="sh-lbl">SHOW ONLY TASKS WITH</div><div class="sh-chips">${own.map((g, i) => `<button type="button" class="sh-chip" data-a="only:${i}">${esc(g)}</button>`).join('')}</div>` : ''}
     </div><div class="btns"><button data-a="done">Done</button></div>`;
   };
-  const addNew = async () => { const inp = $('#sh-newtag'), v = cleanTag(inp?.value); if (!v) return 'redraw';
-    if (!has(v.toLowerCase())) await setTags(t, [...t.collections, v]); return 'redraw'; };
+  const addNew = async () => { const vs = asArr($('#sh-newtag')?.value).map(cleanTag).filter(v => v && !has(v.toLowerCase()));   // commas separate tags, as in the editor
+    if (vs.length) await setTags(t, [...t.collections, ...vs]); return 'redraw'; };
   const act = async a => {
     if (a === 'add'){ const r = await addNew(); setTimeout(() => $('#sh-newtag')?.focus({ preventScroll:true }), 0); return r; }
     if (a.startsWith('tg:')){ const x = list[+a.slice(3)]; if (!x) return;
@@ -2244,7 +2248,8 @@ function tipHTML(){
     <p><b>Tags:</b> ${pc ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).'}</p>
     <p><b>Folder name</b> (Today view): ${tap.toLowerCase()} to open that folder or move the task.</p>`;
 }
-function tipShow(on){ const tip = $('#lv-tip'); if (on) tip.innerHTML = tipHTML(); tip.hidden = !on; $('#lv-info').setAttribute('aria-expanded', String(on)); }
+function tipShow(on){ const tip = $('#lv-tip'); if (on){ tip.innerHTML = tipHTML(); tip.style.top = ($('#lv-bar').getBoundingClientRect().bottom / PAGE_ZOOM + 4) + 'px'; }
+  tip.hidden = !on; $('#lv-info').setAttribute('aria-expanded', String(on)); }
 $('#lv-info').onclick = e => { e.stopPropagation(); tipShow($('#lv-tip').hidden); };
 document.addEventListener('click', e => { if (!$('#lv-tip').hidden && !e.target.closest('#lv-tip') && !e.target.closest('#lv-info')) tipShow(false); });
 

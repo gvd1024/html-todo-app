@@ -8,6 +8,8 @@
 5. Optional background: `private/` (only on Geoff's home PC; local and git-ignored).
 
 ## Current state
+**Latest (2026-12-22): R2-26 to R2-32 built on a branch, not merged.** Branch `r2-26-list-view`, build **2026-12-22a** (data format unchanged, 5): the list view's tags (Manual / By tags sort), filter popup, second line + Details, dates on every row with a date popup, hold-and-slide (phone) and drag (PC), day backgrounds, tag editor, number slide, folder picker, click outside the editor closes it, and Rename file to match title. Built unattended from `docs/briefs/r2-26-build.md`; **read `docs/briefs/r2-26-report.md` first** (what's built, choices made, Geoff's test steps, open questions). 979 checks pass (new group `r226`). `main` is unchanged (build 2026-12-21b).
+
 **Latest (2026-12-21): R2-22 reminders released.** `main` = **build 2026-12-21b** (data format 5): reminders in the task files, HTA's 12-hour picker, the in-app popup with ✕, and **HTA Alarms** (`android/`, APK from GitHub Actions, installed on Geoff's phone). Geoff's tests passed except step 13 (a repeating task, to do on real data). The real folder goes to format 5 with Geoff's first real reminder. **Work PC:** still on an older pack; it needs a new pack (`make_work_pack.py --release`) before it opens any format-5 folder (its own work folder stays at 4 until a reminder is added there). Open: R2-24 (decided, not approved), R2-17/18/19/20/21/9, the Feedback items, HTA Alarms' Samsung line text (approved, next HTA Alarms change).
 
 **Before (2026-11-15): R2-22 reminders built on a branch, not merged.**

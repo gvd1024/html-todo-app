@@ -3020,6 +3020,12 @@ def test_r226_list_view(browser):
     check("R2-29: only the due: line changes (CRLF, unknown keys, quoting, comments, body kept byte for byte)", after == crlf.replace("due: " + D(0), "due: " + D(1)), repr(after))
     page.click("#undo-btn"); page.wait_for_timeout(300)
     check("…and Undo puts the same bytes back", files()["Home/crlf.md"] == crlf, repr(files()["Home/crlf.md"]))
+    blk = "---\nid: t-blk\ntitle: Block list\nstatus: open\ncollections:\n  - a, b\n  - c\norder: 3\n---\n"
+    page.evaluate("async t => { await __todo.S.store.create('Home/blk.md', t); await __todo.poll(true); __todo.render(); }", blk); page.wait_for_timeout(300)
+    page.evaluate("async () => { const t = __todo.get('t-blk'); __todo.S.details = true; __todo.render(); }")
+    row(page, "Block list").locator(".row-tags").click(); page.locator("#modal .sh-chip", has_text="repairs").first.click(); page.wait_for_timeout(300); page.click("#modal [data-a=done]")
+    bt = files()["Home/blk.md"]
+    check("R2-30: a block-list tag holding a comma stays one tag when the line is rewritten", page.evaluate("t => __todo.parseTask('x.md', t, 'v').collections", bt) == ["a, b", "c", "repairs"] and bt.startswith("---\nid: t-blk\ntitle: Block list\nstatus: open\ncollections: [") and bt.endswith("\norder: 3\n---\n"), bt)
 
     # ---- R2-29 / R2-30 gestures on the phone (real touch events) ----
     touch = r226_touch(ctx, page)
@@ -3086,6 +3092,10 @@ def test_r226_list_view(browser):
     check("…tapping it again removes it", page.evaluate(f"__todo.get('{tt}').collections") == ["10"] and page.evaluate(f"__ftxt('{tt}')") == ft)
     page.fill("#sh-newtag", "#Urgent"); page.press("#sh-newtag", "Enter"); page.wait_for_timeout(300)
     check("R2-30: New tag: a typed # is dropped", page.evaluate(f"__todo.get('{tt}').collections") == ["10", "Urgent"] and "Urgent]" in page.evaluate(f"__ftxt('{tt}')") and "#" not in page.evaluate(f"__ftxt('{tt}')").split("---")[1])
+    page.fill("#sh-newtag", "x]"); page.press("#sh-newtag", "Enter"); page.wait_for_timeout(300)
+    txt = page.evaluate(f"__ftxt('{tt}')")
+    check("R2-30: a tag with [ ] , { } is quoted inside the list, so the file still reads back the same", page.evaluate("t => __todo.parseTask('x.md', t, 'v').collections", txt) == ["10", "Urgent", "x]"] and not page.evaluate("t => __todo.parseTask('x.md', t, 'v').readonly", txt), txt)
+    page.locator("#modal .sh-chip.sh-on", has_text="x]").click(); page.wait_for_timeout(300)
     page.locator("#modal [data-a^='only:']", has_text="Urgent").click(); page.wait_for_timeout(150)
     check("R2-30: Show only tasks with: sets the filter", page.evaluate("__todo.S.flt.tags") == ["urgent"] and ttls() == ["Sort ten"] and page.locator("#modal-bg.on").count() == 0, ttls())
     page.click("#flt-clear"); page.wait_for_timeout(100)
@@ -3272,6 +3282,19 @@ def test_r226_list_view(browser):
     check("R2-32 local folder: renamed in place, content unchanged", "local-one.md" in names and "odd-file.md" not in names and rd("local-one.md") == src.replace(f"due: {D(0)}", f"due: {D(1)}"), names)
     page.click("#d-close")
     check("R2-26 … R2-32 local folder: no page errors", not errors, errors[:3])
+    ctx.close()
+
+    # a narrow phone at the biggest text size: the new bar never makes the page wider than the screen (it scrolls instead)
+    ctx = browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True,
+                              user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36")
+    page = ctx.new_page(); page.add_init_script(ls_init(**{"todo.source": "demo", "todo.textSize": 175, "todo.view2": "due"}))
+    page.goto(APP); page.wait_for_selector(".row")
+    wd = page.evaluate("() => [innerWidth, document.documentElement.scrollWidth, document.querySelector('#lv-bar').getBoundingClientRect().right]")
+    check("360 px phone at 175 %: the page stays 360 px wide (the bar fits or scrolls)", wd[0] == 360 and wd[1] <= 360 and wd[2] <= 360.5, wd)
+    page.click("#lv-info"); page.wait_for_timeout(100)
+    tb = page.evaluate("() => { const r = document.querySelector('#lv-tip').getBoundingClientRect(); return [r.left, r.right, r.top]; }")
+    check("…the ⓘ tip opens below the bar, on screen", tb[0] >= 0 and tb[1] <= 360.5 and tb[2] > 40, tb)
+    page.screenshot(path=str(SHOTS / "74-phone-360-175-tip.png"))
     ctx.close()
 
 
