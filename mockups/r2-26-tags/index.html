@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>HTA mockup: tags, sort and filter</title>
+<!-- A look-only mockup for the round-2 spec discussion (tags sort + filter, L1, L2, L9). Made-up tasks; not the app. -->
+<style>
+:root{--bg:#0f1318;--panel:#161b22;--line:#262e39;--text:#e6edf3;--muted:#8b97a6;--accent:#5b9bff;
+  --due-later:#79b8ff;--due-today:#56d364;--due-over:#ff7b72;--pill:#2a2445;--pill-ink:#d6ccff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:#05070a;color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:430px;margin:0 auto;min-height:100%;background:var(--bg);display:flex;flex-direction:column}
+.mock{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 10px;background:#2b2210;color:#f3d9a4;font-size:12px}
+.mock b{font-weight:600}
+.seg{display:inline-flex;border:1px solid #6b5627;border-radius:14px;overflow:hidden}
+.seg button{border:0;background:none;padding:4px 10px;font-size:12px;color:#f3d9a4}
+.seg button.on{background:#6b5627;color:#fff}
+header{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:22px;font-weight:700}
+header .caret{color:var(--muted);font-size:12px}
+.badge{background:#e5534b;color:#fff;border-radius:10px;font-size:12px;font-weight:700;padding:0 6px;line-height:18px}
+header .sp{flex:1}
+.icon-btn{border:0;background:none;color:var(--muted);font-size:22px;width:40px;height:40px}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.chipbtn{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:6px 12px;font-size:14px}
+.chipbtn.on{background:#1f3a5f;border-color:#2f5d93}
+.bar .sp{flex:1}
+.sortlbl{font-size:13px;color:var(--muted)}
+.sw{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+.sw button{border:0;background:none;padding:5px 11px;font-size:13px;color:var(--muted)}
+.sw button.on{background:var(--accent);color:#fff}
+.panel{padding:8px 10px 10px;border-bottom:1px solid var(--line);background:#11161d}
+.panel p{margin:0 0 6px;font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:5px 11px;font-size:13px;color:#c9d1d9}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.filt{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;background:#1f2a3a;color:#cfe3ff;font-size:13px}
+.filt span{flex:1}
+.filt button{border:0;background:none;width:34px;height:30px;color:#cfe3ff}
+.note{padding:4px 12px;font-size:12px;color:var(--muted);background:#0c1015}
+main{flex:1;overflow-y:auto}
+.sec{padding:12px 12px 4px;font-size:12px;letter-spacing:.06em;font-weight:600;color:var(--muted)}
+.sec.today{color:var(--text)} .sec.over{color:var(--due-over)}
+
+/* a row: checkbox | title + line 2 | arrows | date | ⋯ */
+.r{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto 30px;align-items:center;column-gap:4px;
+   min-height:44px;padding:4px 0;border-bottom:1px solid var(--line)}
+.r.sub{grid-template-columns:62px minmax(0,1fr) auto auto 30px}
+.r .ck{grid-row:1/3;justify-self:end;width:20px;height:20px;margin:0 6px 0 0;accent-color:var(--accent)}
+.r .t{grid-column:2;grid-row:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .arr{grid-column:3;grid-row:1;display:flex;align-items:center}
+.r .due{grid-column:4;grid-row:1;font-size:12px;font-weight:700;text-align:right;min-width:32px}
+.r .more{grid-column:5;grid-row:1/3;border:0;background:none;color:var(--muted);font-size:18px;height:40px;padding:0}
+.r .l2{grid-column:2/5;grid-row:2;display:flex;align-items:center;gap:4px;min-width:0;margin-top:1px}
+.r .l2 .fold{margin-left:auto;padding-left:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.pill{background:var(--pill);color:var(--pill-ink);border-radius:9px;padding:0 7px;font-size:11px;line-height:17px;white-space:nowrap}
+.hid{grid-column:2/5;grid-row:3;font-size:12px;color:var(--muted)}
+/* compact arrows, inline: about 44 px for all three */
+.arr button{border:0;background:none;padding:0;color:var(--accent);height:30px}
+.arr .up,.arr .dn{width:15px;display:flex;align-items:center;justify-content:center}
+.arr svg{width:11px;height:14px;stroke:currentColor;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.arr .dot{width:14px;font-size:9px}
+.arr .dot.hide{visibility:hidden}
+/* stacked: one narrow column spanning both lines, about 20 px */
+.stacked .r .arr{grid-column:5;grid-row:1/3;flex-direction:column;justify-content:center}
+.stacked .r .more{grid-column:6}
+.stacked .r{grid-template-columns:40px minmax(0,1fr) auto 0 20px 28px}
+.stacked .r.sub{grid-template-columns:62px minmax(0,1fr) auto 0 20px 28px}
+.stacked .r .due{grid-column:3}
+.stacked .r .l2{grid-column:2/4}
+.stacked .arr button{height:17px;width:20px}
+.stacked .arr svg{height:13px}
+.stacked .arr .dot{height:10px;line-height:10px;font-size:8px}
+.d-later{color:var(--due-later)} .d-today{color:var(--due-today)} .d-over{color:var(--due-over)}
+.qa{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--panel)}
+.qa input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:16px;padding:10px}
+.qa button{border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:8px;padding:0 12px;font-size:13px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="mock">
+    <b>Mockup</b>
+    <span class="seg" id="m-view"><button data-v="today" class="on">Today</button><button data-v="folder">Real Todo</button></span>
+    <span>Arrows</span>
+    <span class="seg" id="m-arr"><button data-v="inline" class="on">inline</button><button data-v="stacked">stacked</button></span>
+  </div>
+  <header>
+    <h1 id="h-title">Today</h1><span class="caret">▼</span><span class="badge">2</span>
+    <span class="sp"></span><button class="icon-btn" aria-label="Menu">⋯</button>
+  </header>
+  <div class="bar">
+    <button class="chipbtn" id="tags-btn">Tags ▾</button>
+    <span class="sp"></span>
+    <span class="sortlbl">Sort</span>
+    <span class="sw" id="sort"><button data-v="manual">Manual</button><button data-v="tags" class="on">By tags</button></span>
+  </div>
+  <div class="panel" id="panel" hidden><p>Show tasks with any of these tags (this device only)</p><div class="chips" id="chips"></div></div>
+  <div class="filt" id="filt" hidden><span id="filt-text"></span><button id="filt-x" aria-label="Clear the tag filter">✕</button></div>
+  <div class="note" id="note">Sorted by tags: numbers first (1, 1a, 2, 10), then words, untagged last. Drag is off; switch to Manual to drag.</div>
+  <main id="list"></main>
+  <div class="qa"><input placeholder="Add a task…" aria-label="Add a task"><button id="qa-to">Today</button></div>
+</div>
+<script>
+const TODAY = '2026-12-21';
+const TASKS = [
+  { id: 'a', title: 'Call the bank about my card', folder: 'Real Todo', tags: ['1'], due: '2026-12-21', order: 1 },
+  { id: 'b', title: 'Pay the electric bill', folder: 'Real Todo', tags: ['2', 'bills'], due: '2026-12-21', order: 2 },
+  { id: 'b1', title: 'Find the account number', folder: 'Real Todo', tags: ['1'], due: '', order: 1, parent: 'b' },
+  { id: 'b2', title: 'Set up autopay', folder: 'Real Todo', tags: [], due: '', order: 2, parent: 'b' },
+  { id: 'c', title: 'Pick up prescriptions', folder: 'Errands', tags: ['1a', 'errands'], due: '2026-12-21', order: 1 },
+  { id: 'd', title: 'Email the landlord', folder: 'Real Todo', tags: [], due: '2026-12-21', order: 3 },
+  { id: 'e', title: 'Order printer ink', folder: 'Shopping', tags: ['errands'], due: '2026-12-21', order: 1 },
+  { id: 'f', title: 'Plan the weekend hike', folder: 'Goals', tags: ['10'], due: '2026-12-21', order: 1 },
+  { id: 'g', title: 'Review the monthly budget', folder: 'Real Todo', tags: ['3', 'bills'], due: '2026-12-21', order: 4 },
+  { id: 'h', title: 'Renew the car registration', folder: 'Errands', tags: ['1'], due: '2026-12-18', order: 2 },
+  { id: 'i', title: 'Return library books', folder: 'Errands', tags: [], due: '2026-12-19', order: 3 },
+  { id: 'j', title: 'Dentist appointment', folder: 'Real Todo', tags: [], due: '2026-12-23', order: 5 },
+  { id: 'k', title: 'Buy a gift for Sam', folder: 'Shopping', tags: ['gifts'], due: '2026-12-24', order: 2 },
+  { id: 'l', title: 'Fix the gate latch', folder: 'Real Todo', tags: ['repairs'], due: '', order: 6 },
+];
+const S = { view: 'today', sort: 'tags', open: false, filter: [], arrows: 'inline' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+function tagCmp(x, y) {
+  const a = [...x.tags].sort(nat), b = [...y.tags].sort(nat);
+  if (!a.length || !b.length) return (a.length ? 0 : 1) - (b.length ? 0 : 1);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) { const c = nat(a[i], b[i]); if (c) return c; }
+  return a.length - b.length;
+}
+const md = d => d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '';
+const dcls = d => !d ? '' : d > TODAY ? 'd-later' : d === TODAY ? 'd-today' : 'd-over';
+
+function rowHtml(t, sub, hiddenKids) {
+  const today = S.view === 'today';
+  const pills = t.tags.map(g => `<span class="pill">${esc(g)}</span>`).join('');
+  const fold = today ? `<span class="fold">${esc(t.folder)}</span>` : '';
+  const l2 = (pills || fold) ? `<div class="l2">${pills}${fold}</div>` : '';
+  const arr = today ? `<span class="arr"><button class="up" aria-label="One day earlier"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 12.5V1.8M1.5 5.5l4-4 4 4"/></svg></button><button class="dot${t.due === TODAY ? ' hide' : ''}" aria-label="Due today">●</button><button class="dn" aria-label="One day later"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 1.5v10.7M1.5 8.5l4 4 4-4"/></svg></button></span>` : '';
+  const hid = hiddenKids ? `<div class="hid">+${hiddenKids} subtask hidden by the filter</div>` : '';
+  return `<div class="r${sub ? ' sub' : ''}"><input type="checkbox" class="ck" aria-label="Done"><div class="t">${esc(t.title)}</div>${arr}<span class="due ${dcls(t.due)}">${md(t.due)}</span><button class="more" aria-label="More actions">⋯</button>${l2}${hid}</div>`;
+}
+
+function render() {
+  const today = S.view === 'today', byTags = S.sort === 'tags', f = S.filter, on = f.length > 0;
+  const match = t => !on || t.tags.some(g => f.includes(g.toLowerCase())) || (f.includes('(untagged)') && !t.tags.length);
+  const order = (a, b) => (byTags ? tagCmp(a, b) : 0) || a.order - b.order;
+  let hidden = 0, html = '';
+  if (today) {
+    const pool = TASKS.filter(t => !t.parent && t.due);
+    for (const [label, cls, inG] of [['UPCOMING', '', t => t.due > TODAY], ['TODAY', 'today', t => t.due === TODAY], ['OVERDUE', 'over', t => t.due < TODAY]]) {
+      const all = pool.filter(inG), shown = all.filter(match);
+      hidden += all.length - shown.length;
+      shown.sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : order(a, b));
+      if (shown.length) html += `<div class="sec ${cls}">${label} · ${shown.length}</div>` + shown.map(t => rowHtml(t, false, 0)).join('');
+    }
+  } else {
+    let rows = '', n = 0;
+    for (const t of TASKS.filter(t => !t.parent && t.folder === 'Real Todo').sort(order)) {
+      const ks = TASKS.filter(k => k.parent === t.id).sort(order), km = ks.filter(match);
+      if (!match(t) && !km.length) { hidden += 1 + ks.length; continue; }
+      hidden += ks.length - km.length; n += 1 + km.length;
+      rows += rowHtml(t, false, ks.length - km.length) + km.map(k => rowHtml(k, true, 0)).join('');
+    }
+    html = `<div class="sec today">REAL TODO · ${n}</div>` + rows;
+  }
+  $('#list').innerHTML = html || '<div class="empty">No tasks match the filter.</div>';
+  $('#app').classList.toggle('stacked', S.arrows === 'stacked');
+  $('#h-title').textContent = today ? 'Today' : 'Real Todo';
+  $('#qa-to').textContent = today ? 'Today' : 'Real Todo';
+  $('#note').hidden = !byTags;
+  $('#panel').hidden = !S.open;
+  $('#filt').hidden = !on;
+  $('#filt-text').textContent = 'Filter: ' + f.map(g => g === '(untagged)' ? 'untagged' : g).join(', ') + ' · ' + hidden + ' hidden';
+  $('#tags-btn').textContent = (on ? `Tags (${f.length})` : 'Tags') + (S.open ? ' ▴' : ' ▾');
+  $('#tags-btn').classList.toggle('on', on);
+  const tags = [...new Set(TASKS.flatMap(t => t.tags.map(g => g.toLowerCase())))].sort(nat).concat('(untagged)');
+  $('#chips').innerHTML = tags.map(g => `<button class="chip${f.includes(g) ? ' on' : ''}" data-g="${esc(g)}" aria-pressed="${f.includes(g)}">${g === '(untagged)' ? 'untagged' : esc(g)}</button>`).join('');
+  for (const [id, key] of [['#m-view', 'view'], ['#m-arr', 'arrows'], ['#sort', 'sort']])
+    for (const b of document.querySelectorAll(id + ' button')) b.classList.toggle('on', b.dataset.v === S[key]);
+}
+for (const [id, key] of [['#m-view', 'view'], ['#m-arr', 'arrows'], ['#sort', 'sort']])
+  $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[key] = b.dataset.v; render(); } });
+$('#tags-btn').onclick = () => { S.open = !S.open; render(); };
+$('#filt-x').onclick = () => { S.filter = []; render(); };
+$('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
+  S.filter = S.filter.includes(g) ? S.filter.filter(x => x !== g) : [...S.filter, g]; render(); });
+render();
+</script>
+</body>
+</html>
