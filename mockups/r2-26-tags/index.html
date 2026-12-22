@@ -305,7 +305,7 @@ function setNum(id, n) {
 
 /* ---------- popups ---------- */
 function openSheet(kind, id) {
-  S.sheet = { kind, id, at: Date.now() }; $('#cal').hidden = true;
+  S.sheet = { kind, id }; $('#cal').hidden = true;
   document.body.classList.toggle('pc-open', pc());
   $('#sh-title').textContent = kind === 'filter' ? 'Filter' : get(id).title;
   if (kind === 'filter') drawFilter(); else if (kind === 'date') drawDate(get(id)); else if (kind === 'tags') drawTags(get(id)); else drawFolder(get(id));
@@ -385,8 +385,7 @@ $('#cal-prev').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); 
 $('#cal-next').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m, 1)).slice(0, 7); drawCal(); };
 $('#sh-x').onclick = closeSheet; $('#sh-cancel').onclick = closeSheet;
 $('#sh-clear').onclick = () => { S.fTags = []; S.fFolders = []; render(); drawFilter(); };
-// a phone sends a click right after the tap that opened the popup; it lands on the backdrop, so ignore clicks in the first 400 ms
-$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim' && S.sheet && Date.now() - S.sheet.at > 400) closeSheet(); });
+$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) closeSheet(); });
 
 /* ---------- top bar ---------- */
@@ -402,10 +401,12 @@ $('#filt-x').onclick = () => { S.fTags = []; S.fFolders = []; render(); };
 $('#list').addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a) { const t = get(a.dataset.id); return setDue(t.id, a.dataset.act === 'today' ? TODAY : add(t.due || TODAY, +a.dataset.act)); }
-  const f = e.target.closest('[data-fold]'); if (f) openSheet('folder', f.dataset.fold);
+  const f = e.target.closest('[data-fold]'); if (f) return openSheet('folder', f.dataset.fold);
+  const g = e.target.closest('[data-g]');
+  if (g && Date.now() > noClickUntil) openSheet(g.dataset.g === 'date' ? 'date' : 'tags', g.dataset.id);
 });
 const STEP = 26, HOLD_MS = 450, DEAD = 6;
-let G = null;
+let G = null, noClickUntil = 0;   // after a hold-and-slide, the click that follows the lift-off is not a tap
 $('#list').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-g]'); if (!b || (e.button && e.button !== 0)) return;
   const t = get(b.dataset.id);
@@ -453,10 +454,11 @@ function endG(e, apply) {
   if (!G || (e && e.pointerId !== G.pid)) return;
   const g = G; G = null; clearTimeout(g.timer); g.b.classList.remove('hold'); $('#bubble').hidden = true;
   if (!apply) return;
+  if (g.held || g.cancelled) noClickUntil = Date.now() + 500;
   if (g.held) {
     if (!g.steps) return toast('No change');
     if (g.kind === 'date') setDue(g.id, add(g.base, g.steps)); else setNum(g.id, Math.max(1, g.base - g.steps));
-  } else if (!g.cancelled) openSheet(g.kind === 'date' ? 'date' : 'tags', g.id);
+  }
 }
 $('#list').addEventListener('pointerup', e => endG(e, true));
 $('#list').addEventListener('pointercancel', e => endG(e, false));
