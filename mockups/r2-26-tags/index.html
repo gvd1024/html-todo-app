@@ -4,18 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HTA mockup: tags, sort, filter, due-date picker</title>
+<title>HTA mockup: tags, filter, day bands, date and tag gestures</title>
 <!-- A look-only mockup for the round-2 spec discussion (tags sort + filter, L1, L2, L9). Made-up tasks; not the app. -->
 <style>
 :root{--bg:#0f1318;--panel:#161b22;--line:#262e39;--text:#e6edf3;--muted:#8b97a6;--accent:#5b9bff;
-  --due-later:#79b8ff;--due-today:#56d364;--due-over:#ff7b72;--pill:#2a2445;--pill-ink:#d6ccff}
+  --due-later:#79b8ff;--due-today:#56d364;--due-over:#ff7b72;--pill:#2a2445;--pill-ink:#d6ccff;
+  --band-today:#0f2117;--band-a:#0a0d11;--band-b:#171c23}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:#05070a;color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 .app{max-width:430px;margin:0 auto;min-height:100%;background:var(--bg);display:flex;flex-direction:column;position:relative}
-.app.pc{max-width:820px}
+.app.pc{max-width:none}
 .mock{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 10px;background:#2b2210;color:#f3d9a4;font-size:12px}
 .mock b{font-weight:600}
 .seg{display:inline-flex;border:1px solid #6b5627;border-radius:14px;overflow:hidden}
@@ -28,20 +29,21 @@ header .caret{color:var(--muted);font-size:12px}
 header .sp{flex:1}
 .icon-btn{border:0;background:none;color:var(--muted);font-size:22px;width:40px;height:40px}
 .bar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);position:relative}
-.chipbtn{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:6px 11px;font-size:14px;white-space:nowrap}
-.chipbtn.on{background:#1f3a5f;border-color:#2f5d93}
+.tbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:6px 11px;font-size:14px;white-space:nowrap;min-height:34px}
+.tbtn.on{background:#1f3a5f;border-color:#2f5d93}
+.tbtn svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.cnt{background:var(--accent);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:17px}
 .bar .sp{flex:1}
 .sw{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
 .sw button{border:0;background:none;padding:5px 10px;font-size:13px;color:var(--muted)}
 .sw button.on{background:var(--accent);color:#fff}
-.info{border:1px solid var(--line);background:none;color:var(--muted);border-radius:50%;width:24px;height:24px;font-size:13px;font-weight:700;padding:0;line-height:22px}
-.tip{position:absolute;right:8px;top:44px;z-index:20;width:270px;background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d1d9;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.info{border:1px solid var(--line);background:none;color:var(--muted);border-radius:50%;width:24px;height:24px;font-size:13px;font-weight:700;padding:0;line-height:22px;flex:none}
+.tip{position:absolute;right:8px;top:44px;z-index:20;width:290px;background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d1d9;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tip b{color:var(--text)}
-.panel{padding:8px 10px 10px;border-bottom:1px solid var(--line);background:#11161d}
-.panel p{margin:0 0 6px;font-size:12px;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:5px 11px;font-size:13px;color:#c9d1d9}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:6px 12px;font-size:14px;color:#c9d1d9}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip:disabled{opacity:.45;cursor:default}
 .filt{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;background:#1f2a3a;color:#cfe3ff;font-size:13px}
 .filt span{flex:1}
 .filt button{border:0;background:none;width:34px;height:30px;color:#cfe3ff}
@@ -53,46 +55,50 @@ main{flex:1;overflow-y:auto}
 .r{display:grid;grid-template-columns:40px minmax(0,1fr) auto 22px;align-items:center;column-gap:2px;
    min-height:44px;padding:4px 0;border-bottom:1px solid var(--line)}
 .r.sub{grid-template-columns:62px minmax(0,1fr) auto 22px}
-.pc .r{grid-template-columns:40px minmax(0,1fr) auto auto 26px;column-gap:4px}
-.pc .r.sub{grid-template-columns:62px minmax(0,1fr) auto auto 26px}
+.pc .r{grid-template-columns:44px minmax(0,1fr) auto auto 30px;column-gap:6px;padding:4px 8px 4px 0}
+.pc .r.sub{grid-template-columns:70px minmax(0,1fr) auto auto 30px}
 .r .ck{grid-row:1/3;justify-self:end;width:20px;height:20px;margin:0 6px 0 0;accent-color:var(--accent)}
 .r .t{grid-column:2;grid-row:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r .arr{display:none}
 .pc .r .arr{grid-column:3;grid-row:1;display:flex;align-items:center}
-.r .due{grid-column:3;grid-row:1;border:0;background:none;padding:6px 2px 6px 6px;font-size:12px;font-weight:700;text-align:right;min-width:30px}
-.pc .r .due{grid-column:4}
+.r .due{grid-column:3;grid-row:1;border:0;background:none;padding:6px 2px 6px 6px;font-size:12px;font-weight:700;text-align:right;min-width:30px;
+   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:8px}
+.pc .r .due{grid-column:4;cursor:ns-resize}
+.r .due.nodue{color:var(--muted);display:flex;justify-content:flex-end;align-items:center}
+.r .due.nodue svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round}
 .r .more{grid-column:4;grid-row:1/3;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;height:40px;padding:0;width:22px}
 .pc .r .more{grid-column:5}
-.r .l2{grid-column:2/4;grid-row:2;display:flex;align-items:center;gap:4px;min-width:0;margin-top:1px}
+.r .l2{grid-column:2/4;grid-row:2;display:flex;align-items:stretch;min-width:0;margin-top:1px}
 .pc .r .l2{grid-column:2/5}
 .nol2 .r .l2{display:none}
-.r .l2 .fold{margin-left:auto;padding-left:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.r .tg{flex:1;min-width:0;display:flex;align-items:center;gap:4px;border:0;background:none;padding:2px 0;min-height:22px;
+   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:6px;overflow:hidden}
+.pc .r .tg{cursor:ns-resize;flex:0 1 auto;padding-right:10px}
+.r .tg .addtag{color:#4b5563;font-size:11px}
+.r .fold{border:0;background:none;padding:2px 0 2px 10px;margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;border-radius:6px}
+.r .fold:hover,.r .tg:hover{background:rgba(255,255,255,.05)}
 .pill{background:var(--pill);color:var(--pill-ink);border-radius:9px;padding:0 7px;font-size:11px;line-height:17px;white-space:nowrap}
 .hid{grid-column:2/4;grid-row:3;font-size:12px;color:var(--muted)}
+.hold{background:#2f81f7!important;color:#fff!important;animation:flash .35s ease 2}
+.hold .pill{background:#1d5fc9;color:#fff}
+@keyframes flash{50%{background:#9ecbff;color:#0d1117}}
+@media (prefers-reduced-motion:reduce){.hold{animation:none}}
 .arr button{border:0;background:none;padding:0;color:var(--accent);height:30px}
-.arr .up,.arr .dn{width:15px;display:flex;align-items:center;justify-content:center}
+.arr .up,.arr .dn{width:16px;display:flex;align-items:center;justify-content:center}
 .arr svg{width:11px;height:14px;stroke:currentColor;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .arr .dot{width:14px;font-size:9px}
 .arr .dot.hide{visibility:hidden}
-.r .due{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:8px;transition:background .15s}
-.r .due.nodue{color:var(--muted);display:flex;justify-content:flex-end;align-items:center}
-.r .due.nodue svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round}
-.r .due.hold{background:#2f81f7;color:#fff;animation:flash .35s ease 2}
-@keyframes flash{50%{background:#9ecbff;color:#0d1117}}
-@media (prefers-reduced-motion:reduce){.r .due.hold{animation:none}}
-.bubble{position:fixed;z-index:55;transform:translate(-100%,-50%);background:#2f81f7;color:#fff;border-radius:12px;padding:8px 12px;font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;text-align:center}
-.bubble small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .d-later{color:var(--due-later)} .d-today{color:var(--due-today)} .d-over{color:var(--due-over)}
 .qa{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--panel)}
 .qa input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:16px;padding:10px}
 .qa button{border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:8px;padding:0 12px;font-size:13px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 
-/* the due-date popup: one tap does it; ✕ / Cancel / tapping outside closes */
+/* popups (filter, date, tags, folder): one tap does it; ✕ / Cancel / Done / tapping outside closes */
 .scrim{position:fixed;inset:0;z-index:50;background:rgba(1,4,9,.55);display:flex;align-items:flex-end;justify-content:center}
 .pc-open .scrim{align-items:center}
-.sheet{width:100%;max-width:430px;background:#161b22;border:1px solid #30363d;border-radius:14px 14px 0 0;padding:12px 12px 16px}
-.pc-open .sheet{border-radius:14px;max-width:400px}
+.sheet{width:100%;max-width:430px;max-height:92vh;overflow-y:auto;background:#161b22;border:1px solid #30363d;border-radius:14px 14px 0 0;padding:12px 12px 16px}
+.pc-open .sheet{border-radius:14px;max-width:440px}
 .sh-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
 .sh-head div{flex:1;min-width:0}
 .sh-title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,6 +110,14 @@ main{flex:1;overflow-y:auto}
 .opt.big{font-size:18px;font-weight:700;color:var(--accent)}
 .opt.wide{grid-column:span 3;flex-direction:row;gap:8px;min-height:44px}
 .opt.none{color:#ff9b94}
+.opt.cur{opacity:.55;cursor:default}
+.opt.go{color:var(--accent);font-weight:600}
+.lbl{grid-column:span 3;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:4px 0 -2px}
+.snote{grid-column:span 3;font-size:12px;color:var(--muted);margin:-2px 0 0}
+.newtag{grid-column:span 3;display:flex;gap:6px}
+.newtag input{flex:1;min-width:0;background:#0f1318;border:1px solid #30363d;border-radius:8px;color:var(--text);font-size:16px;padding:9px}
+.newtag button{border:1px solid #30363d;background:#1f2630;color:var(--accent);border-radius:8px;padding:0 14px}
+.sheet .chips{grid-column:span 3}
 .cal{margin-top:10px;border-top:1px solid #30363d;padding-top:10px}
 .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .cal-h button{border:0;background:none;color:var(--accent);font-size:20px;width:44px;height:36px}
@@ -112,16 +126,20 @@ main{flex:1;overflow-y:auto}
 .cal-g button{border:0;background:none;height:38px;border-radius:19px;font-size:14px}
 .cal-g button.today{color:var(--due-today);font-weight:700}
 .cal-g button.sel{background:var(--accent);color:#fff}
-.sh-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.sh-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .sh-foot button{border:1px solid #30363d;background:none;border-radius:8px;padding:8px 16px;font-size:14px}
-.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;background:#2d333b;color:#fff;border-radius:8px;padding:8px 14px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;background:#2d333b;color:#fff;border-radius:8px;padding:6px 6px 6px 14px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.5);display:flex;align-items:center;gap:8px}
+.toast button{border:0;background:none;color:#79b8ff;font-weight:700;padding:4px 8px}
+.bubble{position:fixed;z-index:55;transform:translate(-100%,-50%);background:#2f81f7;color:#fff;border-radius:12px;padding:8px 12px;font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;text-align:center;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
+.bubble.right{transform:translate(0,-50%)}
+.bubble small{display:block;font-size:11px;font-weight:500;opacity:.9;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <div class="mock">
     <b>Mockup</b>
-    <span class="seg" id="m-view"><button data-v="today" class="on">Today</button><button data-v="folder">Real Todo</button></span>
+    <span class="seg" id="m-view"><button data-v="today" class="on">Today</button><button data-v="folder">Folder</button></span>
     <span class="seg" id="m-dev"><button data-v="phone">Phone</button><button data-v="pc">PC</button></span>
   </div>
   <header>
@@ -129,20 +147,21 @@ main{flex:1;overflow-y:auto}
     <span class="sp"></span><button class="icon-btn" aria-label="Menu">⋯</button>
   </header>
   <div class="bar">
-    <button class="chipbtn" id="tags-btn">Tags ▾</button>
-    <button class="chipbtn" id="l2-btn" aria-pressed="true">Details ✓</button>
+    <button class="tbtn" id="filter-btn" aria-label="Filter"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8-1.4V8.6z"/></svg><span id="filter-lbl">Filter</span></button>
+    <button class="tbtn" id="l2-btn" aria-pressed="true">Details</button>
     <span class="sp"></span>
     <span class="sw" id="sort"><button data-v="manual">Manual</button><button data-v="tags" class="on">By tags</button></span>
-    <button class="info" id="info-btn" aria-label="About sorting and filtering" aria-expanded="false">i</button>
+    <button class="info" id="info-btn" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
     <div class="tip" id="tip" hidden>
       <b>By tags:</b> tasks sort by their tags: numbers first (1, 1a, 2, 10), then words, untagged last. Drag is off; switch to <b>Manual</b> to drag.<br><br>
-      <b>Tags:</b> show only tasks with the tags you pick (this device only).<br><br>
-      <b>Details:</b> show or hide the second line (tags and folder).<br><br>
-      <b>Date:</b> tap it for quick choices and a calendar; or hold it until it flashes, then slide up (later) or down (earlier), one day per step, and let go.
+      <b>Filter:</b> show only tasks with the tags and folders you pick (this device only).<br><br>
+      <b>Details:</b> show or hide each task's second line (tags and folder).<br><br>
+      <b>Date:</b> <span id="tip-date"></span><br><br>
+      <b>Tags:</b> <span id="tip-tags"></span><br><br>
+      <b>Folder name:</b> <span id="tip-fold"></span>
     </div>
   </div>
-  <div class="panel" id="panel" hidden><p>Show tasks with any of these tags (this device only)</p><div class="chips" id="chips"></div></div>
-  <div class="filt" id="filt" hidden><span id="filt-text"></span><button id="filt-x" aria-label="Clear the tag filter">✕</button></div>
+  <div class="filt" id="filt" hidden><span id="filt-text"></span><button id="filt-x" aria-label="Clear the filter">✕</button></div>
   <main id="list"></main>
   <div class="qa"><input placeholder="Add a task…" aria-label="Add a task"><button id="qa-to">Today</button></div>
 </div>
@@ -156,14 +175,15 @@ main{flex:1;overflow-y:auto}
       <div class="cal-h"><button id="cal-prev" aria-label="Previous month">‹</button><b id="cal-label"></b><button id="cal-next" aria-label="Next month">›</button></div>
       <div class="cal-g" id="cal-g"></div>
     </div>
-    <div class="sh-foot"><button id="sh-cancel">Cancel</button></div>
+    <div class="sh-foot"><button id="sh-clear" hidden>Clear all</button><button id="sh-cancel">Cancel</button></div>
   </div>
 </div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" hidden><span id="toast-text"></span><button id="toast-undo" hidden>Undo</button></div>
 <div class="bubble" id="bubble" hidden></div>
 
 <script>
 const TODAY = '2026-12-21';
+const FOLDERS = ['Real Todo', 'Errands', 'Shopping', 'Goals'];
 const TASKS = [
   { id: 'a', title: 'Call the bank about my card', folder: 'Real Todo', tags: ['1'], due: '2026-12-21', order: 1 },
   { id: 'b', title: 'Pay the electric bill', folder: 'Real Todo', tags: ['2', 'bills'], due: '2026-12-21', order: 2 },
@@ -176,20 +196,24 @@ const TASKS = [
   { id: 'g', title: 'Review the monthly budget', folder: 'Real Todo', tags: ['3', 'bills'], due: '2026-12-21', order: 4 },
   { id: 'h', title: 'Renew the car registration', folder: 'Errands', tags: ['1'], due: '2026-12-18', order: 2 },
   { id: 'i', title: 'Return library books', folder: 'Errands', tags: [], due: '2026-12-19', order: 3 },
+  { id: 'm', title: 'Water the plants', folder: 'Real Todo', tags: [], due: '2026-12-19', order: 7 },
   { id: 'j', title: 'Dentist appointment', folder: 'Real Todo', tags: [], due: '2026-12-23', order: 5 },
+  { id: 'n', title: 'Wrap presents', folder: 'Shopping', tags: ['gifts'], due: '2026-12-23', order: 3 },
   { id: 'k', title: 'Buy a gift for Sam', folder: 'Shopping', tags: ['gifts'], due: '2026-12-24', order: 2 },
   { id: 'l', title: 'Fix the gate latch', folder: 'Real Todo', tags: ['repairs'], due: '', order: 6 },
 ];
-const S = { view: 'today', sort: 'tags', open: false, filter: [], dev: innerWidth >= 700 ? 'pc' : 'phone', l2: true, tip: false, pick: null, calYm: null };
+const S = { view: 'today', folder: 'Real Todo', sort: 'tags', dev: innerWidth >= 700 ? 'pc' : 'phone', l2: true, tip: false,
+  fTags: [], fFolders: [], sheet: null, calYm: null };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-function tagCmp(x, y) {
-  const a = [...x.tags].sort(nat), b = [...y.tags].sort(nat);
+function tagCmpL(a0, b0) {
+  const a = [...a0].sort(nat), b = [...b0].sort(nat);
   if (!a.length || !b.length) return (a.length ? 0 : 1) - (b.length ? 0 : 1);
   for (let i = 0; i < Math.min(a.length, b.length); i++) { const c = nat(a[i], b[i]); if (c) return c; }
   return a.length - b.length;
 }
+const tagCmp = (x, y) => tagCmpL(x.tags, y.tags);
 const toD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const add = (s, n) => { const d = toD(s); d.setDate(d.getDate() + n); return ymd(d); };
@@ -198,149 +222,244 @@ const md = s => s ? (+s.slice(5, 7)) + '/' + (+s.slice(8, 10)) : '';
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const nice = s => s ? WD[toD(s).getDay()] + ' ' + md(s) : 'no date';
 const dcls = s => !s ? '' : s > TODAY ? 'd-later' : s === TODAY ? 'd-today' : 'd-over';
+const get = id => TASKS.find(x => x.id === id);
+const pc = () => S.dev === 'pc';
+const isNum = g => /^\d+$/.test(g);
+const cleanTag = s => s.trim().replace(/^#+/, '').trim().replace(/[\s,\[\]]+/g, '-');
 
-function rowHtml(t, sub, hiddenKids) {
+const byOrder = () => (a, b) => (S.sort === 'tags' ? tagCmp(a, b) : 0) || a.order - b.order;
+const matchT = t => !S.fTags.length || t.tags.some(g => S.fTags.includes(g.toLowerCase())) || (S.fTags.includes('(untagged)') && !t.tags.length);
+const matchF = t => S.view !== 'today' || !S.fFolders.length || S.fFolders.includes(t.folder);
+const match = t => matchT(t) && matchF(t);
+/* the tasks a row is sorted among: same due date (Today view) or same folder and parent (folder view) */
+const peersOf = t => S.view === 'today' ? TASKS.filter(x => !x.parent && x.due === t.due) : TASKS.filter(x => x.folder === t.folder && (x.parent || '') === (t.parent || ''));
+
+function rowHtml(t, sub, hiddenKids, band) {
   const today = S.view === 'today';
-  const pills = t.tags.map(g => `<span class="pill">${esc(g)}</span>`).join('');
-  const fold = today ? `<span class="fold">${esc(t.folder)}</span>` : '';
-  const l2 = (pills || fold) ? `<div class="l2">${pills}${fold}</div>` : '';
-  const arr = today ? `<span class="arr"><button class="up" aria-label="One day later" data-act="d:1" data-id="${t.id}"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 12.5V1.8M1.5 5.5l4-4 4 4"/></svg></button><button class="dot${t.due === TODAY ? ' hide' : ''}" aria-label="Due today" data-act="today" data-id="${t.id}">●</button><button class="dn" aria-label="One day earlier" data-act="d:-1" data-id="${t.id}"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 1.5v10.7M1.5 8.5l4 4 4-4"/></svg></button></span>` : '';
+  const pills = t.tags.map(g => `<span class="pill">${esc(g)}</span>`).join('') || '<span class="addtag">＋ tag</span>';
+  const how = pc() ? 'Click: options · drag up/down: change' : 'Tap: options · hold, then slide up/down: change';
+  const tg = `<button class="tg" data-g="rank" data-id="${t.id}" title="Tags. ${how} the number">${pills}</button>`;
+  const fold = today ? `<button class="fold" data-fold="${t.id}" title="Folder: open it or move the task">${esc(t.folder)}</button>` : '';
+  const l2 = `<div class="l2">${tg}${fold}</div>`;
+  const arr = today ? `<span class="arr"><button class="up" aria-label="One day later" data-act="1" data-id="${t.id}"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 12.5V1.8M1.5 5.5l4-4 4 4"/></svg></button><button class="dot${t.due === TODAY ? ' hide' : ''}" aria-label="Due today" data-act="today" data-id="${t.id}">●</button><button class="dn" aria-label="One day earlier" data-act="-1" data-id="${t.id}"><svg viewBox="0 0 11 14" aria-hidden="true"><path d="M5.5 1.5v10.7M1.5 8.5l4 4 4-4"/></svg></button></span>` : '';
   const hid = hiddenKids ? `<div class="hid">+${hiddenKids} subtask hidden by the filter</div>` : '';
-  const due = t.due ? `<button class="due ${dcls(t.due)}" data-pick="${t.id}" aria-label="Due ${nice(t.due)}: tap to change, or hold and slide up or down">${md(t.due)}</button>`
-    : `<button class="due nodue" data-pick="${t.id}" aria-label="No due date: tap to set one"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="2"/><path d="M2 7h12M5.5 2v3M10.5 2v3"/></svg></button>`;
-  return `<div class="r${sub ? ' sub' : ''}"><input type="checkbox" class="ck" aria-label="Done"><div class="t" title="${esc(t.title)}">${esc(t.title)}</div>${arr}${due}<button class="more" aria-label="More actions">⋮</button>${l2}${hid}</div>`;
+  const due = t.due ? `<button class="due ${dcls(t.due)}" data-g="date" data-id="${t.id}" title="Due ${nice(t.due)}. ${how}">${md(t.due)}</button>`
+    : `<button class="due nodue" data-g="date" data-id="${t.id}" title="No due date. ${how}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="2"/><path d="M2 7h12M5.5 2v3M10.5 2v3"/></svg></button>`;
+  return `<div class="r${sub ? ' sub' : ''}" style="${band ? 'background:' + band : ''}"><input type="checkbox" class="ck" aria-label="Done"><div class="t" title="${esc(t.title)}">${esc(t.title)}</div>${arr}${due}<button class="more" aria-label="More actions">⋮</button>${l2}${hid}</div>`;
 }
 
 function render() {
-  const today = S.view === 'today', byTags = S.sort === 'tags', f = S.filter, on = f.length > 0;
-  const match = t => !on || t.tags.some(g => f.includes(g.toLowerCase())) || (f.includes('(untagged)') && !t.tags.length);
-  const order = (a, b) => (byTags ? tagCmp(a, b) : 0) || a.order - b.order;
+  const today = S.view === 'today', order = byOrder();
   let hidden = 0, html = '';
   if (today) {
     const pool = TASKS.filter(t => !t.parent && t.due);
-    for (const [label, cls, inG] of [['UPCOMING', '', t => t.due > TODAY], ['TODAY', 'today', t => t.due === TODAY], ['OVERDUE', 'over', t => t.due < TODAY]]) {
+    let bandIdx = 0, lastDate = null;
+    const bandFor = d => { if (d === TODAY) return 'var(--band-today)'; if (d !== lastDate) { lastDate = d; bandIdx++; } return bandIdx % 2 ? 'var(--band-a)' : 'var(--band-b)'; };
+    for (const [label, cls, inG, dir] of [['UPCOMING', '', t => t.due > TODAY, -1], ['TODAY', 'today', t => t.due === TODAY, 1], ['OVERDUE', 'over', t => t.due < TODAY, -1]]) {
       const all = pool.filter(inG), shown = all.filter(match);
       hidden += all.length - shown.length;
-      shown.sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : order(a, b));
-      if (shown.length) html += `<div class="sec ${cls}">${label} · ${shown.length}</div>` + shown.map(t => rowHtml(t, false, 0)).join('');
+      shown.sort((a, b) => a.due < b.due ? -dir : a.due > b.due ? dir : order(a, b));
+      if (shown.length) html += `<div class="sec ${cls}">${label} · ${shown.length}</div>` + shown.map(t => rowHtml(t, false, 0, bandFor(t.due))).join('');
     }
   } else {
     let rows = '', n = 0;
-    for (const t of TASKS.filter(t => !t.parent && t.folder === 'Real Todo').sort(order)) {
+    for (const t of TASKS.filter(t => !t.parent && t.folder === S.folder).sort(order)) {
       const ks = TASKS.filter(k => k.parent === t.id).sort(order), km = ks.filter(match);
       if (!match(t) && !km.length) { hidden += 1 + ks.length; continue; }
       hidden += ks.length - km.length; n += 1 + km.length;
-      rows += rowHtml(t, false, ks.length - km.length) + km.map(k => rowHtml(k, true, 0)).join('');
+      rows += rowHtml(t, false, ks.length - km.length, '') + km.map(k => rowHtml(k, true, 0, '')).join('');
     }
-    html = `<div class="sec today">REAL TODO · ${n}</div>` + rows;
+    html = `<div class="sec today">${esc(S.folder.toUpperCase())} · ${n}</div>` + rows;
   }
   $('#list').innerHTML = html || '<div class="empty">No tasks match the filter.</div>';
-  $('#app').classList.toggle('pc', S.dev === 'pc');
+  $('#app').classList.toggle('pc', pc());
   $('#app').classList.toggle('nol2', !S.l2);
-  $('#h-title').textContent = today ? 'Today' : 'Real Todo';
-  $('#qa-to').textContent = today ? 'Today' : 'Real Todo';
-  $('#panel').hidden = !S.open;
+  $('#h-title').textContent = today ? 'Today' : S.folder;
+  $('#qa-to').textContent = today ? 'Today' : S.folder;
   $('#tip').hidden = !S.tip; $('#info-btn').setAttribute('aria-expanded', S.tip);
-  $('#filt').hidden = !on;
-  $('#filt-text').textContent = 'Filter: ' + f.map(g => g === '(untagged)' ? 'untagged' : g).join(', ') + ' · ' + hidden + ' hidden';
-  $('#tags-btn').textContent = (on ? `Tags (${f.length})` : 'Tags') + (S.open ? ' ▴' : ' ▾');
-  $('#tags-btn').classList.toggle('on', on);
-  $('#l2-btn').textContent = S.l2 ? 'Details ✓' : 'Details'; $('#l2-btn').classList.toggle('on', S.l2); $('#l2-btn').setAttribute('aria-pressed', S.l2);
-  const tags = [...new Set(TASKS.flatMap(t => t.tags.map(g => g.toLowerCase())))].sort(nat).concat('(untagged)');
-  $('#chips').innerHTML = tags.map(g => `<button class="chip${f.includes(g) ? ' on' : ''}" data-g="${esc(g)}" aria-pressed="${f.includes(g)}">${g === '(untagged)' ? 'untagged' : esc(g)}</button>`).join('');
+  $('#tip-date').textContent = pc() ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move it a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.';
+  $('#tip-tags').textContent = pc() ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).';
+  $('#tip-fold').textContent = (pc() ? 'click' : 'tap') + ' to open that folder or move the task.';
+  const nOn = S.fTags.length + (today ? S.fFolders.length : 0);
+  $('#filter-btn').classList.toggle('on', nOn > 0);
+  $('#filter-lbl').innerHTML = 'Filter' + (nOn ? ` <span class="cnt">${nOn}</span>` : '');
+  $('#filt').hidden = !nOn;
+  const parts = [...S.fTags.map(g => g === '(untagged)' ? 'untagged' : g), ...(today ? S.fFolders : [])];
+  $('#filt-text').textContent = 'Filter: ' + parts.join(', ') + ' · ' + hidden + ' hidden';
+  $('#l2-btn').classList.toggle('on', S.l2); $('#l2-btn').setAttribute('aria-pressed', S.l2); $('#l2-btn').textContent = S.l2 ? 'Details ✓' : 'Details';
   for (const [id, key] of [['#m-view', 'view'], ['#m-dev', 'dev'], ['#sort', 'sort']])
     for (const b of document.querySelectorAll(id + ' button')) b.classList.toggle('on', b.dataset.v === S[key]);
 }
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2200); }
-function setDue(id, to) {
-  const t = TASKS.find(x => x.id === id); t.due = to; closePick(); render();
-  toast(to ? `Due ${nice(to)}` : 'No due date');
+function toast(msg, undo) {
+  $('#toast-text').textContent = msg; $('#toast').hidden = false;
+  $('#toast-undo').hidden = !undo; $('#toast-undo').onclick = () => { undo(); $('#toast').hidden = true; render(); };
+  clearTimeout(toast.h); toast.h = setTimeout(() => { $('#toast').hidden = true; }, 3500);
 }
-function openPick(id) {
-  const t = TASKS.find(x => x.id === id); S.pick = id; S.calYm = (t.due || TODAY).slice(0, 7);
-  $('#sh-title').textContent = t.title;
+function setDue(id, to) { const t = get(id), was = t.due; t.due = to; closeSheet(); render(); toast(to ? `Due ${nice(to)}` : 'No due date', () => { t.due = was; }); }
+function setNum(id, n) {
+  const t = get(id), was = [...t.tags], i = t.tags.findIndex(isNum);
+  if (i >= 0) t.tags[i] = String(n); else t.tags.unshift(String(n));
+  render(); toast(`Number ${n}`, () => { t.tags = was; });
+}
+
+/* ---------- popups ---------- */
+function openSheet(kind, id) {
+  S.sheet = { kind, id }; $('#cal').hidden = true;
+  document.body.classList.toggle('pc-open', pc());
+  $('#sh-title').textContent = kind === 'filter' ? 'Filter' : get(id).title;
+  if (kind === 'filter') drawFilter(); else if (kind === 'date') drawDate(get(id)); else if (kind === 'tags') drawTags(get(id)); else drawFolder(get(id));
+  $('#sh-cancel').textContent = kind === 'tags' || kind === 'filter' ? 'Done' : 'Cancel';
+  $('#sh-clear').hidden = kind !== 'filter';
+  $('#scrim').hidden = false;
+}
+function drawFilter() {
+  const today = S.view === 'today';
+  $('#sh-sub').textContent = 'Tasks with any picked tag, in any picked folder · this device only';
+  const tags = [...new Set(TASKS.flatMap(t => t.tags.map(g => g.toLowerCase())))].sort(nat).concat('(untagged)');
+  $('#opts').innerHTML = `<div class="lbl">TAGS</div><div class="chips">${tags.map(g => `<button class="chip${S.fTags.includes(g) ? ' on' : ''}" data-ft="${esc(g)}" aria-pressed="${S.fTags.includes(g)}">${g === '(untagged)' ? 'untagged' : esc(g)}</button>`).join('')}</div>
+    <div class="lbl">FOLDERS</div><div class="chips">${FOLDERS.map(f => `<button class="chip${S.fFolders.includes(f) ? ' on' : ''}" data-ff="${esc(f)}" aria-pressed="${S.fFolders.includes(f)}"${today ? '' : ' disabled'}>${esc(f)}</button>`).join('')}</div>
+    ${today ? '' : '<div class="snote">A folder view shows one folder, so the folder filter applies in the Today view.</div>'}
+    <div class="snote" style="margin-top:6px;opacity:.75">Later: more kinds here (status, due date range, …).</div>`;
+}
+function drawDate(t) {
+  S.calYm = (t.due || TODAY).slice(0, 7);
   $('#sh-sub').textContent = 'Due ' + nice(t.due) + ' · one tap changes it';
   const d = t.due || TODAY;
+  const nextMon = () => { const x = toD(TODAY); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); return ymd(x); };
+  const nextSat = () => { const x = toD(TODAY); x.setDate(x.getDate() + ((6 - x.getDay() + 7) % 7 || 7)); return ymd(x); };
   const opts = [
     ['big', '↑', '1 day later', add(d, 1)], ['big', '●', 'Today', TODAY], ['big', '↓', '1 day earlier', add(d, -1)],
     ['', '−1 week', md(add(d, -7)), add(d, -7)], ['', 'Tomorrow', md(add(TODAY, 1)), add(TODAY, 1)], ['', '+1 week', md(add(d, 7)), add(d, 7)],
     ['', 'Next Mon', md(nextMon()), nextMon()], ['', 'Weekend', md(nextSat()), nextSat()], ['', '+1 month', md(addM(d, 1)), addM(d, 1)],
   ];
   $('#opts').innerHTML = opts.map(([c, a, b, v]) => `<button class="opt ${c}" data-set="${v}">${a}<small>${b}</small></button>`).join('')
-    + '<button class="opt wide" id="cal-btn">📅 Pick a date…</button><button class="opt wide none" data-set="">No date</button>';
-  $('#cal').hidden = true; drawCal();
-  document.body.classList.toggle('pc-open', S.dev === 'pc');
-  $('#scrim').hidden = false;
+    + '<button class="opt wide" id="cal-btn">Pick a date…</button><button class="opt wide none" data-set="">No date</button>';
+  drawCal();
 }
-function nextMon() { const d = toD(TODAY); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return ymd(d); }
-function nextSat() { const d = toD(TODAY); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return ymd(d); }
-function closePick() { S.pick = null; $('#scrim').hidden = true; }
+function drawTags(t) {
+  $('#sh-sub').textContent = 'Tap a tag to add or remove it · saves at once';
+  const all = [...new Set(TASKS.flatMap(x => x.tags))].sort(nat);
+  const has = g => t.tags.some(x => x.toLowerCase() === g.toLowerCase());
+  $('#opts').innerHTML = `<div class="chips">${all.map(g => `<button class="chip${has(g) ? ' on' : ''}" data-tag="${esc(g)}" aria-pressed="${has(g)}">${esc(g)}</button>`).join('')}</div>
+    <div class="newtag"><input id="newtag" placeholder="New tag…" aria-label="New tag" autocomplete="off"><button id="newtag-add">Add</button></div>
+    ${t.tags.length ? `<div class="lbl">SHOW ONLY TASKS WITH</div><div class="chips">${t.tags.map(g => `<button class="chip" data-only="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}`;
+}
+function drawFolder(t) {
+  $('#sh-sub').textContent = 'In ' + t.folder + (TASKS.some(k => k.parent === t.id) ? ' · subtasks move with it' : '');
+  $('#opts').innerHTML = `<button class="opt wide go" data-fopen="${esc(t.folder)}">Open ${esc(t.folder)}</button><div class="lbl">MOVE TO</div>`
+    + FOLDERS.map(f => f === t.folder ? `<button class="opt wide cur" disabled>✓ ${esc(f)}</button>` : `<button class="opt wide" data-fmove="${esc(f)}">${esc(f)}</button>`).join('');
+}
+function closeSheet() { S.sheet = null; $('#scrim').hidden = true; }
 function drawCal() {
   const [y, m] = S.calYm.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
-  const sel = (TASKS.find(x => x.id === S.pick) || {}).due;
+  const sel = S.sheet && S.sheet.id && get(S.sheet.id).due;
   $('#cal-label').textContent = first.toLocaleString('en-US', { month: 'long', year: 'numeric' });
   let h = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(first.getDay());
   for (let i = 1; i <= days; i++) { const v = ymd(new Date(y, m - 1, i)); h += `<button data-set="${v}" class="${v === TODAY ? 'today' : ''}${v === sel ? ' sel' : ''}">${i}</button>`; }
   $('#cal-g').innerHTML = h;
 }
+function addNewTag() {
+  const t = get(S.sheet.id), v = cleanTag($('#newtag').value); if (!v) return;
+  if (!t.tags.some(x => x.toLowerCase() === v.toLowerCase())) t.tags.push(v);
+  render(); drawTags(t);
+}
+$('#opts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  if (b.dataset.ft) { S.fTags = tog(S.fTags, b.dataset.ft); render(); return drawFilter(); }
+  if (b.dataset.ff) { S.fFolders = tog(S.fFolders, b.dataset.ff); render(); return drawFilter(); }
+  const t = S.sheet.id && get(S.sheet.id);
+  if (b.id === 'cal-btn') { $('#cal').hidden = !$('#cal').hidden; return; }
+  if (b.id === 'newtag-add') return addNewTag();
+  if ('set' in b.dataset) return setDue(t.id, b.dataset.set);
+  if (b.dataset.tag) { const g = b.dataset.tag, i = t.tags.findIndex(x => x.toLowerCase() === g.toLowerCase()); if (i >= 0) t.tags.splice(i, 1); else t.tags.push(g); render(); return drawTags(t); }
+  if (b.dataset.only) { S.fTags = [b.dataset.only.toLowerCase()]; closeSheet(); render(); return; }
+  if (b.dataset.fopen) { S.view = 'folder'; S.folder = b.dataset.fopen; closeSheet(); render(); return; }
+  if (b.dataset.fmove) { const to = b.dataset.fmove, fam = [t, ...TASKS.filter(k => k.parent === t.id)], was = fam.map(x => x.folder);
+    fam.forEach(x => { x.folder = to; }); closeSheet(); render(); toast('Moved to ' + to, () => fam.forEach((x, i) => { x.folder = was[i]; })); }
+});
+$('#opts').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'newtag') addNewTag(); });
+$('#cal-g').addEventListener('click', e => { const b = e.target.closest('button[data-set]'); if (b) setDue(S.sheet.id, b.dataset.set); });
+$('#cal-prev').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m - 2, 1)).slice(0, 7); drawCal(); };
+$('#cal-next').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m, 1)).slice(0, 7); drawCal(); };
+$('#sh-x').onclick = closeSheet; $('#sh-cancel').onclick = closeSheet;
+$('#sh-clear').onclick = () => { S.fTags = []; S.fFolders = []; render(); drawFilter(); };
+$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) closeSheet(); });
+
+/* ---------- top bar ---------- */
 for (const [id, key] of [['#m-view', 'view'], ['#m-dev', 'dev'], ['#sort', 'sort']])
   $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[key] = b.dataset.v; render(); } });
-$('#tags-btn').onclick = () => { S.open = !S.open; render(); };
+$('#filter-btn').onclick = () => openSheet('filter', null);
 $('#l2-btn').onclick = () => { S.l2 = !S.l2; render(); };
 $('#info-btn').onclick = e => { e.stopPropagation(); S.tip = !S.tip; render(); };
 document.addEventListener('click', e => { if (S.tip && !e.target.closest('#tip')) { S.tip = false; render(); } });
-$('#filt-x').onclick = () => { S.filter = []; render(); };
-$('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
-  S.filter = S.filter.includes(g) ? S.filter.filter(x => x !== g) : [...S.filter, g]; render(); });
+$('#filt-x').onclick = () => { S.fTags = []; S.fFolders = []; render(); };
+
+/* ---------- list: arrows, folder, and the date / tag gestures ---------- */
 $('#list').addEventListener('click', e => {
-  const a = e.target.closest('[data-act]'); if (!a) return;
-  const t = TASKS.find(x => x.id === a.dataset.id);
-  setDue(t.id, a.dataset.act === 'today' ? TODAY : add(t.due, +a.dataset.act.slice(2)));
+  const a = e.target.closest('[data-act]');
+  if (a) { const t = get(a.dataset.id); return setDue(t.id, a.dataset.act === 'today' ? TODAY : add(t.due || TODAY, +a.dataset.act)); }
+  const f = e.target.closest('[data-fold]'); if (f) openSheet('folder', f.dataset.fold);
 });
-$('#opts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'cal-btn') { $('#cal').hidden = !$('#cal').hidden; return; }
-  setDue(S.pick, b.dataset.set); });
-$('#cal-g').addEventListener('click', e => { const b = e.target.closest('button[data-set]'); if (b) setDue(S.pick, b.dataset.set); });
-$('#cal-prev').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m - 2, 1)).slice(0, 7); drawCal(); };
-$('#cal-next').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m, 1)).slice(0, 7); drawCal(); };
-$('#sh-x').onclick = closePick; $('#sh-cancel').onclick = closePick;
-$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closePick(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) closePick(); });
-const STEP = 26, HOLD_MS = 450;
+const STEP = 26, HOLD_MS = 450, DEAD = 6;
 let G = null;
 $('#list').addEventListener('pointerdown', e => {
-  const b = e.target.closest('[data-pick]'); if (!b || (e.button && e.button !== 0)) return;
-  const t = TASKS.find(x => x.id === b.dataset.pick);
-  G = { b, id: t.id, y0: e.clientY, x0: e.clientX, base: t.due || TODAY, held: false, steps: 0, pid: e.pointerId };
-  b.setPointerCapture(e.pointerId);
-  G.timer = setTimeout(() => {
-    if (!G) return; G.held = true; b.classList.add('hold');
-    if (navigator.vibrate) navigator.vibrate(30);
-    showBubble();
-  }, HOLD_MS);
+  const b = e.target.closest('[data-g]'); if (!b || (e.button && e.button !== 0)) return;
+  const t = get(b.dataset.id);
+  G = { b, kind: b.dataset.g, id: t.id, y0: e.clientY, x0: e.clientX, held: false, steps: 0, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
+  if (G.kind === 'date') G.base = t.due || TODAY;
+  else { const i = t.tags.findIndex(isNum); G.num = i >= 0 ? +t.tags[i] : null;
+    G.base = G.num ?? (Math.max(0, ...peersOf(t).flatMap(x => x.tags.filter(isNum).map(Number))) + 1); }
+  try { b.setPointerCapture(e.pointerId); } catch (_) {}
+  if (!G.mouse) G.timer = setTimeout(() => { if (G && !G.cancelled) startHold(); }, HOLD_MS);
 });
+function startHold() { G.held = true; G.b.classList.add('hold'); if (navigator.vibrate) navigator.vibrate(30); showBubble(); }
+function rankInfo(n) {
+  const t = get(G.id), mine = t.tags.filter(g => !isNum(g)).concat(String(n));
+  const list = peersOf(t).filter(x => x.id !== t.id).map(x => ({ x, tags: x.tags })).concat({ x: t, tags: mine })
+    .sort((a, b) => tagCmpL(a.tags, b.tags) || a.x.order - b.x.order);
+  const i = list.findIndex(o => o.x === t);
+  return i === 0 ? 'top of the day' : 'below “' + list[i - 1].x.title + '”';
+}
 function showBubble() {
-  const r = G.b.getBoundingClientRect(), bb = $('#bubble'), to = add(G.base, G.steps);
-  bb.innerHTML = `${nice(to)}<small>${G.steps ? (G.steps > 0 ? '+' : '') + G.steps + ' day' + (Math.abs(G.steps) === 1 ? '' : 's') : 'slide up: later · down: earlier'}</small>`;
-  bb.style.left = (r.left - 8) + 'px'; bb.style.top = (r.top + r.height / 2) + 'px'; bb.hidden = false;
+  const r = G.b.getBoundingClientRect(), bb = $('#bubble');
+  if (G.kind === 'date') {
+    const to = add(G.base, G.steps);
+    bb.innerHTML = `${nice(to)}<small>${G.steps ? (G.steps > 0 ? '+' : '') + G.steps + ' day' + (Math.abs(G.steps) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
+    bb.classList.remove('right'); bb.style.left = (r.left - 8) + 'px'; bb.style.top = (r.top + r.height / 2) + 'px';
+  } else {
+    const n = Math.max(1, G.base - G.steps);
+    bb.innerHTML = (G.steps || G.num != null ? `Number ${n}` : 'Number') + `<small>${G.steps ? esc(rankInfo(n)) : 'up: higher in the day · down: lower'}</small>`;
+    bb.classList.add('right'); bb.style.left = Math.max(8, Math.min(r.left, innerWidth - 260)) + 'px'; bb.style.top = (r.top - 26) + 'px';
+  }
+  bb.hidden = false;
 }
 $('#list').addEventListener('pointermove', e => {
   if (!G || e.pointerId !== G.pid) return;
-  if (!G.held) { if (Math.abs(e.clientY - G.y0) > 10 || Math.abs(e.clientX - G.x0) > 10) { clearTimeout(G.timer); G.cancelled = true; } return; }
+  const dy = e.clientY - G.y0, dx = e.clientX - G.x0;
+  if (!G.held) {
+    if (G.mouse) { if (Math.abs(dy) > DEAD) { G.y0 = e.clientY - Math.sign(dy) * DEAD; startHold(); } return; }   // PC: a drag starts at once
+    if (Math.abs(dy) > 10 || Math.abs(dx) > 10) { clearTimeout(G.timer); G.cancelled = true; }                    // phone: moved before the hold = a scroll
+    return;
+  }
   const steps = Math.trunc((G.y0 - e.clientY) / STEP);
   if (steps !== G.steps) { G.steps = steps; if (navigator.vibrate) navigator.vibrate(8); showBubble(); }
 });
+document.addEventListener('touchmove', e => { if (G && G.held) e.preventDefault(); }, { passive: false });   // while holding, the list doesn't scroll
 function endG(e, apply) {
   if (!G || (e && e.pointerId !== G.pid)) return;
   const g = G; G = null; clearTimeout(g.timer); g.b.classList.remove('hold'); $('#bubble').hidden = true;
   if (!apply) return;
-  if (g.held) { if (g.steps) setDue(g.id, add(g.base, g.steps)); else toast('No change'); }
-  else if (!g.cancelled) openPick(g.id);
+  if (g.held) {
+    if (!g.steps) return toast('No change');
+    if (g.kind === 'date') setDue(g.id, add(g.base, g.steps)); else setNum(g.id, Math.max(1, g.base - g.steps));
+  } else if (!g.cancelled) openSheet(g.kind === 'date' ? 'date' : 'tags', g.id);
 }
 $('#list').addEventListener('pointerup', e => endG(e, true));
 $('#list').addEventListener('pointercancel', e => endG(e, false));
-$('#list').addEventListener('contextmenu', e => { if (e.target.closest('[data-pick]')) e.preventDefault(); });
+$('#list').addEventListener('contextmenu', e => { if (e.target.closest('[data-g]')) e.preventDefault(); });
 render();
 </script>
 </body>
