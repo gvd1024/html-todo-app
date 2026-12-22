@@ -305,7 +305,7 @@ function setNum(id, n) {
 
 /* ---------- popups ---------- */
 function openSheet(kind, id) {
-  S.sheet = { kind, id }; $('#cal').hidden = true;
+  S.sheet = { kind, id, at: Date.now() }; $('#cal').hidden = true;
   document.body.classList.toggle('pc-open', pc());
   $('#sh-title').textContent = kind === 'filter' ? 'Filter' : get(id).title;
   if (kind === 'filter') drawFilter(); else if (kind === 'date') drawDate(get(id)); else if (kind === 'tags') drawTags(get(id)); else drawFolder(get(id));
@@ -385,7 +385,8 @@ $('#cal-prev').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); 
 $('#cal-next').onclick = () => { const [y, m] = S.calYm.split('-').map(Number); S.calYm = ymd(new Date(y, m, 1)).slice(0, 7); drawCal(); };
 $('#sh-x').onclick = closeSheet; $('#sh-cancel').onclick = closeSheet;
 $('#sh-clear').onclick = () => { S.fTags = []; S.fFolders = []; render(); drawFilter(); };
-$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closeSheet(); });
+// a phone sends a click right after the tap that opened the popup; it lands on the backdrop, so ignore clicks in the first 400 ms
+$('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim' && S.sheet && Date.now() - S.sheet.at > 400) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) closeSheet(); });
 
 /* ---------- top bar ---------- */
