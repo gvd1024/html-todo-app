@@ -170,7 +170,9 @@ def test_phone_demo(browser):
     fs = page.eval_on_selector(".row .ttl", "t => parseFloat(getComputedStyle(t).fontSize)")
     check("phone text size defaults to 125% (titles 20 px)", abs(fs - 20) < 0.1, fs)
     heights = page.eval_on_selector_all(".row", "rs => rs.map(r => r.getBoundingClientRect().height)")
-    check("every row is at least 44 px tall and one line", heights and min(heights) >= 44 and max(heights) < 75, heights)
+    tth = page.eval_on_selector_all(".row .ttl", "ts => ts.map(t => t.getBoundingClientRect().height)")
+    check("every row is at least 44 px tall, at most 64 × text size with its tags line, and the title one line", heights and min(heights) >= 44 and max(heights) <= 64 * 1.25 + 2
+          and max(tth) < 2 * 20, (heights, tth))
     titles = page.eval_on_selector_all(".row .ttl", "ts => ts.map(t => t.textContent)")
     check("subtasks hidden by default (no rows for them)", not any("cleaning quotes" in t for t in titles), titles)
     solar = row(page, "Solar panel cleaning")
@@ -801,50 +803,54 @@ def test_phase5(browser):
         b = row(page, title).bounding_box()
         return x, b["y"] + b["height"] * frac
 
-    def long_drag(src, dst_xy, hold=550, steps=10, dx_end=0):
+    def long_drag(src, ty, dx_end=0, hold=550, steps=10):
+        """hold the row, move straight to y = ty, then dx_end sideways (R2-36: right = subtask, left = out a level)"""
         x, y = center(src)
         cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
         page.wait_for_timeout(hold)
-        tx, ty = dst_xy
         for i in range(1, steps + 1):
-            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + (tx - x + dx_end) * i / steps, "y": y + (ty - y) * i / steps}]})
-            page.wait_for_timeout(20)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + (ty - y) * i / steps}]})
+            page.wait_for_timeout(25)
+        for i in range(1, 7):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx_end * i / 6, "y": ty}]})
+            page.wait_for_timeout(25)
+        page.wait_for_timeout(200)
         hint = page.inner_text("#drag-hint") if page.locator("#drag-hint.on").count() else ""
+        gap = page.locator("#rows .row.drag-ph").count()
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         page.wait_for_timeout(500)
-        return hint
+        return hint, gap
+    depth = lambda title: row(page, title).get_attribute("data-depth")
 
-    # A: drop on the middle of another task → subtask
-    hint = long_drag("Fix gate latch", center("Solar panel cleaning", 0.5))
-    check("long-press + drop on a task's middle makes it a subtask", fm("fix-gate-latch.md", "parent") == "t-s05", (fm("fix-gate-latch.md", "parent"), hint))
-    check("the hint said what would happen", "subtask of" in hint, hint)
-    check("it now counts in the parent's badge (0/3) and leaves the top level", row(page, "Solar panel cleaning").locator(".badge").inner_text() == "0/3"
-          and "Fix gate latch" not in titles(), titles())
+    # A: below a task, then drag right → its subtask (R2-36); the task itself sits in the gap while dragging
+    hint, gap = long_drag("Fix gate latch", center("Solar panel cleaning", 0.8)[1], dx_end=50)
+    check("R2-36: while dragging, the task sits in a gap in the list", gap == 1, gap)
+    check("below a task + drag right makes it a subtask", fm("fix-gate-latch.md", "parent") == "t-s05", (fm("fix-gate-latch.md", "parent"), hint))
+    check("the hint said what would happen", "Subtask of" in hint, hint)
+    check("it now counts in the parent's badge (0/3) and shows under it", row(page, "Solar panel cleaning").locator(".badge").inner_text() == "0/3"
+          and depth("Fix gate latch") == "1", titles())
     check("Undo offered after a move", page.locator("#undo.on").count() == 1)
     page.click("#undo-btn")
     page.wait_for_timeout(400)
-    check("Undo puts it back at the top level", fm("fix-gate-latch.md", "parent") == "" and "Fix gate latch" in titles())
+    check("Undo puts it back at the top level", fm("fix-gate-latch.md", "parent") == "" and depth("Fix gate latch") == "0")
 
-    # B: drop near the top edge → placed above
-    long_drag("A deliberately long", center("Fix gate latch", 0.1))
-    check("drop on a task's top edge places it above", titles()[0].startswith("A deliberately long"), titles())
+    # B: over a task's upper half → placed above it
+    first = titles()[0]
+    long_drag("A deliberately long", center(first, 0.2)[1])
+    check("over a task's upper half places it above", titles()[0].startswith("A deliberately long"), titles())
 
-    # C: drag left → out one level
-    row(page, "Solar panel cleaning").locator(".badge").click()
-    page.wait_for_timeout(200)
-    x, y = center("Get three cleaning quotes")
-    hint = long_drag("Get three cleaning quotes", (x, y + 2), dx_end=-110)
-    t_ = titles()
-    check("dragging left moves a subtask out one level", fm("get-quotes.md", "parent") == "" , (fm("get-quotes.md", "parent"), hint))
-    check("…placed right after its old parent", t_.index("Get three cleaning quotes") == t_.index("Solar panel cleaning") + 1 + 1 or
-          fm("get-quotes.md", "order") > fm("solar-panel-cleaning.md", "order"), t_)
+    # C: below its old parent's family, drag left → out one level
+    if row(page, "Get three cleaning quotes").count() == 0:
+        row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(200)
+    last = titles()[-1]
+    hint, _ = long_drag("Get three cleaning quotes", center(last, 0.9)[1] + 30, dx_end=-110)
+    check("dragging left moves a subtask out one level", fm("get-quotes.md", "parent") == "", (fm("get-quotes.md", "parent"), hint))
+    check("…placed after its old parent", fm("get-quotes.md", "order") > fm("solar-panel-cleaning.md", "order"), titles())
 
-    # D: subtasks travel with their parent; can't drop into own subtask
-    long_drag("Solar panel cleaning", center("Compare inverter readings", 0.5))
-    check("can't drop a task into its own subtask (no change)", fm("solar-panel-cleaning.md", "parent") == "")
-    long_drag("Solar panel cleaning", center("Fix gate latch", 0.5))
+    # D: subtasks travel with their parent (their parent: links don't change); they're out of the way while dragging
+    hint, _ = long_drag("Solar panel cleaning", center("Fix gate latch", 0.8)[1], dx_end=50)
     check("moving a parent: its subtasks come along (parent links unchanged)", fm("solar-panel-cleaning.md", "parent") == "t-s03"
-          and fm("compare-inverter-readings.md", "parent") == "t-s05")
+          and fm("compare-inverter-readings.md", "parent") == "t-s05", hint)
 
     # E: a quick tap still opens the editor; a swipe still scrolls (no drag)
     row(page, "Fix gate latch").locator(".ttl").click()
@@ -859,7 +865,7 @@ def test_phase5(browser):
         page.wait_for_timeout(15)
     page.wait_for_timeout(600)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    check("moving before the long-press finishes is a scroll, not a drag", page.locator("#drag-ghost").count() == 0 and not page.evaluate("__todo.S.moving"))
+    check("moving before the long-press finishes is a scroll, not a drag", page.locator("#rows .drag-ph").count() == 0 and not page.evaluate("__todo.S.moving"))
     page.screenshot(path=str(SHOTS / "19-phone-after-moves.png"))
     check("phase 5 (touch): no page errors", not errors, errors[:3])
     ctx.close()
@@ -2902,7 +2908,7 @@ def test_r226_list_view(browser):
     # second line: pills without #, no folder in folder views, untagged rows have none
     rf = row(page, "Fix gate latch")
     check("R2-28: tags as pills on the second line, no #", rf.locator(".row-pill").all_inner_texts() == ["repairs"] and "#" not in rf.locator(".row-l2").inner_text())
-    check("R2-28: folder views show no folder name; untagged rows have no second line", page.locator("#rows .row-folder").count() == 0 and row(page, "A deliberately long").locator(".row-l2").count() == 0)
+    check("R2-28: folder views show no folder name; untagged rows show a grey “＋ tag” (2026-12-21)", page.locator("#rows .row-folder").count() == 0 and row(page, "A deliberately long").locator(".row-addtag").count() == 1)
     # long titles still scroll sideways
     sw = page.evaluate("() => { const s = document.querySelector('#scroller'); return [s.scrollWidth, s.clientWidth]; }")
     page.evaluate("() => { document.querySelector('#scroller').scrollLeft = 200; }"); page.wait_for_timeout(100)
@@ -3176,7 +3182,7 @@ def test_r226_list_view(browser):
     page.screenshot(path=str(SHOTS / "72-pc-filter-popup.png"))
     page.click("#modal [data-a=done]")
     page.click("#lv-info"); page.wait_for_timeout(100)
-    check("ⓘ explains sort, filter, Details and the gestures (PC wording)", all(w in page.inner_text("#lv-tip") for w in ["By tags", "Filter", "Details", "drag it up", "Folder name"]))
+    check("ⓘ explains sort, filter, Details and the gestures (PC wording)", all(w in page.inner_text("#lv-tip") for w in ["Sort · Tags", "Filter", "Details", "drag it up", "Folder name"]))
     page.mouse.click(300, 760); page.wait_for_timeout(100)
     check("…and closes on a click elsewhere", page.locator("#lv-tip").is_hidden())
     # R2-31: click outside the editor
@@ -3299,6 +3305,167 @@ def test_r226_list_view(browser):
 
 
 # ---------------------------------------------------------------- main
+
+def test_r235_followups(browser):
+    print("\n[29] R2-35 … R2-38 + PC-test follow-ups: swipe away, drag gap, Date sort, Today order, + tag, PC arrows, phone tap sizes")
+    D = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    TODAY = D(0)
+    ttls = lambda page, sel="#rows .row": page.eval_on_selector_all(sel + " .ttl", "ts => ts.map(t => t.textContent.trim())")
+    cfg = lambda page: json.loads(page.evaluate("__fget('_todo.json').text"))
+
+    # ---------------- PC ----------------
+    ctx, page, errors = new_page(browser, init=ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
+    page.goto(APP); page.wait_for_selector(".row"); page.wait_for_timeout(200)
+    check("PC: ↑ ● ↓ next to the date in a folder view too", page.locator("#rows .row-arr").count() >= 1
+          and page.locator("#rows .row-arr").count() == page.evaluate("__todo.all().filter(t => t.list === 'Home' && /^\\d{4}-\\d{2}-\\d{2}$/.test(t.due) && document.querySelector(`.row[data-id='${t.id}']`)).length"))
+    check("folder view: an untagged task shows the grey “＋ tag”", row(page, "A deliberately long").locator(".row-addtag").count() == 1)
+    page.click("#lv-details"); page.wait_for_timeout(100)
+    check("…and Details off hides every second line", page.locator("#rows .row-l2").count() == 0)
+    page.click("#lv-details"); page.wait_for_timeout(100)
+
+    # R2-37: Manual · Date · Tags
+    page.evaluate(f"""() => {{ const ts = __todo.all().filter(t => t.list === 'Home' && !t.parent);
+        const dues = ['{D(5)}', '', '{D(-2)}', 'soon-ish', '{D(1)}'];
+        ts.forEach((t, i) => {{ t.due = dues[i % dues.length]; }}); __todo.render(); }}""")
+    page.click("#lv-sort [data-v=date]"); page.wait_for_timeout(150)
+    dues = page.evaluate("[...document.querySelectorAll('#rows .row[data-depth=\"0\"]')].map(r => __todo.get(r.dataset.id).due)")
+    rank = lambda v: (0, v) if len(v) == 10 and v[4] == "-" else (1, "") if v else (2, "")
+    check("R2-37: Date sort = earliest first, a bad date next, no date last", dues == sorted(dues, key=rank) and len(dues) >= 3, dues)
+    check("R2-37: the switch reads Manual · Date · Tags", page.inner_text("#lv-sort").split() == ["Manual", "Date", "Tags"], page.inner_text("#lv-sort"))
+    page.mouse.move(200, row(page, ttls(page)[0]).bounding_box()["y"] + 20); page.mouse.down(); page.mouse.move(200, 400, steps=6); page.mouse.up(); page.wait_for_timeout(150)
+    check("R2-37: no dragging in Date (says to switch to Manual)", "Sorted by date" in page.inner_text("#toast") and page.locator("#rows .drag-ph").count() == 0, page.inner_text("#toast"))
+    page.click("#lv-info"); page.wait_for_timeout(100)
+    check("the ⓘ tip explains Manual, Date and Tags", all(w in page.inner_text("#lv-tip") for w in ["Sort · Manual", "Sort · Date", "Sort · Tags", "Drag right"]))
+    page.click("#lv-info")
+    page.evaluate("() => { __todo.S.list = 'Rental'; __todo.render(); }"); page.wait_for_timeout(100)
+    check("R2-37: another folder keeps its own sort (Manual)", page.locator("#lv-sort [data-v=manual].lv-on").count() == 1)
+    page.evaluate("() => { __todo.S.list = 'Home'; __todo.render(); }"); page.wait_for_timeout(100)
+    check("R2-37: …and Home is still on Date", page.locator("#lv-sort [data-v=date].lv-on").count() == 1)
+    page.click("#lv-sort [data-v=manual]")
+
+    # R2-38: Today section order in _todo.json
+    page.evaluate(f"""() => {{ let n = 0; for (const t of __todo.all()) if (!t.parent && t.list !== 'Home' && n < 4 && t.due !== '{TODAY}' && t.status !== 'done'){{ t.due = '{TODAY}'; n++; }}
+        __todo.S.view = 'due'; __todo.render(); }}""")
+    page.click("#lv-sort [data-v=manual]"); page.wait_for_timeout(150)
+    check("R2-37: the Today view has no Date choice (it's already by date)", not page.locator("#lv-sort [data-v=date]").is_visible())
+    tod0 = ttls(page, "#rows .row[data-sec=tod]")
+    cfg0 = cfg(page)
+    sig0 = page.evaluate("[...__todo.S.store.files].filter(([p]) => p !== '_todo.json').map(([p, f]) => p + f.version).join()")
+    check("R2-38: Today has several tasks to order", len(tod0) >= 3, tod0)
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down()
+    page.mouse.move(250, z["y"] + z["height"] * 0.8, steps=14); page.wait_for_timeout(150)
+    check("R2-38: dragging in Today: the task sits in a gap", page.locator("#rows .row.drag-ph").count() == 1)
+    page.mouse.up(); page.wait_for_timeout(500)
+    tod1 = ttls(page, "#rows .row[data-sec=tod]")
+    check("R2-38: dropped at the bottom of today", tod1 == tod0[1:] + tod0[:1], (tod0, tod1))
+    c1 = cfg(page)
+    ids1 = page.evaluate("[...document.querySelectorAll('#rows .row[data-sec=tod]')].map(r => r.dataset.id)")
+    check("R2-38: _todo.json gets \"today\": {date, order} in that order", c1.get("today", {}).get("date") == TODAY and [i for i in c1["today"]["order"] if i in ids1] == ids1, c1.get("today"))
+    check("R2-38: …and keeps its other keys (format, folders)", c1.get("format") == cfg0.get("format") and c1.get("folders") == cfg0.get("folders"), c1)
+    check("R2-38: no task file was written for it", page.evaluate("[...__todo.S.store.files].filter(([p]) => p !== '_todo.json').map(([p, f]) => p + f.version).join()") == sig0)
+    check("R2-38: Undo offered", page.locator("#undo.on").count() == 1 and "today" in page.inner_text("#undo-msg"))
+    page.click("#undo-btn"); page.wait_for_timeout(400)
+    check("R2-38: Undo puts the old order back (and the key, which wasn't there, goes)", ttls(page, "#rows .row[data-sec=tod]") == tod0 and "today" not in cfg(page), cfg(page))
+    # a second device changed _todo.json meanwhile: the drag is re-applied on top of theirs
+    page.evaluate("""() => { const f = __todo.S.store.files.get('_todo.json'); const j = JSON.parse(f.text); j.other = 'kept'; __todo.S.store.files.set('_todo.json', { text: JSON.stringify(j), version: 'elsewhere' }); }""")
+    a = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down(); page.mouse.move(250, z["y"] + 4, steps=14); page.mouse.up(); page.wait_for_timeout(500)
+    c2 = cfg(page)
+    check("R2-38: a conflicting _todo.json is re-read and the drag applied on top (their key kept)", c2.get("other") == "kept" and c2.get("today", {}).get("order", [None])[0] == page.evaluate("document.querySelector('#rows .row[data-sec=tod]').dataset.id"), c2)
+    # a task that becomes due today later goes at the bottom
+    newcomer = page.evaluate(f"""() => {{ const t = __todo.all().find(x => !x.parent && x.due !== '{TODAY}' && x.status !== 'done' && x.list === 'Home'); t.due = '{TODAY}'; __todo.render(); return t.title; }}""")
+    check("R2-38: a task that becomes due today later goes at the bottom", ttls(page, "#rows .row[data-sec=tod]")[-1] == newcomer, (newcomer, ttls(page, "#rows .row[data-sec=tod]")))
+    # Upcoming / Overdue rows don't drag
+    if page.locator("[data-tday=up][aria-expanded=false]").count(): page.click("[data-tday=up]"); page.wait_for_timeout(100)
+    up = page.locator("#rows .row:not([data-sec])")
+    if up.count():
+        ub = up.first.bounding_box(); page.mouse.move(250, ub["y"] + ub["height"] / 2); page.mouse.down(); page.mouse.move(250, ub["y"] + 200, steps=8)
+        check("R2-38: Upcoming rows don't drag", page.locator("#rows .row.drag-ph").count() == 0); page.mouse.up(); page.wait_for_timeout(200)
+    # pure helpers
+    check("R2-38 pure: another day's order doesn't count; moveId places after / before / at the top",
+          page.evaluate("__todo.dayRank({ date: '2000-01-01', order: ['a'] }, '2000-01-02').size") == 0
+          and page.evaluate("__todo.moveId(['a','b','c'], 'a', 'c', null).join()") == "b,c,a"
+          and page.evaluate("__todo.moveId(['a','b','c'], 'c', null, 'a').join()") == "c,a,b"
+          and page.evaluate("__todo.moveId(['a','b','c'], 'b', 'zz', null).join()") == "a,c,b")
+    page.click("#lv-sort [data-v=tags]"); page.wait_for_timeout(100)
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down(); page.mouse.move(250, a["y"] + 200, steps=8); page.mouse.up(); page.wait_for_timeout(150)
+    check("R2-38: Today in Tags doesn't drag (says to switch to Manual)", "switch to Manual" in page.inner_text("#toast") and page.locator("#rows .drag-ph").count() == 0)
+
+    # R2-35 on the PC: drag the Undo bar sideways with the mouse, starting on the Undo button: it goes, nothing is undone
+    t = page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(9)}'); return t.id; }}"); page.wait_for_timeout(300)
+    bb = page.locator("#undo-btn").bounding_box()
+    page.mouse.move(bb["x"] + 10, bb["y"] + 10); page.mouse.down(); page.mouse.move(bb["x"] + 140, bb["y"] + 12, steps=8); page.mouse.up(); page.wait_for_timeout(400)
+    check("R2-35 (PC): dragging the Undo bar sideways dismisses it and doesn't undo", page.locator("#undo.on").count() == 0 and page.evaluate(f"__todo.get('{t}').due") == D(9))
+    check("R2-35+: no page errors (PC)", not errors, errors[:3])
+    ctx.close()
+
+    # ---------------- phone ----------------
+    ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
+    page.goto(APP); page.wait_for_selector(".row"); page.wait_for_timeout(200)
+    touch = r226_touch(ctx, page)
+    zf = page.evaluate("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1")
+    def sizes(sel):
+        return page.eval_on_selector_all(sel, "els => els.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
+    def tap_ok(sel): s = sizes(sel); return bool(s) and all(w >= 34 and h >= 32 for w, h in s), s
+    ok, s = tap_ok("#rows .row-date"); check("phone tap areas: the date is at least 34 × 32 (folder view)", ok, s)
+    ok, s = tap_ok("#rows .row-tags"); check("phone tap areas: the tags (and “＋ tag”) at least 34 × 32 (folder view)", ok, s)
+    hs = page.eval_on_selector_all("#rows .row.has-l2", "rs => rs.map(r => r.getBoundingClientRect().height)")
+    check("phone: a folder-view row stays compact (≤ 64 × text size)", hs and max(hs) <= 64 * zf + 2, (hs, zf))
+    page.evaluate(f"""() => {{ let n = 0; for (const t of __todo.all()) if (!t.parent && n < 3 && t.due !== '{TODAY}'){{ t.due = '{TODAY}'; n++; }} __todo.S.view = 'due'; __todo.render(); }}""")
+    page.wait_for_timeout(150)
+    for sel, name in [("#rows .row-date", "date"), ("#rows .row-folder", "folder"), ("#rows .row-tags", "tags")]:
+        ok, s = tap_ok(sel); check(f"phone tap areas: the {name} is at least 34 × 32 (Today view)", ok, s)
+    hs = page.eval_on_selector_all("#rows .row.has-l2", "rs => rs.map(r => r.getBoundingClientRect().height)")
+    check("phone: a Today row stays compact (≤ 64 × text size)", hs and max(hs) <= 64 * zf + 2, (hs, zf))
+    check("phone: no PC arrows", page.locator("#rows .row-arr").count() == 0)
+    page.screenshot(path=str(SHOTS / "75-phone-today-tap-areas.png"))
+    # R2-35: swipe the Undo bar away (finger)
+    t = page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(4)}'); return t.id; }}"); page.wait_for_timeout(300)
+    def swipe(sel, dx):
+        b = page.locator(sel).bounding_box(); x, y = b["x"] + b["width"] * 0.3, b["y"] + b["height"] / 2
+        touch("touchStart", x, y)
+        for i in range(1, 7): touch("touchMove", x + dx * i / 6, y); page.wait_for_timeout(20)
+        touch("touchEnd"); page.wait_for_timeout(350)
+    swipe("#undo", 20)
+    check("R2-35: a short wobble leaves the Undo bar", page.locator("#undo.on").count() == 1)
+    swipe("#undo", 160)
+    check("R2-35: a sideways swipe dismisses the Undo bar; the change stays", page.locator("#undo.on").count() == 0 and page.evaluate(f"__todo.get('{t}').due") == D(4))
+    page.evaluate("__todo.toast('A message to swipe away')"); page.wait_for_timeout(100)
+    swipe("#toast", -160)
+    check("R2-35: a message can be swiped away too", not page.evaluate("document.querySelector('#toast').classList.contains('on')"))
+    page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(6)}'); }}"); page.wait_for_timeout(300)
+    page.tap("header"); page.wait_for_timeout(100)      # emulation quirk: the first tap after a simulated swipe never clicks (any element)
+    page.tap("#undo-btn"); page.wait_for_timeout(400)
+    check("R2-35: a plain tap on Undo still undoes", page.evaluate(f"__todo.get('{t}').due") == D(4))
+    # R2-38 on the phone: hold, drag in the Today section
+    page.evaluate("localStorage.setItem('todo.sort|today', JSON.stringify('manual'))"); page.evaluate("__todo.render()"); page.wait_for_timeout(100)
+    tod0 = ttls(page, "#rows .row[data-sec=tod]")
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box()
+    x, y = 200, a["y"] + a["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(550)
+    for i in range(1, 11): touch("touchMove", x, y + (z["y"] + z["height"] * 0.8 - y) * i / 10); page.wait_for_timeout(30)
+    page.wait_for_timeout(150)
+    page.screenshot(path=str(SHOTS / "76-phone-today-dragging.png"))
+    touch("touchEnd"); page.wait_for_timeout(500)
+    check("R2-38 (phone): hold and drag reorders today", ttls(page, "#rows .row[data-sec=tod]") == tod0[1:] + tod0[:1], (tod0, ttls(page, "#rows .row[data-sec=tod]")))
+    # R2-36 on the phone: the screenshot of a drag-right in a folder
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }"); page.wait_for_timeout(150)
+    rs = page.locator("#rows .row[data-depth='0']"); a = rs.nth(0).bounding_box(); b2 = rs.nth(1).bounding_box()
+    x, y = 200, a["y"] + a["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(550)
+    for i in range(1, 9): touch("touchMove", x, y + (b2["y"] + b2["height"] * 0.8 - y) * i / 8); page.wait_for_timeout(30)
+    for i in range(1, 6): touch("touchMove", x + 10 * i, b2["y"] + b2["height"] * 0.8); page.wait_for_timeout(30)
+    page.wait_for_timeout(200)
+    check("R2-36 (phone): drag right shows the task indented in the gap", page.locator("#rows .row.drag-ph").get_attribute("data-depth") == "1"
+          and "Subtask of" in page.inner_text("#drag-hint"))
+    page.screenshot(path=str(SHOTS / "77-phone-drag-right.png"))
+    for i in range(1, 6): touch("touchMove", x + 50 - 10 * i, b2["y"] + b2["height"] * 0.8); page.wait_for_timeout(30)
+    touch("touchEnd"); page.wait_for_timeout(400)
+    check("R2-35+: no page errors (phone)", not errors, errors[:3])
+    ctx.close()
+
 
 def rpk_pick(page, ymd, h24, mi):
     """Drive HTA's date + time picker (R2-22): the day (moving months as needed), Next, the hour, the minutes, AM/PM, OK."""
@@ -3674,7 +3841,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r226", test_r226_list_view)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:

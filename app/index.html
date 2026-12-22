@@ -142,12 +142,21 @@ html:not(.phone) .row-date{cursor:ns-resize}
 .row-arr .qbtn.qarrow{width:calc(15px*var(--z));min-width:calc(15px*var(--z));font-weight:800;font-size:calc(15px*var(--z));color:var(--accent);height:calc(30px*var(--z))}
 .row-arr .qbtn.qdot{font-size:calc(10px*var(--z))}
 .row-arr .qbtn.qhide{visibility:hidden}
+/* R2-29 (+2026-12-21): on the phone the date, folder and tags each take taps over at least 34 × 32 px; the row only
+   grows as much as those need (title line 28, second line 32; the Today view's date + folder column sets 64) */
+html.phone .row-date{min-width:max(34px,calc(34px*var(--z)));min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row-tags{min-height:max(32px,calc(32px*var(--z)));min-width:max(34px,calc(34px*var(--z)));padding-top:0;padding-bottom:0}
+html.phone .row-folder{min-height:max(32px,calc(32px*var(--z)));min-width:max(34px,calc(34px*var(--z)));text-align:right}
+html.phone .row-l2{min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row.has-l2 .ttl{min-height:calc(28px*var(--z))}
+html.phone .row.has-l2 .act-l1{min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row.has-l2{padding-bottom:0}
 .flt-hid{position:sticky;left:0;width:100vw;max-width:100vw;font-size:calc(12px*var(--z));color:var(--muted);padding:4px 12px 6px;border-bottom:1px solid var(--line)}
 #lv-bubble{position:fixed;z-index:55;transform:translate(-100%,-50%);background:#2f81f7;color:#fff;border-radius:12px;padding:8px 12px;font-size:calc(16px*min(var(--z),1.25));font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;text-align:center;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
 #lv-bubble.lv-bubble-r{transform:translate(0,-50%)}
 #lv-bubble small{display:block;font-size:calc(11px*min(var(--z),1.25));font-weight:500;opacity:.9;overflow:hidden;text-overflow:ellipsis}
 #lv-bubble[hidden]{display:none}
-/* the bar under the header (R2-26/27/28): Filter · Details · Manual / By tags · ⓘ */
+/* the bar under the header (R2-26/27/28/37): Filter · Details · Manual / Date / Tags · ⓘ */
 .lv-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);font-size:calc(13px*min(var(--z),1.25));min-width:0;overflow-x:auto;column-gap:5px;scrollbar-width:none}
 .lv-bar::-webkit-scrollbar{display:none}   /* a narrow phone at a big text size: the bar scrolls sideways instead of widening the page */
 .lv-bar>*{flex-shrink:0}
@@ -199,8 +208,9 @@ html:not(.phone) .row-date{cursor:ns-resize}
 .row.dragging-src{opacity:.35}
 .row.drop-child>.row-mid,.row.drop-child>.pfx,.row.drop-child>.act{background:rgba(91,155,255,.22)}
 .row.drop-before{box-shadow:inset 0 3px 0 var(--accent)} .row.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
-#drag-ghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;box-shadow:0 8px 24px rgba(0,0,0,.55);border:1px solid var(--accent);border-radius:8px;background:var(--card);overflow:hidden}
-#drag-ghost .row{border-bottom:0}
+/* R2-36: the faded copy that sits in the gap where the task will land */
+.row.drag-ph{position:relative;z-index:5;outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 6px 18px rgba(0,0,0,.55);--rowbg:#16233a}
+#rows.dragging .row,#rows.dragging .group-head{will-change:transform}
 #drag-hint{position:fixed;left:50%;bottom:calc(80px*var(--z));max-width:92vw;transform:translateX(-50%);z-index:61;background:var(--accent-strong);color:#fff;padding:4px 12px;border-radius:12px;font-size:calc(13px*var(--z));pointer-events:none;display:none}
 #drag-hint.on{display:block}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}} .badge.pulse{animation:pulse .4s ease 2}
@@ -386,7 +396,9 @@ html.phone .d-head button,html.phone .d-foot button{min-height:calc(40px*var(--z
 #undo.on{display:flex} #undo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #undo button{background:var(--accent-strong);color:#fff;border:0;font-weight:600;min-height:calc(40px*var(--z));padding:0 14px}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#e6edf3;color:#0f1318;padding:8px 14px;border-radius:8px;font-size:calc(13px*var(--z));opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:92vw}
-#toast.on{opacity:.95}
+#toast.on{opacity:.95;pointer-events:auto}
+#toast,#undo{touch-action:none;overscroll-behavior:contain}   /* R2-35: every touch on them is theirs (swipe sideways to dismiss); nothing under them moves */
+body:has(#undo.on) #toast{bottom:calc(136px*var(--z))}   /* a message shows above the Undo bar, never over it */
 .chip{white-space:nowrap;font-size:calc(11px*var(--z));padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--chip-ink)}
 /* R2-8 Phase 1 (class names unique to the app: none of these exist in Toast UI) */
 .od-badge{display:inline-block;background:var(--danger);color:#fff;border-radius:999px;font-size:calc(11px*var(--z));font-weight:700;line-height:1;padding:3px 6px;margin-left:6px;vertical-align:middle;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0}
@@ -458,7 +470,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <button id="lv-filter" class="lv-btn" title="Filter by tags and folders (this device)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8-1.4V8.6z"/></svg><span id="lv-filter-lbl">Filter</span></button>
   <button id="lv-details" class="lv-btn" aria-pressed="true" title="Show or hide each task's second line (tags and folder)">Details</button>
   <span class="spacer"></span>
-  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">By tags</button></span>
+  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by due date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
   <button id="lv-info" class="lv-info" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
 </div>
 <div class="lv-tip" id="lv-tip" hidden></div>
@@ -542,7 +554,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-22a';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-22b';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -1582,7 +1594,7 @@ async function mergeConfigFromDisk(){
   S.cfgExtra = rest; S.cfgVersion = r.version;
   checkFormat(remote);
 }
-async function saveConfig(){
+async function saveConfig(reapply = null){            // reapply: re-apply this change after a conflict re-read (R2-38)
   if (!S.store) return false;
   busy(1);
   try {
@@ -1593,13 +1605,13 @@ async function saveConfig(){
         return true;
       } catch (e){
         if (e instanceof ConflictError || e instanceof ExistsError){
-          try { await mergeConfigFromDisk(); } catch (e2){ if (e2 instanceof NotFoundError){ S.cfgVersion = null; continue; } throw e2; }
-          continue;
+          try { await mergeConfigFromDisk(); } catch (e2){ if (e2 instanceof NotFoundError){ S.cfgVersion = null; reapply?.(); continue; } throw e2; }
+          reapply?.(); continue;
         }
         throw e;
       }
     }
-    toast('Folder order is changing on another device — try again.'); return false;
+    toast('The order is changing on another device — try again.'); return false;
   } catch (e){ storeError(e, 'folder order'); return false; }
   finally { busy(-1); }
 }
@@ -1911,9 +1923,13 @@ function prefixHTML(t){
    and the Details line. rowShown = visible() plus the filter: a parent shows when it or any subtask matches. */
 const UNTAGGED = '(untagged)';
 const sortKey = () => S.view === 'due' ? 'todo.sort|today' : 'todo.sort|folder:' + (S.list || '');
-function sortMode(){ return ls.get(sortKey(), S.view === 'due' ? 'tags' : 'manual') === 'tags' ? 'tags' : 'manual'; }
+function sortMode(){ const v = ls.get(sortKey(), S.view === 'due' ? 'tags' : 'manual');   // R2-37: Date only in folder views
+  return v === 'tags' ? 'tags' : v === 'date' && S.view !== 'due' ? 'date' : 'manual'; }
 const byTags = (a, b) => tagCmpL(a.collections, b.collections) || byOrder(a, b);
-function viewCmp(){ return sortMode() === 'tags' ? byTags : byOrder; }
+/* R2-37: earliest due first (overdue, today, later), then a due that isn't a real date, then no date; same date = manual order */
+const dueRank = t => isYmd(t.due) ? 0 : t.due ? 1 : 2;
+const byDue = (a, b) => dueRank(a) - dueRank(b) || (dueRank(a) === 0 ? a.due.localeCompare(b.due) : 0) || byOrder(a, b);
+function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDue : byOrder; }
 function fltLoad(){ const f = ls.get('todo.filter', null) || {}; return { tags: Array.isArray(f.tags) ? f.tags.map(String) : [], folders: Array.isArray(f.folders) ? f.folders.map(String) : [] }; }
 function fltSave(){ ls.set('todo.filter', S.flt); }
 const fltFolderOn = () => S.view === 'due' && S.flt.folders.length > 0;
@@ -1940,15 +1956,15 @@ function rowHTML(t, depth, opts = {}){
   const warn = t.unknown?.length || t.readonly || t.dupOf;
   const warnTip = t.readonly ? 'Unreadable frontmatter' : t.dupOf ? `Two files share id ${t.dupOf} — often a conflict copy` : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
   const inToday = !!opts.arrows, tags = t.collections || [];
-  const l2 = S.details && (tags.length > 0 || inToday);                                     // R2-28: folder views: untagged rows have no second line
+  const l2 = S.details;                                                                     // R2-28 (+2026-12-21): every row, "＋ tag" when untagged
   const cls = ['row', depth ? 'sub' : '', t.status === 'done' ? 'done' : '', t.isNew ? 'new-unsaved' : '', l2 ? 'has-l2' : ''].join(' ');
   const how = IS_PHONE ? 'Tap: choices · hold, then slide up/down' : 'Click: choices · drag up/down';
   const l2html = !l2 ? '' : `<div class="row-l2" data-act="open"><button class="row-tags" data-g="tags" title="Tags. ${how}: the number" aria-label="Tags: ${esc(tags.join(', ') || 'none')}">${tags.map(g => `<span class="row-pill">${esc(g)}</span>`).join('') || '<span class="row-addtag">＋ tag</span>'}</button></div>`;
-  const arrows = inToday && !IS_PHONE && isYmd(t.due) ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${t.due === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${t.due === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
+  const arrows = !IS_PHONE && isYmd(t.due) ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${t.due === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${t.due === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
   const dlabel = !t.due ? 'No due date' : isYmd(t.due) ? 'Due ' + niceDate(t.due) : `Due “${t.due}” (not a real date)`;
   const date = `<button class="row-date ${dueCls(t)}" data-g="date" title="${esc(dlabel)}. ${how}" aria-label="${esc(dlabel)}">${isYmd(t.due) ? dueShort(t.due) : t.due ? '⚠' : CAL_SVG}</button>`;
   const folder = l2 && inToday ? `<div class="act-l2"><button class="row-folder" data-fold="1" title="Folder “${esc(fname(t.list))}”: open it or move the task">${esc(fname(t.list))}</button></div>` : '';
-  let html = `<div class="${cls}" data-id="${esc(t.id)}"${opts.band ? ` style="--rowbg:${opts.band}"` : ''}>
+  let html = `<div class="${cls}" data-id="${esc(t.id)}" data-depth="${depth}"${opts.sec ? ` data-sec="${opts.sec}"` : ''}${opts.band ? ` style="--rowbg:${opts.band}"` : ''}>
     ${depth ? `<div class="ind" style="width:calc(${depth*22}px*var(--z))"></div>` : ''}<div class="pfx"${depth ? ` style="left:calc(${depth*22}px*var(--z))"` : ''}>${prefixHTML(t)}</div>
     <div class="row-mid"><div class="ttl" data-act="open" tabindex="0" role="button" style="padding-left:4px">${esc(t.title)}${t.repeat && parseRepeat(t.repeat) ? `<span class="rep-ico" title="Repeats: ${esc(t.repeat)}">↻</span>` : ''}${rmdIcon(t)}${warn ? `<span class="wflag" title="${esc(warnTip)}">⚠</span>` : ''}${away != null ? `<span class="stray-chip" title="This subtask's file is in “${esc(fname(away))}”, not in its parent's folder — ⚠ on the parent moves it">⚠ in ${esc(fname(away))}</span>` : ''}</div>${l2html}</div>
     <div class="act"><div class="act-l1">${subs.length && !opts.flat ? `<button class="badge ${open?'open':''}" data-act="expand" title="${doneN} of ${subs.length} subtasks done — tap to ${expanded?'collapse':'expand'}">${doneN}/${subs.length}</button>` : ''}${strays ? `<button class="stray-btn" data-act="strays" title="${strays} subtask${strays > 1 ? 's are' : ' is'} in another folder — tap to move ${strays > 1 ? 'them' : 'it'} here">⚠ ${strays}</button>` : ''}${arrows}${date}</div>${folder}<button class="row-more" data-act="menu" title="More" aria-label="More">⋮</button></div>
@@ -1979,7 +1995,7 @@ function addSubHTML(t, depth){
     <button class="addsub-ed" data-act="addsub-ed" title="Continue in the editor (date, notes)" aria-label="Continue in the editor">⤢</button></div>`;
 }
 function render(){
-  if (S.gesture?.held){ S.renderLater = true; return; }     // R2-29: never redraw the rows under a finger that's sliding a date or number
+  if (S.gesture?.held || S.dragging){ S.renderLater = true; return; }     // R2-29 / R2-36: never redraw the rows under a finger that's sliding or dragging
   S.renderDay = today(); S.rmdSig = rmdSig();
   syncListsQuiet();
   $('#list-label').textContent = S.view === 'due' ? 'Today' : fname(S.list);
@@ -2031,11 +2047,11 @@ function renderToday(rows){
   lvBar(all0.length - pool.length);
   const desc = (a, b) => b.due.localeCompare(a.due) || cmp(a, b);
   const soon = pool.filter(t => t.due > now && t.due <= wk).sort(desc), later = pool.filter(t => t.due > wk).sort(desc);
-  const tod = pool.filter(t => t.due === now).sort(cmp), over = pool.filter(t => t.due < now).sort(desc);
+  const tod = pool.filter(t => t.due === now).sort(sortMode() === 'manual' ? todayCmp(now) : cmp), over = pool.filter(t => t.due < now).sort(desc);
   /* R2-29: day backgrounds — today faint green; other days alternate per date, so one day's tasks share a background */
   let bandN = 0, bandDay = null;
   const band = d => { if (d === now) return 'var(--band-today)'; if (d !== bandDay){ bandDay = d; bandN++; } return bandN % 2 ? 'var(--band-a)' : 'var(--band-b)'; };
-  const rowsOf = list => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(t.due) })).join('');
+  const rowsOf = (list, sec) => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(t.due), sec })).join('');
   const head = (key, name, n, extra = '') => `<div class="group-head tday-group"><button class="tday-head" data-tday="${key}" aria-expanded="${TODAY_OPEN[key]}">${TODAY_OPEN[key] ? '▾' : '▸'} ${name} · ${n}${extra}</button></div>`;
   let html = head('up', 'Upcoming', soon.length + later.length);
   if (TODAY_OPEN.up){
@@ -2044,7 +2060,7 @@ function renderToday(rows){
     html += rowsOf(soon);
   }
   html += `<div class="group-head tday-group" id="tday-today"><span class="tday-head tday-fixed">Today · ${tod.length}</span></div>`;
-  html += rowsOf(tod) || `<div class="empty-hint">${fltOn() && all0.some(t => t.due === now) ? 'Nothing due today matches the filter.' : 'Nothing due today.'}</div>`;
+  html += rowsOf(tod, 'tod') || `<div class="empty-hint">${fltOn() && all0.some(t => t.due === now) ? 'Nothing due today matches the filter.' : 'Nothing due today.'}</div>`;
   html += head('over', 'Overdue', over.length, odBadge(overdueCount()));          // stays collapsed (R2-8 Hidden D)
   if (TODAY_OPEN.over) html += rowsOf(over);
   rows.innerHTML = html;
@@ -2224,10 +2240,11 @@ function filterPopup(){
   });
 }
 
-/* ---- the bar: Filter · Details · Manual / By tags · ⓘ ---- */
+/* ---- the bar: Filter · Details · Manual / Date / Tags · ⓘ ---- */
 function lvBar(hidden){
   const mode = sortMode();
-  for (const b of document.querySelectorAll('#lv-sort button')){ const on = b.dataset.v === mode; b.classList.toggle('lv-on', on); b.setAttribute('aria-pressed', String(on)); }
+  for (const b of document.querySelectorAll('#lv-sort button')){ const on = b.dataset.v === mode; b.classList.toggle('lv-on', on); b.setAttribute('aria-pressed', String(on));
+    b.style.display = b.dataset.v === 'date' && S.view === 'due' ? 'none' : ''; }                // R2-37: the Today view is already by date
   const n = S.flt.tags.length + (S.view === 'due' ? S.flt.folders.length : 0);
   $('#lv-filter').classList.toggle('lv-on', n > 0);
   $('#lv-filter-lbl').innerHTML = 'Filter' + (n ? ` <span class="lv-cnt">${n}</span>` : '');
@@ -2241,11 +2258,14 @@ $('#lv-filter').onclick = () => filterPopup();
 $('#flt-clear').onclick = () => { S.flt = { tags: [], folders: [] }; fltSave(); render(); toast('Filter cleared'); };
 function tipHTML(){
   const pc = !IS_PHONE, tap = pc ? 'Click' : 'Tap';
-  return `<p><b>By tags:</b> tasks sort by their tags: numbers first (1, 1a, 2, 10), then words, untagged last. Dragging is off; switch to <b>Manual</b> to drag.</p>
+  const today = S.view === 'due';
+  return `<p><b>Sort · Manual:</b> your own order. ${pc ? 'Drag' : 'Hold, then drag'} a task to move it; the list opens a gap where it will land.${today ? ' In the Today view only the Today section drags, and the order counts for today on every device.' : ' Drag right = subtask of the task above, left = out a level.'}</p>
+    ${today ? '' : '<p><b>Sort · Date:</b> earliest due date first (overdue on top), no date last. Dragging is off.</p>'}
+    <p><b>Sort · Tags:</b> tasks sort by their tags: numbers first (1, 1a, 2, 10), then words, untagged last. Dragging is off; switch to <b>Manual</b> to drag.</p>
     <p><b>Filter:</b> show only tasks with the tags and folders you pick (this device only).</p>
     <p><b>Details:</b> show or hide each task's second line (tags and folder).</p>
-    <p><b>Date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move it a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
-    <p><b>Tags:</b> ${pc ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).'}</p>
+    <p><b>A task's date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move it a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
+    <p><b>A task's tags:</b> ${pc ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).'}</p>
     <p><b>Folder name</b> (Today view): ${tap.toLowerCase()} to open that folder or move the task.</p>`;
 }
 function tipShow(on){ const tip = $('#lv-tip'); if (on){ tip.innerHTML = tipHTML(); tip.style.top = ($('#lv-bar').getBoundingClientRect().bottom / PAGE_ZOOM + 4) + 'px'; }
@@ -2366,72 +2386,143 @@ async function refreshAll(){
   sc.addEventListener('touchend', end); sc.addEventListener('touchcancel', end);
 })();
 
-/* ---------------- long-press move (Phase 5, R1-12 #13 / 13a / 13b) ----------------
-   Long-press a row (~400 ms) → it flashes → drag. Drop on a row's middle = make it a subtask (row highlights);
-   near its top/bottom edge = place above/below (a line shows); drag left = move out one level. Subtasks travel with
-   their parent (their parent: links don't change). The list auto-scrolls near its edges. 5 s Undo afterwards. */
+/* ---------------- long-press move (Phase 5, R1-12 #13; R2-36 gap preview; R2-38 Today order) ----------------
+   Long-press a row (~400 ms; a mouse just presses and drags) → it lifts, and the task itself moves through the list
+   with the finger: the other rows slide out of the way, so it always sits where it will land, looking as it will.
+   Folder views (Manual): drag right = a subtask of the task above, drag left = out a level; the faded copy indents to
+   show the level, and the task's subtasks travel with it (their parent: links don't change). Today view (Manual): only
+   the Today section, flat; the order goes into _todo.json ("today", R2-38). Dragging is off in Date and Tags. The list
+   auto-scrolls near its edges. Undo afterwards. */
 (() => {
-  const LONG_MS = 400, SLOP = 16, MOUSE_START = 6, UNNEST_DX = 48, EDGE = 56;   // touch: hold still ~0.4 s; mouse: just press and drag
+  const LONG_MS = 400, SLOP = 16, MOUSE_START = 6, INDENT = 40, EDGE = 56;   // touch: hold still ~0.4 s; mouse: press and drag
   const sc = $('#scroller'), rowsEl = $('#rows'), hint = $('#drag-hint');
   let timer = null, start = null, drag = null, suppressClick = false, raf = null;
-
-  const rowAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('#rows .row'); };
   const pt = e => e.touches ? e.touches[0] : e;
+  const shown = n => n && n.style.display !== 'none';
+  const isRow = n => n && n.classList.contains('row') && shown(n) && !(drag && n === drag.ph);
+  const depthOf = n => +n.dataset.depth || 0;
+  function told(msg){
+    if (!S.dragTold){ S.dragTold = true; toast(msg); setTimeout(() => { S.dragTold = false; }, 1500); }
+    suppressClick = true; const clear = () => setTimeout(() => { suppressClick = false; }, 350);
+    rowsEl.addEventListener('touchend', clear, { once:true }); document.addEventListener('mouseup', clear, { once:true });
+  }
+  /* the rows the gap can move between: every shown task row (folder) or the Today section's rows (Today) */
+  const cands = () => [...rowsEl.children].filter(n => isRow(n) && (!drag.today || n.dataset.sec === 'tod'));
+  function prevRow(n){ for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (isRow(p)) return (!drag.today || p.dataset.sec === 'tod') ? p : null; return null; }
+  function nextRow(n){ for (let p = n.nextElementSibling; p; p = p.nextElementSibling) if (isRow(p)) return (!drag.today || p.dataset.sec === 'tod') ? p : null; return null; }
+  /* where an element sits without the slide animation (its transform taken out) */
+  function spot(n){ const r = n.getBoundingClientRect(), tf = getComputedStyle(n).transform;
+    const ty = tf && tf !== 'none' ? new DOMMatrixReadOnly(tf).m42 * PAGE_ZOOM : 0; return { top: r.top - ty, h: r.height }; }
+  /* move something in the list, then slide every row from where it was to where it is now (FLIP) */
+  function slide(change){
+    const els = [...rowsEl.children].filter(n => shown(n) && n !== drag.ph);
+    const before = new Map(els.map(n => [n, n.getBoundingClientRect().top]));
+    change();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const n of els){ n.style.transition = 'none'; n.style.transform = 'none'; }
+    const dys = els.map(n => (before.get(n) - n.getBoundingClientRect().top) / PAGE_ZOOM);
+    els.forEach((n, i) => { n.style.transform = Math.abs(dys[i]) > 0.5 ? `translateY(${dys[i]}px)` : ''; });
+    void rowsEl.offsetHeight;
+    els.forEach((n, i) => { if (Math.abs(dys[i]) > 0.5){ n.style.transition = 'transform .14s ease-out'; n.style.transform = ''; } });
+  }
   function begin(rowEl, p){
     const t = get(rowEl.dataset.id); if (!t || t.isNew) return;
-    if (S.view !== 'list'){ return; }
-    if (sortMode() === 'tags'){                                    // R2-26: no dragging while sorted by tags; the press doesn't open the task either
-      if (!S.dragTold){ S.dragTold = true; toast('Sorted by tags: switch to Manual to drag.'); setTimeout(() => { S.dragTold = false; }, 1500); }
-      suppressClick = true; const clear = () => setTimeout(() => { suppressClick = false; }, 350);
-      rowsEl.addEventListener('touchend', clear, { once:true }); document.addEventListener('mouseup', clear, { once:true });
-      return; }
+    const today = S.view === 'due';
+    if (today && rowEl.dataset.sec !== 'tod') return;                                  // Upcoming / Overdue don't drag
+    const m = sortMode();
+    if (m !== 'manual') return told(`Sorted by ${m === 'tags' ? 'tags' : 'date'}: switch to Manual to drag.`);
     if (S.editing && isDirty()){ toast('Save or close the open editor first.'); return; }
-    S.moving = true; navigator.vibrate?.(25);
-    rowEl.classList.add('lifting');
-    const r = rowEl.getBoundingClientRect(), Z = PAGE_ZOOM;
-    const ghost = document.createElement('div'); ghost.id = 'drag-ghost';
-    ghost.style.width = (r.width / Z) + 'px'; ghost.style.left = (r.left / Z) + 'px'; ghost.style.top = (r.top / Z) + 'px';
-    ghost.appendChild(rowEl.cloneNode(true)); document.body.appendChild(ghost);
-    drag = { t, rowEl, ghost, x0: p.clientX, y0: p.clientY, top0: r.top, left0: r.left, target: null, zone: null };
-    setTimeout(() => rowEl.classList.add('dragging-src'), 300);
-    hint.textContent = 'Drop on a task = subtask · edge = above/below · drag left = out a level'; hint.classList.add('on');
+    S.moving = true; S.dragging = true; navigator.vibrate?.(25);
+    const depth0 = depthOf(rowEl);
+    // the task and its subtasks' rows step out; the add-subtask and "hidden by the filter" lines hide while dragging
+    const fam = new Set([t.id, ...(today ? [] : descendants(t.id).map(x => x.id))]);
+    const hidden = [...rowsEl.children].filter(n => n === rowEl || (n.classList.contains('row') && fam.has(n.dataset.id)) || n.classList.contains('addsub') || n.classList.contains('flt-hid'));
+    const ph = rowEl.cloneNode(true); ph.classList.add('drag-ph'); ph.removeAttribute('data-id');
+    drag = { t, rowEl, ph, hidden, today, depth0, depth: depth0, x0: p.clientX, y0: p.clientY, moved: false };
+    rowsEl.classList.add('dragging');
+    slide(() => { rowEl.before(ph); hidden.forEach(n => { n.style.display = 'none'; }); });
+    level(0); label();
+    hint.classList.add('on');
     autoScroll();
   }
-  function clearMarks(){ rowsEl.querySelectorAll('.drop-child,.drop-before,.drop-after').forEach(r => r.classList.remove('drop-child','drop-before','drop-after')); }
+  /* the gap: over the faded copy → stays; over a row's upper half → before it; lower half → after it */
+  function regap(y){
+    const d = drag, list = cands(); if (!list.length) return;
+    const P = spot(d.ph); if (y >= P.top && y < P.top + P.h) return;
+    let target = null, after = false;
+    if (y < spot(list[0]).top){ target = list[0]; after = false; }
+    else { for (const n of list){ const s = spot(n); if (y < s.top + s.h){ target = n; after = y >= s.top + s.h / 2; break; } }
+      if (!target){ target = list[list.length - 1]; after = true; } }
+    if (after ? nextRowOrPh(target) === d.ph : prevRowOrPh(target) === d.ph) return;   // already there
+    d.moved = true;
+    slide(() => { if (after) target.after(d.ph); else target.before(d.ph); });
+  }
+  const prevRowOrPh = n => { for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (p === drag.ph || isRow(p)) return p; return null; };
+  const nextRowOrPh = n => { for (let p = n.nextElementSibling; p; p = p.nextElementSibling) if (p === drag.ph || isRow(p)) return p; return null; };
+  /* the level (folder views): from the level of the row below the gap up to one deeper than the row above. Default:
+     the row below's level, but never shallower than the task's own level allows next to the row above. Each INDENT
+     px dragged right/left = one level deeper/shallower. */
+  function level(dx){
+    const d = drag; if (d.today) return;
+    const A = prevRow(d.ph), B = nextRow(d.ph), dA = A ? depthOf(A) : -1, dB = B ? depthOf(B) : 0;
+    const max = dA + 1, min = Math.min(dB, max);
+    const base = Math.max(dB, Math.min(d.depth0, Math.max(dA, 0)));
+    const steps = Math.sign(dx) * Math.floor(Math.abs(dx) / (INDENT * PAGE_ZOOM));
+    const lv = Math.max(min, Math.min(max, base + steps));
+    if (lv !== depthOf(d.ph)){
+      const tmp = document.createElement('div'); tmp.innerHTML = rowHTML(d.t, lv, { flat:true });
+      const nph = tmp.firstElementChild; nph.classList.add('drag-ph'); nph.removeAttribute('data-id');
+      d.ph.replaceWith(nph); d.ph = nph; d.moved = d.moved || lv !== d.depth0;
+    }
+    d.depth = lv;
+  }
+  /* what a drop here would do (folder views): the new parent and the siblings just above and below */
+  function folderPlan(){
+    const d = drag, lv = d.depth; let parentRow = null, prev = null, next = null;
+    for (let n = prevRow(d.ph); n; n = prevRow(n)){ const dn = depthOf(n); if (dn < lv){ parentRow = n; break; } if (dn === lv && !prev) prev = n; }
+    for (let n = nextRow(d.ph); n; n = nextRow(n)){ const dn = depthOf(n); if (dn < lv) break; if (dn === lv){ next = n; break; } }
+    if (lv === 0) parentRow = null;
+    const parent = parentRow ? get(parentRow.dataset.id) : null;
+    return { parent, prev: prev && get(prev.dataset.id), next: next && get(next.dataset.id) };
+  }
+  function label(){
+    const d = drag;
+    if (d.today){ hint.textContent = 'Place here in today\'s order'; return; }
+    const { parent } = folderPlan();
+    const short = s => s.length > 28 ? s.slice(0, 27) + '…' : s;
+    hint.textContent = parent ? `Subtask of “${short(parent.title)}” · ← out a level` : prevRow(d.ph) ? 'Place here · → subtask' : 'Place here';
+  }
   function move(p){
     if (!drag) return;
-    const Z = PAGE_ZOOM; drag.cx = p.clientX; drag.cy = p.clientY;
-    const dx = p.clientX - drag.x0, dy = p.clientY - drag.y0;
-    drag.ghost.style.top = ((drag.top0 + dy) / Z) + 'px'; drag.ghost.style.left = ((drag.left0 + Math.min(0, dx)) / Z) + 'px';
-    clearMarks(); drag.target = null; drag.zone = null;
-    const t = drag.t;
-    if (dx < -UNNEST_DX * Z && hasParent(t)){                // drag left → out one level
-      drag.zone = 'unnest'; hint.textContent = `Move out of “${get(t.parent).title}”`; return;
-    }
-    drag.ghost.style.display = 'none'; const row = rowAt(p.clientX, p.clientY); drag.ghost.style.display = '';
-    if (!row){ hint.textContent = 'Drop on a task = subtask · edge = above/below'; return; }
-    const target = get(row.dataset.id);
-    if (!target || target.id === t.id || isAncestor(t.id, target.id)){ hint.textContent = "Can't drop a task inside itself"; return; }
-    const r = row.getBoundingClientRect(); const rel = (p.clientY - r.top) / r.height;
-    drag.target = target; drag.zone = rel < 0.25 ? 'before' : rel > 0.75 ? 'after' : 'child';
-    row.classList.add(drag.zone === 'child' ? 'drop-child' : 'drop-' + drag.zone);
-    hint.textContent = drag.zone === 'child' ? `Make a subtask of “${target.title}”` : `Place ${drag.zone === 'before' ? 'above' : 'below'} “${target.title}”`;
+    drag.cx = p.clientX; drag.cy = p.clientY;
+    const dx = p.clientX - drag.x0;
+    regap(p.clientY); level(dx); label();
   }
   function autoScroll(){
     cancelAnimationFrame(raf);
     const step = () => { if (!drag) return;
       const r = sc.getBoundingClientRect(), y = drag.cy ?? drag.y0;
+      const before = sc.scrollTop;
       if (y < r.top + EDGE) sc.scrollTop -= 8; else if (y > r.bottom - EDGE) sc.scrollTop += 8;
+      if (sc.scrollTop !== before && drag.cy != null){ regap(drag.cy); level(drag.cx - drag.x0); label(); }
       raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
   }
   async function end(){
     clearTimeout(timer); timer = null;
     if (!drag) return;
-    const d = drag; drag = null; cancelAnimationFrame(raf);
-    d.ghost.remove(); d.rowEl.classList.remove('lifting','dragging-src'); clearMarks(); hint.classList.remove('on');
+    const d = drag; cancelAnimationFrame(raf);
+    let act = null;
+    if (d.today){ const A = prevRow(d.ph), B = nextRow(d.ph); act = () => moveToday(d.t, A ? A.dataset.id : null, B ? B.dataset.id : null); }
+    else { const plan = folderPlan(); act = () => placeAt(d.t, plan); }
+    drag = null;
+    d.ph.remove(); d.hidden.forEach(n => { n.style.display = ''; });
+    for (const n of rowsEl.children){ n.style.transform = ''; n.style.transition = ''; }
+    rowsEl.classList.remove('dragging'); hint.classList.remove('on');
+    S.dragging = false;
     suppressClick = true; setTimeout(() => { suppressClick = false; S.moving = false; }, 350);
-    if (d.zone) await placeTask(d.t, d.zone, d.target);
+    await act();
+    if (S.renderLater){ S.renderLater = false; render(); }
   }
   function cancel(){ clearTimeout(timer); timer = null; }
 
@@ -2448,7 +2539,7 @@ async function refreshAll(){
     if (drag){ if (e.cancelable) e.preventDefault(); move(p); }
   }, { passive:false });
   rowsEl.addEventListener('touchend', end); rowsEl.addEventListener('touchcancel', end);
-  // mouse (PC): same long-press
+  // mouse (PC): press and drag starts at once; a press held still also lifts it
   let mouseRow = null;
   rowsEl.addEventListener('mousedown', e => {
     if (e.button !== 0) return; const row = e.target.closest('.row'); if (!row || e.target.closest('button')) return;
@@ -2456,7 +2547,7 @@ async function refreshAll(){
     timer = setTimeout(() => { timer = null; mouseRow = null; begin(row, { clientX:start.x, clientY:start.y }); }, LONG_MS);
   });
   document.addEventListener('mousemove', e => {
-    if (mouseRow && !drag && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOUSE_START){   // mouse: press + drag starts at once
+    if (mouseRow && !drag && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOUSE_START){
       const row = mouseRow; mouseRow = null; clearTimeout(timer); timer = null; begin(row, { clientX:start.x, clientY:start.y });
     }
     if (drag){ e.preventDefault(); move(e); }
@@ -2473,38 +2564,62 @@ function orderBetween(prev, next){
   if (b != null) return b - 1;
   return 1;
 }
-async function placeTask(t, zone, target){
-  const before = [t, ...descendants(t.id)].map(x => ({ id:x.id, parent:x.parent, order:x.order, list:x.list }));
-  const siblingsOf = parentId => (parentId ? kids(parentId) : all().filter(x => x.list === t.list && !hasParent(x)).sort(byOrder)).filter(x => x.id !== t.id);
-  let newParent, order, label;
-  if (zone === 'unnest'){
-    const p = get(t.parent); newParent = hasParent(p) ? p.parent : '';
-    const sibs = siblingsOf(newParent); const i = sibs.findIndex(x => x.id === p.id);
-    order = orderBetween(p, sibs[i + 1]); label = `Moved “${t.title}” out of “${p.title}”`;
-  } else if (zone === 'child'){
-    newParent = target.id; order = nextOrder(siblingsOf(target.id)); label = `“${t.title}” is now a subtask of “${target.title}”`;
-  } else {
-    newParent = hasParent(target) ? target.parent : '';
-    const sibs = siblingsOf(newParent); const i = sibs.findIndex(x => x.id === target.id);
-    order = zone === 'before' ? orderBetween(sibs[i - 1], target) : orderBetween(target, sibs[i + 1]);
-    label = `Moved “${t.title}” ${zone === 'before' ? 'above' : 'below'} “${target.title}”`;
+/* R2-36: put a task (and its family) under `parent` (null = top level) between `prev` and `next` (shown siblings;
+   both null = the end of parent's subtasks). Nothing happens when that's where it already is. */
+async function placeAt(t, { parent, prev, next }){
+  const newParent = parent ? parent.id : '', oldParent = hasParent(t) ? t.parent : '';
+  const siblingsOf = pid => (pid ? kids(pid) : all().filter(x => x.list === t.list && !hasParent(x))).filter(x => x.id !== t.id).sort(byOrder);
+  const sibs0 = siblingsOf(newParent);
+  const order = !prev && !next ? nextOrder(sibs0) : orderBetween(prev, next);
+  if (newParent === oldParent){                                                 // same parent: did its place among the siblings change?
+    const seq = o => sibs0.concat({ ...t, order:o }).sort(byOrder).map(x => x.id).join();
+    if (seq(order) === seq(t.order)) return;
   }
-  if (newParent === t.parent && order === t.order) return;
+  const label = parent ? (newParent === oldParent ? `Moved “${t.title}”` : `“${t.title}” is now a subtask of “${parent.title}”`)
+    : oldParent ? `Moved “${t.title}” out to the top level` : `Moved “${t.title}”`;
+  const before = [t, ...descendants(t.id)].map(x => ({ id:x.id, parent:x.parent, order:x.order, list:x.list }));
   const changed = [t];
   t.parent = newParent; t.order = order;
-  const newList = newParent ? get(newParent).list : t.list;
+  const newList = parent ? parent.list : t.list;
   if (t.list !== newList){ t.list = newList; for (const d of descendants(t.id)){ d.list = newList; changed.push(d); } }
   const sibs = siblingsOf(newParent).concat(t).sort(byOrder);                   // renumber if fractions got too close
   for (let i = 1; i < sibs.length; i++) if (Math.abs((sibs[i].order ?? 0) - (sibs[i-1].order ?? 0)) < 1e-6){
     sibs.forEach((s, k) => { if (s.order !== k + 1){ s.order = k + 1; if (!changed.includes(s)) changed.push(s); } }); break; }
+  if (parent){ S.expanded.add(parent.id); persistExpanded(); }
   render();
-  if (zone === 'child'){ const b = document.querySelector(`.row[data-id="${CSS.escape(target.id)}"] .badge`); if (b){ b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 900); } }
+  if (parent){ const b = document.querySelector(`.row[data-id="${CSS.escape(parent.id)}"] .badge`); if (b){ b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 900); } }
   const ok = await saveMany(changed.filter(x => !x.isNew));
   render();
   if (!ok) return;
   showUndo(label, async () => {
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { parent:s.parent, order:s.order, list:s.list }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render();
+  });
+}
+
+/* ---- R2-38: Today's own order, kept in _todo.json as "today": { date, order: [ids] } (counted only on that date) ---- */
+/* pure: the rank of each id on `day`; a comparator that puts ranked tasks first in that order, the rest after (fallback) */
+function dayRank(v, day){ const m = new Map(); if (v && typeof v === 'object' && v.date === day && Array.isArray(v.order)) v.order.forEach((id, i) => { id = String(id); if (!m.has(id)) m.set(id, i); }); return m; }
+function dayCmp(rank, fallback){ return (a, b) => { const ra = rank.get(a.id), rb = rank.get(b.id);
+  if (ra != null && rb != null) return ra - rb; if (ra != null) return -1; if (rb != null) return 1; return fallback(a, b); }; }
+/* pure: `ids` with `id` moved just after `afterId` (or else just before `beforeId`; neither = the top) */
+function moveId(ids, id, afterId, beforeId){
+  const out = ids.filter(x => x !== id), a = afterId == null ? -1 : out.indexOf(afterId), b = beforeId == null ? -1 : out.indexOf(beforeId);
+  out.splice(a >= 0 ? a + 1 : b >= 0 ? b : afterId == null ? 0 : out.length, 0, id); return out; }
+const todayCmp = day => dayCmp(dayRank(S.cfgExtra?.today, day), byOrder);
+const todayIds = day => all().filter(x => x.due === day && !x.isNew).sort(todayCmp(day)).map(x => x.id);
+async function moveToday(t, afterId, beforeId){
+  const day = today(), cur = todayIds(day), next = moveId(cur, t.id, afterId, beforeId);
+  if (next.join() === cur.join()) return;
+  const had = Object.prototype.hasOwnProperty.call(S.cfgExtra || {}, 'today'), prev = S.cfgExtra?.today;
+  const apply = () => { S.cfgExtra = { ...S.cfgExtra, today: { date: day, order: moveId(todayIds(day), t.id, afterId, beforeId) } }; };
+  apply(); render();
+  const ok = await saveConfig(apply);
+  render();
+  if (!ok) return;
+  showUndo(`Moved “${t.title}” in today's order`, async () => {
+    if (had) S.cfgExtra = { ...S.cfgExtra, today: prev }; else { const { today: _, ...rest } = S.cfgExtra; S.cfgExtra = rest; }
+    render(); await saveConfig(); render();
   });
 }
 
@@ -3836,6 +3951,25 @@ function closeModal(){ $('#modal-bg').classList.remove('on'); $('#modal').innerH
   const r = S.modalReturn; S.modalReturn = null; if (r && r.isConnected && r !== document.body) try { r.focus({ preventScroll:true }); } catch {} }
 $('#modal-bg').addEventListener('mousedown', e => { if (e.target.id === 'modal-bg' && !S.modalNoDismiss) closeModal(); });
 let toastTimer; function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+/* R2-35: swipe the Undo bar or a message sideways (finger or mouse, over 40 px) to dismiss it at once. Swiping away the
+   Undo bar keeps the change; the click that ends a swipe is swallowed, so it can't press Undo. */
+function swipeAway(el, hide){
+  let s = null, swallow = false;
+  const reset = (anim) => { el.style.transition = anim ? 'translate .15s, opacity .15s' : ''; el.style.translate = ''; el.style.opacity = ''; };
+  el.addEventListener('pointerdown', e => { s = { x: e.clientX, id: e.pointerId, dx: 0 }; });
+  el.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.dx = e.clientX - s.x;
+    if (Math.abs(s.dx) > 8){ try { el.setPointerCapture(s.id); } catch {} el.style.transition = 'none'; el.style.translate = s.dx + 'px 0'; el.style.opacity = String(Math.max(.2, 1 - Math.abs(s.dx) / 220)); } });
+  const up = () => { if (!s) return; const dx = s.dx; s = null;
+    if (Math.abs(dx) <= 40){ reset(true); return; }
+    swallow = true; setTimeout(() => { swallow = false; }, 400);
+    el.style.transition = 'translate .15s ease-out, opacity .15s'; el.style.translate = (dx > 0 ? 420 : -420) + 'px 0'; el.style.opacity = '0';
+    setTimeout(() => { hide(); reset(false); }, 160); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('click', e => { if (swallow){ e.stopPropagation(); e.preventDefault(); } }, true);
+  for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => e.stopPropagation(), { passive:true });   // never reaches the list's gestures
+}
+swipeAway($('#undo'), () => hideUndo());
+swipeAway($('#toast'), () => { clearTimeout(toastTimer); $('#toast').classList.remove('on'); });
 
 /* ---------------- app menu + settings ---------------- */
 $('#stat').onclick = () => { if (S.signedOut || (!S.store && S.auth)) signIn(); else toast($('#stat').title); };
@@ -4270,7 +4404,7 @@ function sampleFiles(){
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeTask, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));

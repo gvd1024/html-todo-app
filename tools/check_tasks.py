@@ -157,6 +157,10 @@ def main():
             cfg_folders = cfg.get('folders')
             if not isinstance(cfg_folders, list):
                 add('_todo.json', 'WARN', 'no "folders" list'); cfg_folders = None
+            tod = cfg.get('today')                       # R2-38: the Today section's own order, display only
+            if tod is not None and not (isinstance(tod, dict) and isinstance(tod.get('date'), str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', tod['date'])
+                                        and isinstance(tod.get('order'), list) and all(isinstance(i, str) for i in tod['order'])):
+                add('_todo.json', 'WARN', '"today" should be {"date": "YYYY-MM-DD", "order": [task ids]} (the app ignores it otherwise)')
         except Exception as e:
             add('_todo.json', 'ERROR', f'not valid JSON: {e}')
 

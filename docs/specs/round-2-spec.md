@@ -32,10 +32,10 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
-| R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Approved for build** (2026-12-21) | Order in `_todo.json` (`today`), Today section only, fresh each day |
-| R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Approved for build** (2026-12-21) | Earliest first, no date last |
-| R2-36 | Drag in a folder: the list opens a gap where the task lands | **Approved for build** (2026-12-21) | Drag right = subtask, left = out a level |
-| R2-35 | Swipe away the bottom message (Undo, notices) | **Approved for build** (2026-12-21) | Sideways swipe; Undo not applied |
+| R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built** (2026-12-22b, branch) | Order in `_todo.json` (`today`), Today section only, fresh each day |
+| R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built** (2026-12-22b, branch) | Earliest first, no date last |
+| R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built** (2026-12-22b, branch) | Drag right = subtask, left = out a level |
+| R2-35 | Swipe away the bottom message (Undo, notices) | **Built** (2026-12-22b, branch) | Sideways swipe; Undo not applied |
 | R2-34 | Today view: drag to reorder, same on every device (L8) | Unparked as **R2-38** (2026-12-21) | `_todo.json` |
 | R2-33 | Search needs work (L6) | **Parked** (2026-12-21) | Find out what goes wrong first |
 | R2-32 | Rename the file to match the title (E2) | **Built** (2026-12-22a, branch) | ⋯ → Rename file to match title; demote links updated |
@@ -2279,7 +2279,12 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 **R2-23 impact:** none for these.
 
-**Status:** **Approved for build** (Geoff, 2026-12-21: "lets get these changes into the spec and then try to make the adjustments").
+**Status:** **Approved for build** (Geoff, 2026-12-21: "lets get these changes into the spec and then try to make the adjustments"). **Built** (build 2026-12-22b, branch `r2-26-list-view`, not merged).
+
+**As built:**
+- PC arrows on every row with a real due date, in every view.
+- Phone: the date, the tags button ("＋ tag" too) and the folder name are each at least 34 × 32 px (`max(34px, 34px × text size)`), measured in the tests. The title line is 28 px × text size; a row with its second line is at most 64 px × text size (the Today view's date + folder column sets that height; folder views come out a little shorter).
+- Folder views show the second line on every row while Details is on.
 
 ---
 
@@ -2294,7 +2299,9 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 **Acceptance:** a sideways swipe hides the Undo bar and the change stays; a short message can be swiped away the same way; tapping Undo still works.
 
-**R2-23 impact:** none. **Status:** **Approved for build** (2026-12-21).
+**R2-23 impact:** none. **Status:** **Approved for build** (2026-12-21). **Built** (build 2026-12-22b, branch `r2-26-list-view`, not merged).
+
+**As built:** `swipeAway` on the Undo bar and on messages: pointer events (finger or mouse), over 40 px sideways = dismissed (slides out), less = springs back; the click that ends a swipe is swallowed, so a swipe that starts on the Undo button doesn't undo. Both take every touch themselves (`touch-action: none`; their touches don't reach the list), so a swipe on them never moves the list or a task under them (Geoff, 2026-12-21: "the undo bar should be on top so any swipe on it moves the undo away, not moving the task below it"). A message that appears while the Undo bar shows sits above it, never over it.
 
 ---
 
@@ -2326,7 +2333,15 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 **R2-23 impact:** none (`parent:` and `order:` as before).
 
-**Status:** **Approved for build** (2026-12-21).
+**Status:** **Approved for build** (2026-12-21). **Built** (build 2026-12-22b, branch `r2-26-list-view`, not merged).
+
+**As built:**
+- **No separate floating copy:** the task itself (highlighted, with a shadow) moves through the list with the finger, and the other rows slide out of the way (about 0.14 s). An early version also kept a floating copy under the finger; it covered the gap, so it was dropped. The task always sits exactly where and how it will land.
+- The gap follows the finger: over a row's upper half = before it, lower half = after it.
+- Levels: from the level of the row below the gap up to one deeper than the row above. Default: the row below's level, but a subtask stays a subtask when it's dropped back next to its siblings. Each 40 px right or left = one level. The hint says "Place here · → subtask" or "Subtask of “…” · ← out a level".
+- A subtask can only go out a level below its last sibling (taking it out from the middle would leave the siblings under the wrong task, as in outliners).
+- Dropping as a subtask opens that parent so you see it there. The add-subtask lines hide while dragging.
+- `placeAt(t, {parent, prev, next})` replaces `placeTask`; it does nothing when the place didn't change. The list doesn't redraw during a drag (`S.dragging`).
 
 ---
 
@@ -2343,7 +2358,9 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 **R2-23 impact:** none.
 
-**Status:** **Approved for build** (2026-12-21).
+**Status:** **Approved for build** (2026-12-21). **Built** (build 2026-12-22b, branch `r2-26-list-view`, not merged).
+
+**As built:** the switch reads **Manual · Date · Tags** (was "Manual / By tags"; shorter so three fit on a phone). `byDue`. In the Today view the Date button is hidden. The ⓘ tip now starts with the three sorts ("Sort · Manual / Date / Tags").
 
 ---
 
@@ -2370,7 +2387,13 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 **R2-23 impact:** a new `_todo.json` key, `today` (display only, not a source of truth for any task). Add it to the task file contract (CLAUDE.md), the guidance master and the plan's §2. Older builds keep unknown `_todo.json` keys, so no data format change.
 
-**Status:** **Approved for build** (2026-12-21).
+**Status:** **Approved for build** (2026-12-21). **Built** (build 2026-12-22b, branch `r2-26-list-view`, not merged).
+
+**As built:**
+- Rows of the Today section carry `data-sec="tod"`; only they drag (Manual). In *Tags* a long-press says to switch to Manual.
+- `moveToday` rewrites `today` with every task due today (open or not) in the new order; ids not listed sort after, by their old order (`dayCmp(dayRank(...), byOrder)`). Undo puts the old value back (or removes the key if there was none).
+- `saveConfig(reapply)`: on a conflict it re-reads `_todo.json` and applies the drag again on top of the other device's version (tested with a changed file).
+- Contract written in CLAUDE.md and the R2-23 plan §2; `check_tasks.py` warns on a malformed `today`. The guidance master needs no change: it already tells other Claudes never to touch `_todo.json`, so they don't reorder Today (the note about an outside Claude editing `_todo.json` under option A is moot).
 
 ---
 
@@ -2440,6 +2463,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-21 | R2-35–R2-38 + follow-ups | **Built** on `r2-26-list-view` (build 2026-12-22b). The drag shows the task itself moving through the list (no floating copy); the sort switch reads Manual · Date · Tags; the Undo bar takes every touch (Geoff: "the undo bar should be on top…") | Awaiting Geoff's phone test |
 | 2026-12-21 | R2-26–R2-30 | Geoff's PC test of 2026-12-22a: "everything else looks perfect on the PC". Answers: sort per folder; PC arrows in folder views too; ⋯ → Change due date… keeps the new popup; phone tap areas for date, folder and tags at least 34 × 32 px with rows kept compact; no Undo in the tag popup; ⋯ → Move to folder… stays without Undo; "＋ tag" in folder views too | **Approved for build** |
 | 2026-12-21 | R2-35–R2-38 | **Approved for build:** swipe away the bottom message (R2-35); drag opens a gap where the task lands, drag right = subtask (R2-36, option A); folder views sort Manual · Date · Tags (R2-37); Today section drag order in `_todo.json` `today` (R2-38, option A; R2-34 unparked) | Building on `r2-26-list-view` |
 | 2026-12-22 | R2-26–R2-32 | **Built** on branch `r2-26-list-view` (build 2026-12-22a), unattended. Choices made in the build: sort remembered per folder; PC arrows in the Today view only (as the mockup); ⋯ → Change due date… opens the new popup; list-view date/tag writes change only that line | Not merged; Geoff tests from the branch (`docs/briefs/r2-26-report.md`) |
@@ -2503,6 +2527,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-21 — v68: R2-35 to R2-38 and the PC-test follow-ups built (2026-12-22b, branch); "As built" notes.
 - 2026-12-21 — v67: Geoff's PC test of 2026-12-22a answered; R2-35 to R2-38 added and approved for build (R2-34 unparked as R2-38); line endings of the R2-26 section fixed.
 - 2026-12-22 — v66: R2-26 to R2-32 built on branch `r2-26-list-view` (build 2026-12-22a); "As built" notes added to each item.
 - 2026-12-21 — v65: R2-26 to R2-34 (list view: tags, filters, dates and shortcuts; E1, E2; L6 and L8 parked) from the mockup discussion; R2-26–R2-32 approved for build.

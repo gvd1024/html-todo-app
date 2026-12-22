@@ -58,7 +58,7 @@ Contents:
 The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 - **Frontmatter keys, in order:** `id, title, status (open|active|done|archived), prefix, collections, parent, order, due, remind, remind_text, repeat, series, completed, demoted_into`.
 - **The folder is the list.** There's no `list:` key any more; never add one.
-- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}` plus any other keys it already has (5 once the folder has had a reminder).
+- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}`, optionally `"today": {"date", "order"}` (R2-38: the Today section's display order for that date), plus any other keys it already has (5 once the folder has had a reminder). The connector only reads it.
 - **Not tasks:** names starting with `_` or `.`, `README.md`, and anything inside `.trash/`.
 - **Read right before writing** and write with `If-Match`. Keep the key order, unknown keys, line endings, and the body when only fields change.
 - **Create:**

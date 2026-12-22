@@ -1,8 +1,29 @@
-# Report: R2-26 to R2-32 built (list view: tags, filters, dates and shortcuts)
+# Report: R2-26 to R2-32 built (list view: tags, filters, dates and shortcuts), plus R2-35 to R2-38
 
-**Branch:** `r2-26-list-view` (not merged; `main` is untouched). **Build:** `2026-12-22a`. **Data format:** unchanged (5); tags stay in `collections:`.
+**Branch:** `r2-26-list-view` (not merged; `main` is untouched). **Build:** `2026-12-22b` (2026-12-22a, then the follow-ups in §0). **Data format:** unchanged (5); tags stay in `collections:`.
 **Brief:** `docs/briefs/r2-26-build.md`. **Spec:** `docs/specs/round-2-spec.md`, each item now has an "As built" note.
 **Where it ran:** a Claude Code worktree on the home PC (not the cloud), unattended. It never opened any real task folder: every test uses the demo store, the browser's private file system (OPFS) or `tests/fake_graph.py`.
+
+## 0. Update: build 2026-12-22b (after Geoff's PC test, 2026-12-21)
+Geoff tested 2026-12-22a on the PC ("everything else looks perfect on the PC") and asked for the follow-ups below. All are in the spec (R2-35 to R2-38 plus the follow-up notes) and built on the same branch:
+- **PC arrows** ↑ ● ↓ in folder views too.
+- **Phone tap areas:** the date, the tags (and "＋ tag") and the folder name are each at least 34 × 32 px; a row with its second line is at most 64 px × text size.
+- **"＋ tag" in folder views** on untagged tasks (the second line shows on every row while Details is on).
+- **R2-35:** swipe the Undo bar or a message sideways to dismiss it; the change stays. The bar takes every touch, so nothing under it moves. A message that appears with the Undo bar shows above it.
+- **R2-36:** dragging a task moves the task itself through the list, and the rows slide out of the way, so it always sits where and how it will land. Drag right = subtask of the task above, drag left = out a level.
+- **R2-37:** folder views sort **Manual · Date · Tags** (Date: earliest first, no date last; dragging off).
+- **R2-38:** drag to reorder the **Today section** (Manual). The order is saved in `_todo.json` as `"today": {"date", "order"}`: one write, every device, fresh each day; tasks that become due later go at the bottom.
+- Answers recorded: sort per folder; ⋯ → Change due date… keeps the new popup; no Undo in the tag popup; ⋯ → Move to folder… stays as it is.
+
+**Tests:** 1019 passed, 0 failed (full suite on the home PC; 979 before). New group `r235` (40 checks); the Phase 5 drag checks were rewritten for drag right / left.
+
+**Test steps for 2026-12-22b:**
+1. Reload `http://localhost:8000/app/` (PC) or `http://<PC's IP>:8000/app/` (phone), check the header (PC) or Settings (phone) says **2026-12-22b**, and use **Demo data**.
+2. Folder view, Manual: drag a task down; the rows move aside and the task sits where it will land. Drag right under a task: it indents ("Subtask of …"). Let go; Undo.
+3. Swipe the Undo bar left or right: it goes and the change stays. Swiping on it never moves the list.
+4. Sort **Date** in a folder; then another folder still on its own choice.
+5. Today view, Manual: drag a task in the Today section. Reload (demo data resets, so on the PC try a copy folder) or look on the other device.
+6. Phone: tap the date, the tags and the folder name; they should be easy to hit.
 
 ## 1. What's built
 
