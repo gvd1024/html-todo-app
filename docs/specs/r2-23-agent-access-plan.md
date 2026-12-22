@@ -58,7 +58,7 @@ Contents:
 The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 - **Frontmatter keys, in order:** `id, title, status (open|active|done|archived), prefix, collections, parent, order, due, remind, remind_text, repeat, series, completed, demoted_into`.
 - **The folder is the list.** There's no `list:` key any more; never add one.
-- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}` plus any other keys it already has (5 once the folder has had a reminder).
+- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}`, optionally `"today": {"date", "order"}` (R2-38: the Today section's display order for that date), plus any other keys it already has (5 once the folder has had a reminder). The connector only reads it.
 - **Not tasks:** names starting with `_` or `.`, `README.md`, and anything inside `.trash/`.
 - **Read right before writing** and write with `If-Match`. Keep the key order, unknown keys, line endings, and the body when only fields change.
 - **Create:**
@@ -66,6 +66,8 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
     - an S-11 slug as the file name (lowercase, dashes, ≤ 40 characters, unique ignoring case)
     - `status: open`, plus an `order` after its siblings
     - a subtask goes in its parent's folder
+- **Rename:** changing the title never renames the file. Only Geoff does that in the app (⋯ → *Rename file to match title*, R2-32), as a real move, then it updates any demote link (`[↗](old.md)`) to it.
+- **Tags** (`collections`, R2-26): plain words without `#`; number tags (`1`, `2`, `10`) order the day *By tags*.
 - **Complete:** `status: done` plus `completed: YYYY-MM-DD`; unchecking removes `completed`. **Recurring tasks (`repeat:`) roll forward in the app.** Don't check them off by hand.
 - **Move:** move the whole family (subtasks at every level) into the other folder.
 - **Delete:**

@@ -140,6 +140,24 @@ def check_all(page):
     page.click("#modal [data-a=all]")
 
 
+def date_pick(page, ymd):
+    """R2-29 date popup (open): Pick a date… then the day in the month calendar (paging months as needed)."""
+    page.locator("#modal .sh-opt", has_text="Pick a date").click()
+    for _ in range(14):
+        b = page.locator(f'#modal .rpk-day[data-a="set:{ymd}"]')
+        if b.count():
+            b.click(); return
+        lab = page.inner_text("#modal .rpk-nav span")
+        y, m = int(lab.split()[-1]), ["January","February","March","April","May","June","July","August","September","October","November","December"].index(lab.split()[0]) + 1
+        page.locator('#modal [data-a="cm:%s"]' % ("1" if (y, m) < (int(ymd[:4]), int(ymd[5:7])) else "-1")).click()
+    raise AssertionError("no day " + ymd)
+
+
+def date_choice(page, label):
+    """R2-29 date popup (open): tap one of the quick choices by its label."""
+    page.locator("#modal .sh-opt", has_text=label).first.click()
+
+
 def test_phone_demo(browser):
     print("\n[2] Phone list view on demo data (R1-12)")
     ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "Home", "todo.showDone": True}))
@@ -152,7 +170,9 @@ def test_phone_demo(browser):
     fs = page.eval_on_selector(".row .ttl", "t => parseFloat(getComputedStyle(t).fontSize)")
     check("phone text size defaults to 125% (titles 20 px)", abs(fs - 20) < 0.1, fs)
     heights = page.eval_on_selector_all(".row", "rs => rs.map(r => r.getBoundingClientRect().height)")
-    check("every row is at least 44 px tall and one line", heights and min(heights) >= 44 and max(heights) < 75, heights)
+    tth = page.eval_on_selector_all(".row .ttl", "ts => ts.map(t => t.getBoundingClientRect().height)")
+    check("every row is at least 44 px tall, at most 64 × text size with its tags line, and the title one line", heights and min(heights) >= 44 and max(heights) <= 64 * 1.25 + 2
+          and max(tth) < 2 * 20, (heights, tth))
     titles = page.eval_on_selector_all(".row .ttl", "ts => ts.map(t => t.textContent)")
     check("subtasks hidden by default (no rows for them)", not any("cleaning quotes" in t for t in titles), titles)
     solar = row(page, "Solar panel cleaning")
@@ -783,50 +803,54 @@ def test_phase5(browser):
         b = row(page, title).bounding_box()
         return x, b["y"] + b["height"] * frac
 
-    def long_drag(src, dst_xy, hold=550, steps=10, dx_end=0):
+    def long_drag(src, ty, dx_end=0, hold=550, steps=10):
+        """hold the row, move straight to y = ty, then dx_end sideways (R2-36: right = subtask, left = out a level)"""
         x, y = center(src)
         cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
         page.wait_for_timeout(hold)
-        tx, ty = dst_xy
         for i in range(1, steps + 1):
-            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + (tx - x + dx_end) * i / steps, "y": y + (ty - y) * i / steps}]})
-            page.wait_for_timeout(20)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + (ty - y) * i / steps}]})
+            page.wait_for_timeout(25)
+        for i in range(1, 7):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx_end * i / 6, "y": ty}]})
+            page.wait_for_timeout(25)
+        page.wait_for_timeout(200)
         hint = page.inner_text("#drag-hint") if page.locator("#drag-hint.on").count() else ""
+        gap = page.locator("#rows .row.drag-ph").count()
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         page.wait_for_timeout(500)
-        return hint
+        return hint, gap
+    depth = lambda title: row(page, title).get_attribute("data-depth")
 
-    # A: drop on the middle of another task → subtask
-    hint = long_drag("Fix gate latch", center("Solar panel cleaning", 0.5))
-    check("long-press + drop on a task's middle makes it a subtask", fm("fix-gate-latch.md", "parent") == "t-s05", (fm("fix-gate-latch.md", "parent"), hint))
-    check("the hint said what would happen", "subtask of" in hint, hint)
-    check("it now counts in the parent's badge (0/3) and leaves the top level", row(page, "Solar panel cleaning").locator(".badge").inner_text() == "0/3"
-          and "Fix gate latch" not in titles(), titles())
+    # A: below a task, then drag right → its subtask (R2-36); the task itself sits in the gap while dragging
+    hint, gap = long_drag("Fix gate latch", center("Solar panel cleaning", 0.8)[1], dx_end=50)
+    check("R2-36: while dragging, the task sits in a gap in the list", gap == 1, gap)
+    check("below a task + drag right makes it a subtask", fm("fix-gate-latch.md", "parent") == "t-s05", (fm("fix-gate-latch.md", "parent"), hint))
+    check("the hint said what would happen", "Subtask of" in hint, hint)
+    check("it now counts in the parent's badge (0/3) and shows under it", row(page, "Solar panel cleaning").locator(".badge").inner_text() == "0/3"
+          and depth("Fix gate latch") == "1", titles())
     check("Undo offered after a move", page.locator("#undo.on").count() == 1)
     page.click("#undo-btn")
     page.wait_for_timeout(400)
-    check("Undo puts it back at the top level", fm("fix-gate-latch.md", "parent") == "" and "Fix gate latch" in titles())
+    check("Undo puts it back at the top level", fm("fix-gate-latch.md", "parent") == "" and depth("Fix gate latch") == "0")
 
-    # B: drop near the top edge → placed above
-    long_drag("A deliberately long", center("Fix gate latch", 0.1))
-    check("drop on a task's top edge places it above", titles()[0].startswith("A deliberately long"), titles())
+    # B: over a task's upper half → placed above it
+    first = titles()[0]
+    long_drag("A deliberately long", center(first, 0.2)[1])
+    check("over a task's upper half places it above", titles()[0].startswith("A deliberately long"), titles())
 
-    # C: drag left → out one level
-    row(page, "Solar panel cleaning").locator(".badge").click()
-    page.wait_for_timeout(200)
-    x, y = center("Get three cleaning quotes")
-    hint = long_drag("Get three cleaning quotes", (x, y + 2), dx_end=-110)
-    t_ = titles()
-    check("dragging left moves a subtask out one level", fm("get-quotes.md", "parent") == "" , (fm("get-quotes.md", "parent"), hint))
-    check("…placed right after its old parent", t_.index("Get three cleaning quotes") == t_.index("Solar panel cleaning") + 1 + 1 or
-          fm("get-quotes.md", "order") > fm("solar-panel-cleaning.md", "order"), t_)
+    # C: below its old parent's family, drag left → out one level
+    if row(page, "Get three cleaning quotes").count() == 0:
+        row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(200)
+    last = titles()[-1]
+    hint, _ = long_drag("Get three cleaning quotes", center(last, 0.9)[1] + 30, dx_end=-110)
+    check("dragging left moves a subtask out one level", fm("get-quotes.md", "parent") == "", (fm("get-quotes.md", "parent"), hint))
+    check("…placed after its old parent", fm("get-quotes.md", "order") > fm("solar-panel-cleaning.md", "order"), titles())
 
-    # D: subtasks travel with their parent; can't drop into own subtask
-    long_drag("Solar panel cleaning", center("Compare inverter readings", 0.5))
-    check("can't drop a task into its own subtask (no change)", fm("solar-panel-cleaning.md", "parent") == "")
-    long_drag("Solar panel cleaning", center("Fix gate latch", 0.5))
+    # D: subtasks travel with their parent (their parent: links don't change); they're out of the way while dragging
+    hint, _ = long_drag("Solar panel cleaning", center("Fix gate latch", 0.8)[1], dx_end=50)
     check("moving a parent: its subtasks come along (parent links unchanged)", fm("solar-panel-cleaning.md", "parent") == "t-s03"
-          and fm("compare-inverter-readings.md", "parent") == "t-s05")
+          and fm("compare-inverter-readings.md", "parent") == "t-s05", hint)
 
     # E: a quick tap still opens the editor; a swipe still scrolls (no drag)
     row(page, "Fix gate latch").locator(".ttl").click()
@@ -841,7 +865,7 @@ def test_phase5(browser):
         page.wait_for_timeout(15)
     page.wait_for_timeout(600)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    check("moving before the long-press finishes is a scroll, not a drag", page.locator("#drag-ghost").count() == 0 and not page.evaluate("__todo.S.moving"))
+    check("moving before the long-press finishes is a scroll, not a drag", page.locator("#rows .drag-ph").count() == 0 and not page.evaluate("__todo.S.moving"))
     page.screenshot(path=str(SHOTS / "19-phone-after-moves.png"))
     check("phase 5 (touch): no page errors", not errors, errors[:3])
     ctx.close()
@@ -1146,14 +1170,14 @@ def test_today(browser):
     check("starts with Upcoming and Overdue collapsed (only today's task shows)", [x.strip() for x in titles()] == [names["C"]], titles())
     check("no list name on rows", page.locator("#rows .row .chip").count() == 0)
     rc = row(page, names["C"])
-    check("R2-14: Today rows: ↑ ↓ (no ● — already today)", rc.locator(".qbtn").all_inner_texts() == ["↑", "↓"], rc.locator(".qbtn").all_inner_texts())
+    check("R2-29: phone rows have no ↑ ● ↓; a green date (M/D) next to ⋮ instead", rc.locator(".qbtn").count() == 0 and rc.locator(".row-date.due-today").inner_text().strip() == f"{int(D(0)[5:7])}/{int(D(0)[8:])}", rc.locator(".act").inner_text())
     check("undated tasks are hidden", names["U"] not in titles())
 
     # expand Overdue: most recent first
     page.locator("[data-tday=over]").click(); page.wait_for_timeout(100)
     tl = [x.strip() for x in titles()]
     check("Overdue: most recent first (yesterday right below Today)", tl[0] == names["C"] and tl[1] == names["B"] and tl[2] == names["A"], tl[:4])
-    check("R2-14: Overdue rows: ↑ ↓ ●", row(page, names["A"]).locator(".qbtn").all_inner_texts() == ["↑", "↓", "●"], row(page, names["A"]).locator(".qbtn").all_inner_texts())
+    check("R2-29: overdue rows: a red date, no arrows on the phone", row(page, names["A"]).locator(".row-date.due-over").count() == 1 and row(page, names["A"]).locator(".qbtn").count() == 0)
 
     # expand Upcoming while scrolled: Today keeps its place
     page.evaluate("() => { const h = document.querySelector('#tday-today'); const sc = document.querySelector('#scroller'); sc.scrollTop = Math.max(0, h.offsetTop - 300); }")
@@ -1166,7 +1190,7 @@ def test_today(browser):
     check("Upcoming: furthest first, tomorrow right above Today", tl[:3] == [names["E"], names["D"], names["C"]], tl[:4])
     later = page.locator(".tday-later")
     check("'+ 2 later' is the top row of Upcoming", later.count() == 1 and later.inner_text().startswith("+ 2 later"), later.all_inner_texts())
-    check("R2-14: Upcoming rows: ↑ ↓ ●", row(page, names["E"]).locator(".qbtn").all_inner_texts() == ["↑", "↓", "●"])
+    check("R2-29: upcoming rows: a blue date", row(page, names["E"]).locator(".row-date.due-later").count() == 1)
     later.scroll_into_view_if_needed(); page.wait_for_timeout(100)   # Playwright scrolls before clicking; measure after that
     y0 = page.evaluate("() => document.querySelector('#tday-today').getBoundingClientRect().top")
     later.click(); page.wait_for_timeout(150)
@@ -1178,52 +1202,51 @@ def test_today(browser):
 
     fm = lambda title, key: page.evaluate("([ti, k]) => __todo.all().find(x => x.title === ti)[k]", [title, key])
     ftxt = lambda title: page.evaluate("ti => { const t = __todo.all().find(x => x.title === ti); return __todo.S.store.files.get(t.file).text; }", title)
-    # ↑ on today's task
-    row(page, names["C"]).locator("[data-act=q-up]").click(); page.wait_for_timeout(1100)
+    # R2-29: the date popup's ↑ on today's task (the phone has no arrows in the rows)
+    row(page, names["C"]).locator(".row-date").click(); page.wait_for_selector("#modal .sh-opt")
+    date_choice(page, "1 day later"); page.wait_for_timeout(400)
     check("↑: due moves one day later (tomorrow) in the file", f"due: {D(1)}" in ftxt(names["C"]), ftxt(names["C"])[:200])
     check("↑: row moves into Upcoming; Today shows the empty hint", page.locator(".group-head").nth(1).inner_text().strip().lower() == "today · 0" and page.locator(".empty-hint", has_text="Nothing due today").count() == 1)
     check("Undo bar offered", page.locator("#undo.on").count() == 1 and names["C"] in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
     page.click("#undo-btn"); page.wait_for_timeout(250)
     check("Undo puts it back on today", fm(names["C"], "due") == D(0) and f"due: {D(0)}" in ftxt(names["C"]))
-    # quick taps add up: one save, Undo goes back to before the first tap
-    da = fm(names["A"], "due"); rA = row(page, names["A"])
-    rA.locator("[data-act=q-up]").click(); rA.locator("[data-act=q-up]").click(); rA.locator("[data-act=q-down]").click(); rA.locator("[data-act=q-up]").click()
-    page.wait_for_timeout(1100)
+    # +1 week counts from the due date (not from today); Undo goes back
+    da = fm(names["A"], "due")
     import datetime as _dt
-    plus2 = (_dt.date.fromisoformat(da) + _dt.timedelta(days=2)).isoformat()
-    check("↑ ↑ ↓ ↑ quickly: the date moves 2 days later from its due date (not from today), saved", fm(names["A"], "due") == plus2 and f"due: {plus2}" in ftxt(names["A"]), (da, fm(names["A"], "due")))
+    plus7 = (_dt.date.fromisoformat(da) + _dt.timedelta(days=7)).isoformat()
+    row(page, names["A"]).locator(".row-date").click(); date_choice(page, "+1 week"); page.wait_for_timeout(400)
+    check("+1 week: the date moves a week later from its due date (not from today), saved", fm(names["A"], "due") == plus7 and f"due: {plus7}" in ftxt(names["A"]), (da, fm(names["A"], "due")))
     page.click("#undo-btn"); page.wait_for_timeout(300)
-    check("…Undo goes back to the date before the first tap", fm(names["A"], "due") == da and f"due: {da}" in ftxt(names["A"]), fm(names["A"], "due"))
+    check("…Undo goes back to the date before", fm(names["A"], "due") == da and f"due: {da}" in ftxt(names["A"]), fm(names["A"], "due"))
     # ● on an overdue task
-    row(page, names["A"]).locator("[data-act=q-dot]").click(); page.wait_for_timeout(250)
+    row(page, names["A"]).locator(".row-date").click(); date_choice(page, "Today"); page.wait_for_timeout(300)
     check("● on an overdue row: due = today", fm(names["A"], "due") == D(0) and f"due: {D(0)}" in ftxt(names["A"]))
     check("…and it shows under Today now", page.locator(".group-head").nth(1).inner_text().strip().lower() == "today · 2")
     # ⋯ → Change due date…
     row(page, names["B"]).locator(".row-more").click()
-    page.locator("#pop button", has_text="Change due date").click()
-    page.fill("#due-pick", D(5))
-    page.locator("#modal [data-a=set]").click(); page.wait_for_timeout(250)
+    page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
+    date_pick(page, D(5)); page.wait_for_timeout(300)
     check("⋯ → Change due date… sets a picked date", fm(names["B"], "due") == D(5), fm(names["B"], "due"))
-    page.locator(f"#rows .row .ttl", has_text=names["E"]).first.locator("xpath=..").locator(".row-more").click()
-    page.locator("#pop button", has_text="Change due date").click()
-    page.locator("#modal .pick .go", has_text="Tomorrow").click(); page.wait_for_timeout(250)
+    page.locator(f"#rows .row .ttl", has_text=names["E"]).first.locator("xpath=ancestor::div[contains(@class,'row ')][1]").locator(".row-more").click()
+    page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
+    date_choice(page, "Tomorrow"); page.wait_for_timeout(300)
     check("Change due date… → Tomorrow", fm(names["E"], "due") == D(1))
 
     # recurring: ↻ shown, the button moves only this occurrence
     page.evaluate("""async ti => { const t = __todo.all().find(x => x.title === ti); t.repeat = 'weekly'; await __todo.saveTask(t); __todo.render(); }""", names["D"])
     rd = row(page, names["D"])
     check("recurring rows show ↻ in the Today view", rd.locator(".rep-ico").count() == 1)
-    rd.locator("[data-act=q-dot]").click(); page.wait_for_timeout(250)
+    rd.locator(".row-date").click(); date_choice(page, "Today"); page.wait_for_timeout(300)
     check("recurring: ● moves only due, repeat stays", fm(names["D"], "due") == D(0) and "repeat: weekly" in ftxt(names["D"]) and fm(names["D"], "status") == "open")
 
-    # fit at 175 %: buttons and ⋯ stay on screen, title column keeps some room
+    # fit at 175 %: the date, folder and ⋮ stay on screen, title column keeps some room
     page.evaluate("() => { document.documentElement.style.setProperty('--z', '1.75'); __todo.render(); }")
     page.wait_for_timeout(150)
     vw = page.evaluate("innerWidth")
-    over_row = page.locator("#rows .row", has=page.locator("[data-act=q-dot]")).first
-    boxes = over_row.locator(".qbtn, .row-more").evaluate_all("els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; })")
+    over_row = page.locator("#rows .row", has=page.locator(".row-date.due-over")).first
+    boxes = over_row.locator(".row-date, .row-folder, .row-more").evaluate_all("els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; })")
     pfx = over_row.locator(".pfx").evaluate("e => e.getBoundingClientRect().right")
-    check("175 %: ↑ ↓ ● + ⋯ fit on screen with room for the title", all(r <= vw + 1 for _, r in boxes) and min(l for l, _ in boxes) - pfx >= 100, (vw, pfx, boxes))
+    check("175 %: date + folder + ⋮ fit on screen with room for the title", all(r <= vw + 1 for _, r in boxes) and min(l for l, _ in boxes) - pfx >= 100, (vw, pfx, boxes))
     page.screenshot(path=str(SHOTS / "27-phone-today-175.png"))
 
     # --- R2-3: quick-add chips in the Today view ---
@@ -1577,9 +1600,8 @@ def test_agent_round1(browser):
     heads = page.evaluate("[...document.querySelectorAll('.tday-head')].map(e => e.getBoundingClientRect().height)")
     z = page.evaluate("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z'))")
     check("T1-10: Today view section headers are ≥ 44 px tall", heads and min(heads) >= 44 * z - 0.5, (heads, z))
-    hit = page.evaluate("""z => { const b = document.querySelector('.row .qbtn'); const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, e = 6 * z - 0.5;
-        return [r.height, document.elementFromPoint(x, r.top - e) === b, document.elementFromPoint(x, r.bottom + e - 1) === b]; }""", z)
-    check("T1-10: the Today-view buttons keep their size but have a ≥ 44 px tap area", hit[1] and hit[2] and hit[0] + 12 * z >= 44 * z - 0.5, (hit, z))
+    hit = page.evaluate("""() => { const d = document.querySelector('.row .row-date').getBoundingClientRect(), m = document.querySelector('.row .row-more').getBoundingClientRect(); return [d.height, d.width, m.height]; }""")
+    check("T1-10 / R2-29: the Today view's date is a ≥ 32 × 34 px target (× text size) and ⋮ is the row's full height (≥ 44 px)", hit[0] >= 32 * z - 0.5 and hit[1] >= 34 * z - 0.5 and hit[2] >= 44 * z - 0.5, (hit, z))
     page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }")
     ttl = page.locator(".row .ttl").first
     check("T1-11: task titles are focusable buttons", ttl.get_attribute("tabindex") == "0" and ttl.get_attribute("role") == "button")
@@ -2802,14 +2824,14 @@ def test_r211_fast_entry(browser):
     check("…tapping it clears the field, hides itself and marks the task changed", page.input_value("#f-due") == "" and not page.is_visible("#f-due-clear") and page.is_enabled("#d-save"))
     page.click("#d-saveclose"); page.wait_for_timeout(300)
     check("…Save removes due from the file", "\ndue:" not in files(page)["solar-panel-cleaning.md"], files(page)["solar-panel-cleaning.md"][:250])
-    row(page, "Fix gate latch").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click()
-    check("R2-13: Change due date… offers 'No date' when there is one", page.locator("#modal .pick .go", has_text="No date").count() == 1)
-    page.locator("#modal .pick .go", has_text="No date").click(); page.wait_for_timeout(300)
+    row(page, "Fix gate latch").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
+    check("R2-13: Change due date… offers 'No date' when there is one", page.locator('#modal [data-a="set:"]').is_enabled())
+    page.locator('#modal [data-a="set:"]').click(); page.wait_for_timeout(300)
     check("…which clears it in the file, with Undo", "\ndue:" not in files(page)["fix-gate-latch.md"] and "no date" in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
     page.click("#undo-btn"); page.wait_for_timeout(300)
     check("…Undo puts the date back", f"due: {D(-1)}" in files(page)["fix-gate-latch.md"])
-    row(page, "A deliberately long").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click()
-    check("…no 'No date' choice for a task without a date", page.locator("#modal .pick .go", has_text="No date").count() == 0)
+    row(page, "A deliberately long").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
+    check("…'No date' is greyed out for a task without a date", page.locator('#modal [data-a="set:"]').is_disabled())
     page.click("#modal [data-a=cancel]")
     page.evaluate("() => __todo.openDrawer('t-s19')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
     page.click("#f-due-clear"); page.click("#d-saveclose"); page.wait_for_timeout(300)
@@ -2826,7 +2848,634 @@ def test_r211_fast_entry(browser):
     ctx.close()
 
 
+# ---------------------------------------------------------------- R2-26 … R2-32: list view (tags, filter, dates, shortcuts)
+MK_JS = r"""window.__mk = async (title, list, tags, order, due, extra) => { const T = __todo;
+  const t = { file:'', version:null, id:'t-' + Math.random().toString(36).slice(2, 10), title, status:'open', prefix:'', list, collections:tags || [], parent:'', order,
+    due: due || '', repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true, ...(extra || {}) };
+  T.S.tasks.set(t.id, t); await T.saveTask(t); return t.id; };
+window.__ftxt = id => { const t = __todo.get(id); return __todo.S.store.files.get(t.file).text; };"""
+
+
+def r226_touch(ctx, page):
+    cdp = ctx.new_cdp_session(page)
+    def t(kind, x=0, y=0):
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if kind in ("touchEnd", "touchCancel") else [{"x": x, "y": y}]})
+    return t
+
+
+def r226_slide(page, touch, el, dy_total, hold_ms=600, steps=8, before_end=None):
+    """Phone: press on el, hold, then slide dy_total px (negative = up) in small steps, then lift."""
+    b = el.bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(hold_ms)
+    for i in range(1, steps + 1):
+        touch("touchMove", x, y + dy_total * i / steps); page.wait_for_timeout(30)
+    out = before_end() if before_end else None
+    touch("touchEnd"); page.wait_for_timeout(450)
+    return out
+
+
+def test_r226_list_view(browser):
+    print("\n[28] R2-26 … R2-32: tags, sort, filter, Details, dates, gestures, tag/folder shortcuts, outside click, rename")
+    D = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    md = lambda d: f"{int(d[5:7])}/{int(d[8:])}" + ("" if d[:4] == str(datetime.date.today().year) else "/" + d[2:4])
+    dd = lambda s, n: (datetime.date.fromisoformat(s) + datetime.timedelta(days=n)).isoformat()
+    ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "Home", "todo.textSize": 125}) + MK_JS)
+    page.goto(APP); page.wait_for_selector(".row")
+    files = lambda: {k: v["text"] for k, v in page.evaluate("() => Object.fromEntries([...__todo.S.store.files].map(([k, v]) => [k, { text: v.text }]))").items()}
+    ttls = lambda: [x.split("\n")[0].strip() for x in page.locator("#rows .row .ttl").all_inner_texts()]
+    font0 = page.evaluate("() => [getComputedStyle(document.querySelector('.row .ttl')).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--z')]")
+    check("title font size unchanged: 16 px × text size", abs(float(font0[0][:-2]) - 16 * float(font0[1])) < 0.01, font0)
+    # a folder of tagged tasks, in a manual order that differs from the tag order
+    ids = page.evaluate("""async () => { const T = __todo; await T.S.store.createFolder('Sorting'); T.S.lists.push('Sorting'); await T.saveConfig();
+      const td = (() => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })();
+      const spec = [['Sort untagged', []], ['Sort errands', ['ERRANDS']], ['Sort ten', ['10']], ['Sort three', ['3', 'bills']], ['Sort two', ['bills', '2']], ['Sort one-a', ['1a', 'Errands']], ['Sort one', ['1']], ['Sort tie', ['2', 'bills']]];
+      const out = {}; let o = 1; for (const [ti, tags] of spec) out[ti] = await __mk(ti, 'Sorting', tags, ti === 'Sort tie' ? 0 : o++, td);
+      T.render(); return out; }""")
+    by_tags = ["Sort one", "Sort one-a", "Sort tie", "Sort two", "Sort three", "Sort ten", "Sort errands", "Sort untagged"]
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Sorting").click(); page.wait_for_timeout(200)
+    check("R2-26: a folder view starts in Manual (the bar's switch says so)", page.locator("#lv-sort [data-v=manual].lv-on").count() == 1)
+    check("R2-26: Manual keeps the drag order exactly", ttls() == ["Sort tie", "Sort untagged", "Sort errands", "Sort ten", "Sort three", "Sort two", "Sort one-a", "Sort one"], ttls())
+    before = files()
+    page.click("#lv-sort [data-v=tags]"); page.wait_for_timeout(150)
+    check("R2-26: By tags: [1] < [1a, errands] < [2, bills] (ties keep order) < [3, bills] < [10] < [errands] (case ignored) < untagged", ttls() == by_tags, ttls())
+    check("R2-26: switching the sort writes no file", files() == before)
+    page.screenshot(path=str(SHOTS / "60-phone-folder-bytags.png"))
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Home").click(); page.wait_for_timeout(200)
+    check("…another folder keeps its own (Manual)", page.locator("#lv-sort [data-v=manual].lv-on").count() == 1)
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Sorting").click(); page.wait_for_timeout(200)
+    check("R2-26: the sort is remembered per view on this device", ttls() == by_tags and page.evaluate("localStorage.getItem('todo.sort|folder:Sorting')") == '"tags"', ttls())
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Home").click(); page.wait_for_timeout(200)
+    # second line: pills without #, no folder in folder views, untagged rows have none
+    rf = row(page, "Fix gate latch")
+    check("R2-28: tags as pills on the second line, no #", rf.locator(".row-pill").all_inner_texts() == ["repairs"] and "#" not in rf.locator(".row-l2").inner_text())
+    check("R2-28: folder views show no folder name; untagged rows show a grey “＋ tag” (2026-12-21)", page.locator("#rows .row-folder").count() == 0 and row(page, "A deliberately long").locator(".row-addtag").count() == 1)
+    # long titles still scroll sideways
+    sw = page.evaluate("() => { const s = document.querySelector('#scroller'); return [s.scrollWidth, s.clientWidth]; }")
+    page.evaluate("() => { document.querySelector('#scroller').scrollLeft = 200; }"); page.wait_for_timeout(100)
+    sl = page.evaluate("document.querySelector('#scroller').scrollLeft")
+    check("long titles still scroll sideways (the whole list), the date and ⋮ stay pinned", sw[0] > sw[1] + 100 and sl > 100 and page.locator(".row .row-more").first.bounding_box()["x"] + 10 < 412, (sw, sl))
+    page.evaluate("() => { document.querySelector('#scroller').scrollLeft = 0; }")
+
+    # ---- Today view: By tags by default, inside each day; day bands; folder on the second line ----
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Today (all folders)").click(); page.wait_for_timeout(200)
+    check("R2-26: the Today view starts in By tags", page.locator("#lv-sort [data-v=tags].lv-on").count() == 1)
+    tl = ttls()
+    check("R2-26: Today sorts the day by tags (HVAC [repairs, wild-flower-manor] after [errands])", tl == by_tags[:-1] + ["Replace HVAC filter", "Sort untagged"], tl)
+    rt = row(page, "Sort one")
+    check("R2-28: the Today view shows the folder under the date", rt.locator(".act-l2 .row-folder").inner_text().strip() == "Sorting")
+    check("R2-28: untagged rows in the Today view show a faint ＋ tag", row(page, "Sort untagged").locator(".row-addtag").count() == 1)
+    bands = page.evaluate("() => [...document.querySelectorAll('#rows .row')].map(r => getComputedStyle(r).backgroundColor)")
+    check("R2-29: today's rows have the faint green background", set(bands) == {"rgb(15, 33, 23)"}, set(bands))
+    page.evaluate("async () => { for (const [n, t] of [[1, 'Sort ten'], [3, 'Sort errands'], [3, 'Sort untagged'], [-2, 'Sort three']]){ const x = __todo.all().find(y => y.title === t); const d = new Date(); d.setDate(d.getDate() + n); x.due = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); await __todo.saveTask(x); } __todo.TODAY_OPEN.up = true; __todo.TODAY_OPEN.over = true; __todo.render(); }")
+    page.wait_for_timeout(150)
+    bg = lambda t: row(page, t).evaluate("r => getComputedStyle(r).backgroundColor")
+    greys = ("rgb(10, 13, 17)", "rgb(23, 28, 35)")
+    check("R2-29: other days alternate per date (+3 vs +2); one day's tasks share a background", bg("Sort errands") == bg("Sort untagged") != bg("Weekly review") and bg("Weekly review") in greys and bg("Sort errands") in greys, (bg("Sort errands"), bg("Sort untagged"), bg("Weekly review")))
+    check("R2-29: date colours: blue later, green today, red overdue", row(page, "Sort ten").locator(".row-date.due-later").count() == 1 and row(page, "Sort one").locator(".row-date.due-today").count() == 1 and row(page, "Sort three").locator(".row-date.due-over").count() == 1
+          and row(page, "Sort ten").locator(".row-date").inner_text().strip() == md(D(1)))
+    page.screenshot(path=str(SHOTS / "61-phone-today-bands.png"))
+    # Details off: no second line; remembered
+    page.click("#lv-details"); page.wait_for_timeout(100)
+    check("R2-28: Details off hides every second line", page.locator("#rows .row-l2").count() == 0 and page.locator("#rows .row-folder").count() == 0)
+    page.screenshot(path=str(SHOTS / "62-phone-today-details-off.png"))
+    check("…remembered on this device", page.evaluate("localStorage.getItem('todo.details')") == "false")
+    page.click("#lv-details"); page.wait_for_timeout(100)
+    check("…Details on shows it again", page.locator("#rows .row-l2").count() > 0)
+
+    # ---- R2-27 filter ----
+    before = files()
+    page.click("#lv-filter"); page.wait_for_selector("#modal .sh-chip")
+    page.screenshot(path=str(SHOTS / "63-phone-filter-popup.png"))
+    page.locator("#modal .sh-chip", has_text="bills").click(); page.wait_for_timeout(150)
+    page.click("#modal [data-a=done]"); page.wait_for_timeout(100)
+    n_all = page.evaluate("() => __todo.all().filter(t => /^\\d{4}-\\d{2}-\\d{2}$/.test(t.due) && t.status !== 'done' && t.status !== 'archived').length")
+    n_bills = page.evaluate("() => __todo.all().filter(t => /^\\d{4}-\\d{2}-\\d{2}$/.test(t.due) && t.status !== 'done' && t.status !== 'archived' && t.collections.some(g => g.toLowerCase() === 'bills')).length")
+    check("R2-27: a tag filter shows only the tasks with it", set(ttls()) == {"Sort tie", "Sort two", "Sort three"}, ttls())
+    check("R2-27: the bar reads 'Filter: bills · N hidden' and the icon shows a count", page.inner_text("#flt-text") == f"Filter: bills · {n_all - n_bills} hidden" and page.inner_text("#lv-filter .lv-cnt") == "1", (page.inner_text("#flt-text"), n_all, n_bills))
+    page.click("#lv-filter"); page.locator("#modal .sh-chip", has_text="Rental").click(); page.locator("#modal .sh-chip", has_text="untagged").click(); page.wait_for_timeout(100)
+    check("R2-27: any tag AND any folder (bills or untagged, in Rental)", set(ttls()) == {"Quarterly bookkeeping", "Collect rent"}, ttls())
+    page.locator("#modal .sh-chip", has_text="Rental").click(); page.locator("#modal .sh-chip", has_text="Sorting").click(); page.wait_for_timeout(100)
+    check("…bills or untagged in Sorting", set(ttls()) == {"Sort tie", "Sort two", "Sort three", "Sort untagged"}, ttls())
+    page.click("#modal [data-a=done]")
+    check("R2-27: the filter is stored on this device", page.evaluate("JSON.parse(localStorage.getItem('todo.filter'))") == {"tags": ["bills", "(untagged)"], "folders": ["Sorting"]} and page.inner_text("#lv-filter .lv-cnt") == "3", page.evaluate("localStorage.getItem('todo.filter')"))
+    page.click("#flt-clear"); page.wait_for_timeout(100)
+    check("R2-27: ✕ on the bar clears it", page.locator("#flt-bar").is_hidden() and len(ttls()) > 8)
+    page.click("#lv-filter"); page.locator("#modal .sh-chip", has_text="errands").first.click(); page.click("#modal [data-a=clear]"); page.wait_for_timeout(100)
+    check("R2-27: Clear all in the popup clears it", page.locator("#modal .sh-chip.sh-on").count() == 0 and page.locator("#flt-bar").is_hidden())
+    page.click("#modal [data-a=done]")
+    # a matching subtask brings its parent along (folder view)
+    page.evaluate("async () => { const k = __todo.get('t-s07'); k.collections = ['kid']; await __todo.saveTask(k); __todo.render(); }")
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Home").click(); page.wait_for_timeout(200)
+    page.click("#lv-filter")
+    check("R2-27: in a folder view the folder section is greyed out", page.locator("#modal .sh-chip:disabled").count() >= 3 and "folder filter applies in the Today view" in page.inner_text("#modal"))
+    page.locator("#modal .sh-chip", has_text="kid").click(); page.click("#modal [data-a=done]"); page.wait_for_timeout(100)
+    check("R2-27: a matching subtask brings its parent (opened), with '+1 subtask hidden by the filter'", ttls() == ["Solar panel cleaning", "Compare inverter readings"] and page.inner_text(".flt-hid").strip() == "+1 subtask hidden by the filter", (ttls(), page.locator(".flt-hid").all_inner_texts()))
+    page.click("#flt-clear"); page.wait_for_timeout(100)
+    check("R2-27: filtering writes no file", {k: v for k, v in files().items() if "inverter" not in k} == {k: v for k, v in before.items() if "inverter" not in k})
+
+    # ---- R2-29 date popup: every choice, the calendar, No date, Undo ----
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Today (all folders)").click(); page.wait_for_timeout(200)
+    t3 = ids["Sort three"]; d0 = page.evaluate(f"__todo.get('{t3}').due")
+    row(page, "Sort three").locator(".row-date").click(); page.wait_for_selector("#modal .sh-opt")
+    page.screenshot(path=str(SHOTS / "64-phone-date-popup.png"))
+    td = datetime.date.today(); dow = (td.weekday() + 1) % 7
+
+    def plus_month(s):
+        import calendar
+        y, m, d = map(int, s.split("-")); m += 1; y += m > 12; m = (m - 1) % 12 + 1
+        return f"{y}-{m:02d}-{min(d, calendar.monthrange(y, m)[1]):02d}"
+    want = [dd(d0, 1), D(0), dd(d0, -1), dd(d0, -7), D(1), dd(d0, 7), D(((8 - dow) % 7) or 7), D(((6 - dow + 7) % 7) or 7), plus_month(d0)]
+    opts = page.locator("#modal .sh-grid > .sh-opt[data-a^='set:2']")
+    got = opts.evaluate_all("els => els.map(e => e.dataset.a.slice(4))")
+    texts = opts.all_inner_texts()
+    labels = [x.split("\n")[0].strip() for x in texts]
+    check("R2-29: the date popup: ↑ ● ↓ · −1 week · Tomorrow · +1 week · Next Mon · Weekend · +1 month, each giving the date it shows", got == want and labels == ["↑", "●", "↓", "−1 week", "Tomorrow", "+1 week", "Next Mon", "Weekend", "+1 month"]
+          and all(md(w) in texts[i] for i, w in enumerate(want)), (got, want, labels))
+    page.click("#modal .sh-x"); page.wait_for_timeout(100)
+    check("✕ closes it without a change", page.locator("#modal-bg.on").count() == 0 and page.evaluate(f"__todo.get('{t3}').due") == d0)
+    row(page, "Sort three").locator(".row-date").click(); page.keyboard.press("Escape"); page.wait_for_timeout(100)
+    check("Esc closes it without a change", page.locator("#modal-bg.on").count() == 0 and page.evaluate(f"__todo.get('{t3}').due") == d0)
+    row(page, "Sort three").locator(".row-date").click(); page.mouse.click(200, 20); page.wait_for_timeout(100)
+    check("a tap outside closes it without a change", page.locator("#modal-bg.on").count() == 0 and page.evaluate(f"__todo.get('{t3}').due") == d0)
+    row(page, "Sort three").locator(".row-date").click(); date_choice(page, "+1 month"); page.wait_for_timeout(400)
+    check("one tap applies (+1 month) and saves", page.evaluate(f"__todo.get('{t3}').due") == want[8] and f"due: {want[8]}" in page.evaluate(f"__ftxt('{t3}')"))
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    check("…with Undo", page.evaluate(f"__todo.get('{t3}').due") == d0)
+    row(page, "Sort three").locator(".row-date").click(); page.locator("#modal .sh-opt", has_text="Pick a date").click()
+    check("Pick a date… shows a month calendar in the popup", page.locator("#modal .rpk-grid .rpk-day").count() >= 28)
+    page.click("#modal [data-a='cm:1']"); page.click("#modal [data-a='cm:-1']"); page.click("#modal [data-a='cm:-1']")
+    tgt = page.locator("#modal .rpk-day").nth(9).get_attribute("data-a")[4:]
+    page.locator("#modal .rpk-day").nth(9).click(); page.wait_for_timeout(400)
+    prev_month = (datetime.date.fromisoformat(d0).replace(day=1) - datetime.timedelta(days=1)).isoformat()[:7]
+    check("…paging months and tapping a day sets it", page.evaluate(f"__todo.get('{t3}').due") == tgt and tgt == prev_month + "-10", (tgt, d0))
+    page.evaluate(f"async () => {{ const t = __todo.get('{t3}'); t.due = '{d0}'; await __todo.saveTask(t); __todo.render(); }}")
+    row(page, "Sort three").locator(".row-date").click(); page.locator('#modal [data-a="set:"]').click(); page.wait_for_timeout(400)
+    check("No date removes due: (the row leaves the Today view)", "\ndue:" not in page.evaluate(f"__ftxt('{t3}')") and row(page, "Sort three").count() == 0)
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    page.evaluate(f"async () => {{ const t = __todo.get('{t3}'); t.due = '{D(0)}'; t.status = 'done'; t.completed = '{D(0)}'; await __todo.saveTask(t); __todo.S.showDone = true; __todo.render(); }}")
+    check("R2-29: a done task's date is grey", row(page, "Sort three").locator(".row-date.due-done").count() == 1)
+    page.evaluate(f"async () => {{ const t = __todo.get('{t3}'); t.status = 'open'; t.completed = ''; t.due = '{D(400)}'; await __todo.saveTask(t); __todo.S.showDone = false; __todo.TODAY_OPEN.later = true; __todo.render(); }}")
+    check("R2-29: another year's date shows the year", row(page, "Sort three").locator(".row-date").inner_text().strip() == md(D(400)) and md(D(400)).count("/") == 2, row(page, "Sort three").locator(".row-date").inner_text())
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }")
+    check("R2-29: no due date → a calendar icon", row(page, "A deliberately long").locator(".row-date.due-nodue svg").count() == 1)
+    # only the due: line changes (CRLF, unknown keys, a comment, quoting kept)
+    crlf = "---\r\nid: t-crlf\r\ntitle: 'Odd: file'\r\nstatus: open\r\ncollections: ['1', \"two words\"]   # keep me\r\norder: 2\r\ndue: " + D(0) + "\r\nmystery: [a, b]\r\n---\r\nBody line\r\n- [ ] item\r\n"
+    page.evaluate("async t => { await __todo.S.store.create('Home/crlf.md', t); await __todo.poll(true); __todo.render(); }", crlf); page.wait_for_timeout(300)
+    row(page, "Odd: file").locator(".row-date").click(); date_choice(page, "Tomorrow"); page.wait_for_timeout(400)
+    after = files()["Home/crlf.md"]
+    check("R2-29: only the due: line changes (CRLF, unknown keys, quoting, comments, body kept byte for byte)", after == crlf.replace("due: " + D(0), "due: " + D(1)), repr(after))
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    check("…and Undo puts the same bytes back", files()["Home/crlf.md"] == crlf, repr(files()["Home/crlf.md"]))
+    blk = "---\nid: t-blk\ntitle: Block list\nstatus: open\ncollections:\n  - a, b\n  - c\norder: 3\n---\n"
+    page.evaluate("async t => { await __todo.S.store.create('Home/blk.md', t); await __todo.poll(true); __todo.render(); }", blk); page.wait_for_timeout(300)
+    page.evaluate("async () => { const t = __todo.get('t-blk'); __todo.S.details = true; __todo.render(); }")
+    row(page, "Block list").locator(".row-tags").click(); page.locator("#modal .sh-chip", has_text="repairs").first.click(); page.wait_for_timeout(300); page.click("#modal [data-a=done]")
+    bt = files()["Home/blk.md"]
+    check("R2-30: a block-list tag holding a comma stays one tag when the line is rewritten", page.evaluate("t => __todo.parseTask('x.md', t, 'v').collections", bt) == ["a, b", "c", "repairs"] and bt.startswith("---\nid: t-blk\ntitle: Block list\nstatus: open\ncollections: [") and bt.endswith("\norder: 3\n---\n"), bt)
+
+    # ---- R2-29 / R2-30 gestures on the phone (real touch events) ----
+    touch = r226_touch(ctx, page)
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Sorting'; __todo.render(); }"); page.wait_for_timeout(150)
+    t1 = ids["Sort one"]; d1 = page.evaluate(f"__todo.get('{t1}').due")
+    bubble = r226_slide(page, touch, row(page, "Sort one").locator(".row-date"), -2 * 26 - 8, before_end=lambda: (page.inner_text("#lv-bubble"), page.evaluate("[...document.querySelectorAll('.row-hold')].length")))
+    check("hold 450 ms then slide up 2 steps → +2 days (saved)", page.evaluate(f"__todo.get('{t1}').due") == dd(d1, 2) and f"due: {dd(d1, 2)}" in page.evaluate(f"__ftxt('{t1}')"), page.evaluate(f"__todo.get('{t1}').due"))
+    check("…the bubble showed the new date and '+2 days' while it flashed", "+2 days" in bubble[0] and bubble[1] == 1, bubble)
+    check("…the popup didn't open after the lift-off", page.locator("#modal-bg.on").count() == 0)
+    r226_slide(page, touch, row(page, "Sort one").locator(".row-date"), 3 * 26 + 8)
+    check("slide down 3 steps → 3 days earlier", page.evaluate(f"__todo.get('{t1}').due") == dd(d1, -1))
+    fbefore = page.evaluate(f"__ftxt('{t1}')")
+    r226_slide(page, touch, row(page, "Sort one").locator(".row-date"), 0)
+    check("hold and let go without sliding (back at the start) → no change", page.evaluate(f"__ftxt('{t1}')") == fbefore and "No change" in page.inner_text("#toast"))
+    r226_slide(page, touch, row(page, "Sort one").locator(".row-date"), 40, hold_ms=100)
+    check("moving before the hold is a scroll, not a slide", page.evaluate(f"__ftxt('{t1}')") == fbefore)
+    page.wait_for_timeout(600)
+    row(page, "Sort one").locator(".row-date").tap(); page.wait_for_timeout(200)
+    check("a tap on the date opens the popup", page.locator("#modal .sh-opt").count() >= 9)
+    page.click("#modal [data-a=cancel]")
+    check("the checkbox isn't affected by any of it", page.evaluate(f"__todo.get('{t1}').status") == "open")
+    # the list doesn't scroll during a slide (and pull to refresh stays shut at the top)
+    page.evaluate("async () => { for (let i = 0; i < 14; i++) await __mk('Filler ' + i, 'Sorting', [], 20 + i, ''); __todo.render(); }"); page.wait_for_timeout(200)
+    page.evaluate("() => { document.querySelector('#scroller').scrollTop = 0; }")
+    ptr = r226_slide(page, touch, row(page, "Sort two").locator(".row-date"), 2 * 26 + 8, before_end=lambda: page.evaluate("[document.querySelector('#scroller').scrollTop, document.querySelector('#ptr').offsetHeight]"))
+    check("…sliding down at the top: no scroll, no pull to refresh", ptr == [0, 0], ptr)
+    page.evaluate("() => { document.querySelector('#scroller').scrollTop = 120; }"); page.wait_for_timeout(100)
+    el = page.locator("#rows .row", has=page.locator(".ttl", has_text="Filler 3")).locator(".row-date")
+    st = r226_slide(page, touch, el, -3 * 26 - 8, before_end=lambda: page.evaluate("document.querySelector('#scroller').scrollTop"))
+    check("…sliding up mid-list: scrollTop unchanged during the slide", st == 120 and page.evaluate("document.querySelector('#scroller').scrollTop") == 120, st)
+    # number slide on the tags
+    t3b = ids["Sort three"]
+    page.evaluate(f"async () => {{ const t = __todo.get('{t3b}'); t.due = ''; await __todo.saveTask(t); __todo.render(); }}")
+    f3 = page.evaluate(f"__ftxt('{t3b}')")
+    nb = r226_slide(page, touch, row(page, "Sort three").locator(".row-tags"), -2 * 26 - 8, before_end=lambda: page.inner_text("#lv-bubble"))
+    f3b = page.evaluate(f"__ftxt('{t3b}')")
+    check("R2-30: slide up 2 steps on the tags: number 3 → 1 (only that tag; only the collections: line changes)", page.evaluate(f"__todo.get('{t3b}').collections") == ["1", "bills"]
+          and f3b == f3.replace("collections: ['3', bills]", "collections: ['1', bills]"), (f3, f3b))
+    check("…the bubble said where it lands", "Number 1" in nb and ("below" in nb or "at the top" in nb), nb)
+    te = ids["Sort errands"]; fe = page.evaluate(f"__ftxt('{te}')")
+    r226_slide(page, touch, row(page, "Sort errands").locator(".row-tags"), 26 + 8)
+    check("R2-30: a task without a number gets the next after the highest among its peers on the first step (10 → one step down = 11; Geoff 2026-12-22)", page.evaluate(f"__todo.get('{te}').collections") == ["11", "ERRANDS"]
+          and page.evaluate(f"__ftxt('{te}')") == fe.replace("collections: [ERRANDS]", "collections: ['11', ERRANDS]"), page.evaluate(f"__ftxt('{te}')"))
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    check("…pure: no number, peers up to 1: down 1 = 2, down 2 = 3, up 1 = 2, up 2 = 1; with a number 3: down 1 = 4, up 1 = 2",
+          page.evaluate("[[null,2,-1],[null,2,-2],[null,2,1],[null,2,2],[null,2,5],[3,3,-1],[3,3,1]].map(([num, base, steps]) => __todo.numAt({ num, base, steps })).join()") == "2,3,2,1,1,4,2")
+    check("…Undo takes it back", page.evaluate(f"__todo.get('{te}').collections") == ["ERRANDS"] and page.evaluate(f"__ftxt('{te}')") == fe)
+    # the bubble screenshot
+    b = row(page, "Sort ten").locator(".row-date").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(600); touch("touchMove", x, y - 30); touch("touchMove", x, y - 60); page.wait_for_timeout(100)
+    page.screenshot(path=str(SHOTS / "65-phone-hold-slide-bubble.png")); touch("touchEnd"); page.wait_for_timeout(400)
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+
+    # ---- R2-26 long-press in By tags; R2-30 tag editor and folder picker ----
+    page.click("#lv-sort [data-v=tags]"); page.wait_for_timeout(100)
+    b = row(page, "Sort two").locator(".ttl").bounding_box(); touch("touchStart", b["x"] + 30, b["y"] + 10); page.wait_for_timeout(600); touch("touchEnd"); page.wait_for_timeout(100)
+    check("R2-26: in By tags a long-press says to switch to Manual (no drag)", "switch to Manual" in page.inner_text("#toast") and page.locator("#drag-ghost").count() == 0, page.inner_text("#toast"))
+    page.wait_for_timeout(500)
+    tt = ids["Sort ten"]; ft = page.evaluate(f"__ftxt('{tt}')")
+    row(page, "Sort ten").locator(".row-tags").tap(); page.wait_for_selector("#modal .sh-chip")
+    page.screenshot(path=str(SHOTS / "66-phone-tag-editor.png"))
+    page.locator("#modal .sh-chip", has_text="bills").first.click(); page.wait_for_timeout(300)
+    check("R2-30: a chip adds the tag and saves at once (only the collections: line)", page.evaluate(f"__todo.get('{tt}').collections") == ["10", "bills"]
+          and page.evaluate(f"__ftxt('{tt}')") == ft.replace("collections: ['10']", "collections: ['10', bills]") and page.locator("#modal .sh-chip.sh-on", has_text="bills").count() == 1, page.evaluate(f"__ftxt('{tt}')"))
+    page.locator("#modal .sh-chip", has_text="bills").first.click(); page.wait_for_timeout(300)
+    check("…tapping it again removes it", page.evaluate(f"__todo.get('{tt}').collections") == ["10"] and page.evaluate(f"__ftxt('{tt}')") == ft)
+    page.fill("#sh-newtag", "#Urgent"); page.press("#sh-newtag", "Enter"); page.wait_for_timeout(300)
+    check("R2-30: New tag: a typed # is dropped", page.evaluate(f"__todo.get('{tt}').collections") == ["10", "Urgent"] and "Urgent]" in page.evaluate(f"__ftxt('{tt}')") and "#" not in page.evaluate(f"__ftxt('{tt}')").split("---")[1])
+    page.fill("#sh-newtag", "x]"); page.press("#sh-newtag", "Enter"); page.wait_for_timeout(300)
+    txt = page.evaluate(f"__ftxt('{tt}')")
+    check("R2-30: a tag with [ ] , { } is quoted inside the list, so the file still reads back the same", page.evaluate("t => __todo.parseTask('x.md', t, 'v').collections", txt) == ["10", "Urgent", "x]"] and not page.evaluate("t => __todo.parseTask('x.md', t, 'v').readonly", txt), txt)
+    page.locator("#modal .sh-chip.sh-on", has_text="x]").click(); page.wait_for_timeout(300)
+    page.locator("#modal [data-a^='only:']", has_text="Urgent").click(); page.wait_for_timeout(150)
+    check("R2-30: Show only tasks with: sets the filter", page.evaluate("__todo.S.flt.tags") == ["urgent"] and ttls() == ["Sort ten"] and page.locator("#modal-bg.on").count() == 0, ttls())
+    page.click("#flt-clear"); page.wait_for_timeout(100)
+    page.click("#list-name"); page.locator("#modal .pick .go", has_text="Today (all folders)").click(); page.wait_for_timeout(200)
+    page.evaluate("async () => { const s = __todo.get('t-s05'); const d = new Date(); s.due = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); await __todo.saveTask(s); __todo.render(); }")
+    fam = ["solar-panel-cleaning.md", "get-quotes.md", "compare-inverter-readings.md", "export-readings-csv.md"]
+    row(page, "Solar panel cleaning").locator(".row-folder").tap(); page.wait_for_selector("#modal .sh-opt")
+    page.screenshot(path=str(SHOTS / "67-phone-folder-picker.png"))
+    check("R2-30: the folder picker: Open Home, then Move to every other folder (Home ticked)", page.locator("#modal .sh-go").inner_text().strip() == "Open Home" and page.locator("#modal .sh-cur").inner_text().strip() == "✓ Home"
+          and "3 subtasks move with it" in page.inner_text("#modal .sh-sub"))
+    page.locator("#modal .sh-opt", has_text="Rental").click(); page.wait_for_timeout(600)
+    fs = files()
+    check("R2-30: Move to moves the whole family into the folder", all(("Rental/" + n) in fs and ("Home/" + n) not in fs for n in fam), [k for k in fs if any(n in k for n in fam)])
+    check("…with Undo", page.locator("#undo.on").count() == 1 and "Rental" in page.inner_text("#undo-msg"))
+    page.click("#undo-btn"); page.wait_for_timeout(600)
+    fs = files()
+    check("…Undo moves the family back", all(("Home/" + n) in fs for n in fam), [k for k in fs if any(n in k for n in fam)])
+    row(page, "Solar panel cleaning").locator(".row-folder").tap(); page.locator("#modal .sh-go").click(); page.wait_for_timeout(200)
+    check("R2-30: Open <folder> jumps to that folder", page.inner_text("#list-label") == "Home" and page.evaluate("__todo.S.view") == "list")
+    # editor Tags: suggestions, # dropped
+    row(page, "A deliberately long").locator(".ttl").click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    check("R2-26: the editor says Tags (not Collections)", "Tags" in page.inner_text("#drawer .d-fields") and "Collections" not in page.inner_text("#drawer .d-fields"))
+    page.click("#f-coll"); page.keyboard.type("bil"); page.wait_for_timeout(100)
+    sug = page.locator("#f-tag-sug .tag-sug").all_inner_texts()
+    check("R2-26: the Tags box suggests tags in use, with counts", any(x.startswith("bills") for x in sug), sug)
+    page.locator("#f-tag-sug .tag-sug", has_text="bills").click(); page.keyboard.type("#now"); page.wait_for_timeout(100)
+    page.click("#d-saveclose"); page.wait_for_timeout(400)
+    check("R2-26: a typed #now is saved as now", page.evaluate("__todo.get('t-s18').collections") == ["bills", "now"] and "collections: [bills, now]" in files()["Home/long-title-example.md"], files()["Home/long-title-example.md"][:200])
+    # after a reload (the demo data starts fresh): By tags, Details off and a filter are all still there
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }")
+    page.click("#lv-sort [data-v=tags]"); page.click("#lv-details")
+    page.click("#lv-filter"); page.locator("#modal .sh-chip", has_text="repairs").click(); page.click("#modal [data-a=done]"); page.wait_for_timeout(100)
+    page.reload(); page.wait_for_selector("#flt-bar:not([hidden])")
+    check("after a reload: the sort, Details off and the filter are remembered", page.locator("#lv-sort [data-v=tags].lv-on").count() == 1 and page.locator("#rows .row-l2").count() == 0
+          and page.get_attribute("#lv-details", "aria-pressed") == "false" and ttls() == ["Fix gate latch"] and "Filter: repairs" in page.inner_text("#flt-text"), ttls())
+    page.click("#flt-clear"); page.click("#lv-details")
+    check("R2-26 … R2-30 (phone): no page errors", not errors, errors[:3])
+    ctx.close()
+
+    # ---------- PC: arrows, mouse drag and click, R2-31 outside click, R2-32 rename ----------
+    ctx, page, errors = new_page(browser, init=ls_init(**{"todo.source": "demo", "todo.view2": "due"}) + MK_JS)
+    page.goto(APP); page.wait_for_selector(".row")
+    files = lambda: {k: v["text"] for k, v in page.evaluate("() => Object.fromEntries([...__todo.S.store.files].map(([k, v]) => [k, { text: v.text }]))").items()}
+    page.evaluate("() => { __todo.TODAY_OPEN.up = true; __todo.TODAY_OPEN.over = true; __todo.render(); }"); page.wait_for_timeout(100)
+    page.screenshot(path=str(SHOTS / "68-pc-today.png"))
+    rh = row(page, "Replace HVAC filter"); ro = row(page, "Fix gate latch")
+    check("R2-29 PC: compact ↑ ● ↓ in that order next to the date (● hidden on today's rows)", ro.locator(".row-arr .qbtn").all_inner_texts() == ["↑", "●", "↓"] and rh.locator(".row-arr .qhide").count() == 1)
+    w = ro.locator(".row-arr").bounding_box()["width"]
+    check("…about 45 px for all three", 40 <= w <= 52, w)
+    fx = lambda: page.evaluate("__todo.get('t-s03').due")
+    da = fx()
+    ro.locator("[data-act=q-up]").click(); ro.locator("[data-act=q-up]").click(); ro.locator("[data-act=q-down]").click(); ro.locator("[data-act=q-up]").click()
+    page.wait_for_timeout(1100)
+    check("R2-14 PC: ↑ ↑ ↓ ↑ quickly: 2 days later from its due date, saved once", fx() == dd(da, 2) and f"due: {dd(da, 2)}" in files()["Home/fix-gate-latch.md"], (da, fx()))
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    check("…Undo goes back to the date before the first click", fx() == da)
+    # mouse drag on the date: 6 px dead zone, no hold
+    db = row(page, "Fix gate latch").locator(".row-date").bounding_box(); x, y = db["x"] + db["width"] / 2, db["y"] + db["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 4); page.mouse.move(x, y - 6 - 26 * 3 - 10, steps=20); page.mouse.up(); page.wait_for_timeout(700)
+    check("R2-29 PC: dragging the date up 3 steps → 3 days later, no popup", fx() == dd(da, 3) and page.locator("#modal-bg.on").count() == 0, fx())
+    db = row(page, "Fix gate latch").locator(".row-date").bounding_box(); x, y = db["x"] + db["width"] / 2, db["y"] + db["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 3); page.mouse.up(); page.wait_for_timeout(200)
+    check("R2-29 PC: a click (within the dead zone) opens the popup", page.locator("#modal .sh-opt").count() >= 9)
+    page.screenshot(path=str(SHOTS / "69-pc-date-popup.png"))
+    page.click("#modal [data-a=cancel]")
+    page.click("#undo-btn"); page.wait_for_timeout(300)
+    tb = row(page, "Fix gate latch").locator(".row-tags").bounding_box(); x, y = tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 6 + 26 + 10, steps=20); page.mouse.up(); page.wait_for_timeout(700)
+    cs = page.evaluate("__todo.get('t-s03').collections")
+    check("R2-30 PC: dragging the tags down gives a number", len(cs) == 2 and cs[0].isdigit() and "repairs" in cs, cs)
+    row(page, "Fix gate latch").locator(".row-tags").click(); page.wait_for_selector("#modal .sh-chip")
+    page.screenshot(path=str(SHOTS / "70-pc-tag-editor.png"))
+    page.click("#modal .sh-x")
+    row(page, "Fix gate latch").locator(".row-folder").click(); page.wait_for_selector("#modal .sh-go")
+    page.screenshot(path=str(SHOTS / "71-pc-folder-picker.png"))
+    page.click("#modal [data-a=cancel]")
+    page.click("#lv-filter"); page.wait_for_selector("#modal .sh-chip")
+    page.screenshot(path=str(SHOTS / "72-pc-filter-popup.png"))
+    page.click("#modal [data-a=done]")
+    page.click("#lv-info"); page.wait_for_timeout(100)
+    check("ⓘ explains sort, filter, Details and the gestures (PC wording)", all(w in page.inner_text("#lv-tip") for w in ["Sort · Tags", "Filter", "Details", "drag it up", "Folder name"]))
+    page.mouse.click(300, 760); page.wait_for_timeout(100)
+    check("…and closes on a click elsewhere", page.locator("#lv-tip").is_hidden())
+    # R2-31: click outside the editor
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }"); page.wait_for_timeout(150)
+    page.screenshot(path=str(SHOTS / "73-pc-folder.png"))
+    row(page, "Fix gate latch").locator(".ttl").click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.mouse.click(200, 700); page.wait_for_timeout(300)
+    check("R2-31: a click on the list area closes the editor (no changes)", page.locator("#drawer.open").count() == 0)
+    row(page, "Fix gate latch").locator(".ttl").click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.fill("#f-title", "Fix gate latch now"); page.mouse.click(200, 700); page.wait_for_timeout(200)
+    check("R2-31: with unsaved changes it asks: Keep editing / Discard / Save", [x.strip() for x in page.locator("#modal .btns button").all_inner_texts()] == ["Keep editing", "Discard", "Save"])
+    page.click("#modal [data-a=cancel]"); page.wait_for_timeout(100)
+    check("…Keep editing keeps it open with the change", page.locator("#drawer.open").count() == 1 and page.input_value("#f-title") == "Fix gate latch now")
+    page.mouse.click(200, 700); page.click("#modal [data-a=discard]"); page.wait_for_timeout(300)
+    check("…Discard closes it unsaved", page.locator("#drawer.open").count() == 0 and "title: Fix gate latch\n" in files()["Home/fix-gate-latch.md"])
+    row(page, "Fix gate latch").locator(".ttl").click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.fill("#f-title", "Fix gate latch soon"); page.mouse.click(200, 700); page.click("#modal [data-a=save]"); page.wait_for_timeout(400)
+    check("…Save saves and closes", page.locator("#drawer.open").count() == 0 and "title: Fix gate latch soon" in files()["Home/fix-gate-latch.md"])
+    row(page, "Fix gate latch").locator(".ttl").click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    row(page, "Solar panel cleaning").locator(".ttl").click(position={"x": 30, "y": 10}); page.wait_for_timeout(300)
+    check("R2-31: clicking another task's row switches to it", page.locator("#drawer.open").count() == 1 and page.evaluate("__todo.S.editing") == "t-s05")
+    tb = page.locator("#f-title").bounding_box()
+    page.mouse.move(tb["x"] + tb["width"] - 5, tb["y"] + tb["height"] / 2); page.mouse.down(); page.mouse.move(200, 700, steps=8); page.mouse.up(); page.wait_for_timeout(200)
+    check("R2-31: a text selection that ends outside doesn't close it", page.locator("#drawer.open").count() == 1)
+    page.evaluate("() => document.querySelector('#rows .row .row-more').click()"); page.wait_for_timeout(100)
+    check("(a row menu is open)", page.locator("#pop.on").count() == 1)
+    page.mouse.click(200, 700); page.wait_for_timeout(200)
+    check("R2-31: a click that closes a popup menu doesn't also close the editor", page.locator("#drawer.open").count() == 1 and page.locator("#pop.on").count() == 0)
+    page.click("#d-close"); page.wait_for_timeout(200)
+    # R2-32: rename the file to match the title (demo), clash, demote link
+    page.evaluate("() => __todo.openDrawer('t-s05')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(200)
+    page.click("#d-more"); page.wait_for_timeout(100)
+    check("R2-32: ⋯ says the name already matches (no rename offered)", page.locator("#pop button", has_text="Rename").count() == 0 and "matches the title" in page.inner_text("#pop").lower())
+    page.keyboard.press("Escape"); page.click("#d-close"); page.wait_for_timeout(150)
+    page.evaluate("async () => { const t = __todo.get('t-s04'); t.title = 'Buy a better hinge'; await __todo.saveTask(t); __todo.S.showArchived = true; __todo.render(); }")
+    page.evaluate("() => __todo.openDrawer('t-s04')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(200)
+    raw = files()["Home/buy-replacement-hinge.md"]; gate0 = files()["Home/fix-gate-latch.md"]
+    page.click("#d-more"); page.locator("#pop button", has_text="Rename file to match title").click(); page.wait_for_selector("#modal [data-a=ok]")
+    check("R2-32: the dialog shows old → new", "buy-replacement-hinge.md" in page.inner_text("#modal") and "buy-a-better-hinge.md" in page.inner_text("#modal"))
+    page.click("#modal [data-a=ok]"); page.wait_for_timeout(600)
+    fs = files()
+    check("R2-32: the file is renamed; content unchanged", fs.get("Home/buy-a-better-hinge.md") == raw and "Home/buy-replacement-hinge.md" not in fs and page.inner_text("#d-file") == "Home/buy-a-better-hinge.md")
+    check("R2-32: the demote link in the other task is updated (the rest of that file unchanged)", fs["Home/fix-gate-latch.md"] == gate0.replace("[↗](buy-replacement-hinge.md)", "[↗](buy-a-better-hinge.md)") and "[↗](buy-a-better-hinge.md)" in fs["Home/fix-gate-latch.md"], fs["Home/fix-gate-latch.md"])
+    page.click("#d-close"); page.wait_for_timeout(150)
+    page.evaluate("() => __todo.openDrawer('t-s03')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.locator("#d-checklist .ck-item", has_text="Buy replacement hinge").locator("button").click(); page.wait_for_timeout(600)
+    t = page.evaluate("() => { const t = __todo.get('t-s04'); return [t.file, t.status, t.demoted_into]; }")
+    check("R2-32: Promote still finds the renamed archived file (same task)", t == ["Home/buy-a-better-hinge.md", "open", ""], t)
+    page.click("#d-close"); page.wait_for_timeout(150)
+    page.evaluate("async () => { await __mk('Clash', 'Home', [], 50, ''); const id = await __mk('Other name', 'Home', [], 51, ''); const t = __todo.get(id); t.title = 'Clash'; await __todo.saveTask(t); window.__cl = id; }")
+    page.evaluate("() => __todo.openDrawer(window.__cl)"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(200)
+    page.click("#d-more"); page.locator("#pop button", has_text="Rename file").click(); page.click("#modal [data-a=ok]"); page.wait_for_timeout(500)
+    check("R2-32: a name clash gets a unique name (clash-2.md)", page.evaluate("__todo.get(window.__cl).file") == "Home/clash-2.md" and "Home/clash.md" in files())
+    page.click("#d-close")
+    check("R2-26 … R2-32 (PC): no page errors", not errors, errors[:3])
+    ctx.close()
+
+    # ---------- fake OneDrive: If-Match on every write, moves and renames keep the item ----------
+    fmx = lambda i, title, extra="": f"---\nid: {i}\ntitle: {title}\nstatus: open\norder: 1\n{extra}---\n"
+    ofiles = {"Work/a.md": fmx("t-a", "Alpha task", f"collections: [x]\ndue: {D(0)}\n"), "Work/old-name.md": fmx("t-b", "Beta task", f"due: {D(0)}\n"),
+              "Work/kid.md": fmx("t-k", "Beta kid", "parent: t-b\n"), "Home/h.md": fmx("t-h", "Home task"),
+              "_todo.json": '{\n  "format": 4,\n  "folders": ["Work", "Home"]\n}\n'}
+    fg = FakeGraph(FOLDER, ofiles, raw=True)
+    od = TEST_AUTH + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 86400000, "todo.everSignedIn": True, "todo.view2": "due"})
+    ctx, page, errors = new_page(browser, phone=True, init=od)
+    fg.install(page)
+    page.goto(APP); page.wait_for_selector(".row"); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true")
+    row(page, "Alpha task").locator(".row-date").click(); date_choice(page, "Tomorrow"); page.wait_for_timeout(500)
+    check("OneDrive: a date from the popup is saved (only the due: line)", fg.files()["Work/a.md"] == ofiles["Work/a.md"].replace(f"due: {D(0)}", f"due: {D(1)}"), fg.files()["Work/a.md"])
+    page.click("#undo-btn"); page.wait_for_timeout(500)
+    row(page, "Alpha task").locator(".row-tags").click(); page.fill("#sh-newtag", "two"); page.press("#sh-newtag", "Enter"); page.wait_for_timeout(500); page.click("#modal [data-a=done]")
+    check("OneDrive: a tag from the tag editor is saved (only the collections: line)", fg.files()["Work/a.md"] == ofiles["Work/a.md"].replace("collections: [x]", "collections: [x, two]"), fg.files()["Work/a.md"])
+    bid, kid = fg.by_path("Work/old-name.md")["id"], fg.by_path("Work/kid.md")["id"]
+    row(page, "Beta task").locator(".row-folder").click(); page.locator("#modal .sh-opt", has_text="Home").click(); page.wait_for_timeout(700)
+    check("OneDrive: the folder picker moves the family as real moves (same items)", fg.by_path("Home/old-name.md") and fg.by_path("Home/old-name.md")["id"] == bid and fg.by_path("Home/kid.md")["id"] == kid)
+    page.click("#undo-btn"); page.wait_for_timeout(700)
+    check("…Undo moves them back (same items)", fg.by_path("Work/old-name.md") and fg.by_path("Work/old-name.md")["id"] == bid and fg.by_path("Work/kid.md")["id"] == kid)
+    raw_b = fg.files()["Work/old-name.md"]
+    page.evaluate("() => __todo.openDrawer('t-b')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.click("#d-more"); page.locator("#pop button", has_text="Rename file").click(); page.click("#modal [data-a=ok]"); page.wait_for_timeout(700)
+    it = fg.by_path("Work/beta-task.md")
+    check("R2-32 OneDrive: renamed with one PATCH (If-Match): same item, so the history stays; content unchanged", it is not None and it["id"] == bid and fg.by_path("Work/old-name.md") is None
+          and fg.files()["Work/beta-task.md"] == raw_b, [k for k in fg.files()])
+    page.click("#d-close")
+    check("R2-26 … R2-32 OneDrive: never a write without If-Match", not fg.violations, fg.violations)
+    check("R2-26 … R2-32 OneDrive: no page errors", not errors, errors[:3])
+    ctx.close()
+
+    # ---------- a local folder (OPFS stands in): date line edit and rename ----------
+    ctx, page, errors = new_page(browser, init=ls_init(**{"todo.source": "demo", "todo.deviceCopy": False}) + MK_JS)
+    page.goto(APP); page.wait_for_selector(".row")
+    src = fmx("t-l1", "Local one", f"due: {D(0)}\nmystery: 1\n").replace("\n", "\r\n")
+    page.evaluate("""async (src) => { const root = await navigator.storage.getDirectory(); try { await root.removeEntry('r226', { recursive:true }); } catch {}
+        const d = await root.getDirectoryHandle('r226', { create:true }); const w = await (await d.getFileHandle('odd-file.md', { create:true })).createWritable(); await w.write(src); await w.close();
+        window.__dir = d; await __todo.useStore(new __todo.FsStore(d)); }""", src)
+    page.wait_for_selector(".row"); page.evaluate("() => { __todo.S.view = 'due'; __todo.render(); }")
+    rd = lambda n: page.evaluate("async n => await (await (await window.__dir.getFileHandle(n)).getFile()).text()", n)
+    row(page, "Local one").locator(".row-date").click(); date_choice(page, "Tomorrow"); page.wait_for_timeout(500)
+    check("local folder: only the due: line changes (CRLF, unknown key kept)", rd("odd-file.md") == src.replace(f"due: {D(0)}", f"due: {D(1)}"), repr(rd("odd-file.md")))
+    page.evaluate("() => __todo.openDrawer('t-l1')"); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(300)
+    page.click("#d-more"); page.locator("#pop button", has_text="Rename file").click(); page.click("#modal [data-a=ok]"); page.wait_for_timeout(600)
+    names = page.evaluate("async () => { const out = []; for await (const [n] of window.__dir.entries()) out.push(n); return out.sort(); }")
+    check("R2-32 local folder: renamed in place, content unchanged", "local-one.md" in names and "odd-file.md" not in names and rd("local-one.md") == src.replace(f"due: {D(0)}", f"due: {D(1)}"), names)
+    page.click("#d-close")
+    check("R2-26 … R2-32 local folder: no page errors", not errors, errors[:3])
+    ctx.close()
+
+    # a narrow phone at the biggest text size: the new bar never makes the page wider than the screen (it scrolls instead)
+    ctx = browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True,
+                              user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36")
+    page = ctx.new_page(); page.add_init_script(ls_init(**{"todo.source": "demo", "todo.textSize": 175, "todo.view2": "due"}))
+    page.goto(APP); page.wait_for_selector(".row")
+    wd = page.evaluate("() => [innerWidth, document.documentElement.scrollWidth, document.querySelector('#lv-bar').getBoundingClientRect().right]")
+    check("360 px phone at 175 %: the page stays 360 px wide (the bar fits or scrolls)", wd[0] == 360 and wd[1] <= 360 and wd[2] <= 360.5, wd)
+    page.click("#lv-info"); page.wait_for_timeout(100)
+    tb = page.evaluate("() => { const r = document.querySelector('#lv-tip').getBoundingClientRect(); return [r.left, r.right, r.top]; }")
+    check("…the ⓘ tip opens below the bar, on screen", tb[0] >= 0 and tb[1] <= 360.5 and tb[2] > 40, tb)
+    page.screenshot(path=str(SHOTS / "74-phone-360-175-tip.png"))
+    ctx.close()
+
+
 # ---------------------------------------------------------------- main
+
+def test_r235_followups(browser):
+    print("\n[29] R2-35 … R2-38 + PC-test follow-ups: swipe away, drag gap, Date sort, Today order, + tag, PC arrows, phone tap sizes")
+    D = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    TODAY = D(0)
+    ttls = lambda page, sel="#rows .row": page.eval_on_selector_all(sel + " .ttl", "ts => ts.map(t => t.textContent.trim())")
+    cfg = lambda page: json.loads(page.evaluate("__fget('_todo.json').text"))
+
+    # ---------------- PC ----------------
+    ctx, page, errors = new_page(browser, init=ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
+    page.goto(APP); page.wait_for_selector(".row"); page.wait_for_timeout(200)
+    check("PC: ↑ ● ↓ next to the date in a folder view too", page.locator("#rows .row-arr").count() >= 1
+          and page.locator("#rows .row-arr").count() == page.evaluate("__todo.all().filter(t => t.list === 'Home' && /^\\d{4}-\\d{2}-\\d{2}$/.test(t.due) && document.querySelector(`.row[data-id='${t.id}']`)).length"))
+    check("folder view: an untagged task shows the grey “＋ tag”", row(page, "A deliberately long").locator(".row-addtag").count() == 1)
+    row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(100)
+    on_bg = page.evaluate("getComputedStyle(document.querySelector('#lv-details')).backgroundColor")
+    sort_bg = page.evaluate("getComputedStyle(document.querySelector('#lv-sort .lv-on')).backgroundColor")
+    check("Details on: no check mark, the sort switch's blue; the open parent has its Add subtask line", page.inner_text("#lv-details").strip() == "Details"
+          and on_bg == sort_bg and page.locator("#rows .addsub").count() == 1, (page.inner_text("#lv-details"), on_bg, sort_bg))
+    page.click("#lv-details"); page.wait_for_timeout(100)
+    check("…Details off hides every second line and the Add subtask line (2026-12-22), and the button isn't blue",
+          page.locator("#rows .row-l2").count() == 0 and page.locator("#rows .addsub").count() == 0
+          and page.evaluate("getComputedStyle(document.querySelector('#lv-details')).backgroundColor") != sort_bg)
+    page.click("#lv-details"); page.wait_for_timeout(100)
+    row(page, "Solar panel cleaning").locator(".badge").click(); page.wait_for_timeout(100)
+
+    # R2-37: Manual · Date · Tags
+    page.evaluate(f"""() => {{ const ts = __todo.all().filter(t => t.list === 'Home' && !t.parent);
+        const dues = ['{D(5)}', '', '{D(-2)}', 'soon-ish', '{D(1)}'];
+        ts.forEach((t, i) => {{ t.due = dues[i % dues.length]; }}); __todo.render(); }}""")
+    page.click("#lv-sort [data-v=date]"); page.wait_for_timeout(150)
+    dues = page.evaluate("[...document.querySelectorAll('#rows .row[data-depth=\"0\"]')].map(r => __todo.get(r.dataset.id).due)")
+    rank = lambda v: (0, v) if len(v) == 10 and v[4] == "-" else (1, "") if v else (2, "")
+    check("R2-37: Date sort = earliest first, a bad date next, no date last", dues == sorted(dues, key=rank) and len(dues) >= 3, dues)
+    check("R2-37: the switch reads Manual · Date · Tags", page.inner_text("#lv-sort").split() == ["Manual", "Date", "Tags"], page.inner_text("#lv-sort"))
+    page.mouse.move(200, row(page, ttls(page)[0]).bounding_box()["y"] + 20); page.mouse.down(); page.mouse.move(200, 400, steps=6); page.mouse.up(); page.wait_for_timeout(150)
+    check("R2-37: no dragging in Date (says to switch to Manual)", "Sorted by date" in page.inner_text("#toast") and page.locator("#rows .drag-ph").count() == 0, page.inner_text("#toast"))
+    page.click("#lv-info"); page.wait_for_timeout(100)
+    check("the ⓘ tip explains Manual, Date and Tags", all(w in page.inner_text("#lv-tip") for w in ["Sort · Manual", "Sort · Date", "Sort · Tags", "Drag right"]))
+    page.click("#lv-info")
+    page.evaluate("() => { __todo.S.list = 'Rental'; __todo.render(); }"); page.wait_for_timeout(100)
+    check("R2-37: another folder keeps its own sort (Manual)", page.locator("#lv-sort [data-v=manual].lv-on").count() == 1)
+    page.evaluate("() => { __todo.S.list = 'Home'; __todo.render(); }"); page.wait_for_timeout(100)
+    check("R2-37: …and Home is still on Date", page.locator("#lv-sort [data-v=date].lv-on").count() == 1)
+    page.click("#lv-sort [data-v=manual]")
+
+    # R2-38: Today section order in _todo.json
+    page.evaluate(f"""() => {{ let n = 0; for (const t of __todo.all()) if (!t.parent && t.list !== 'Home' && n < 4 && t.due !== '{TODAY}' && t.status !== 'done'){{ t.due = '{TODAY}'; n++; }}
+        __todo.S.view = 'due'; __todo.render(); }}""")
+    page.click("#lv-sort [data-v=manual]"); page.wait_for_timeout(150)
+    check("R2-37: the Today view has no Date choice (it's already by date)", not page.locator("#lv-sort [data-v=date]").is_visible())
+    tod0 = ttls(page, "#rows .row[data-sec=tod]")
+    cfg0 = cfg(page)
+    sig0 = page.evaluate("[...__todo.S.store.files].filter(([p]) => p !== '_todo.json').map(([p, f]) => p + f.version).join()")
+    check("R2-38: Today has several tasks to order", len(tod0) >= 3, tod0)
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down()
+    page.mouse.move(250, z["y"] + z["height"] * 0.8, steps=14); page.wait_for_timeout(150)
+    check("R2-38: dragging in Today: the task sits in a gap", page.locator("#rows .row.drag-ph").count() == 1)
+    page.mouse.up(); page.wait_for_timeout(500)
+    tod1 = ttls(page, "#rows .row[data-sec=tod]")
+    check("R2-38: dropped at the bottom of today", tod1 == tod0[1:] + tod0[:1], (tod0, tod1))
+    c1 = cfg(page)
+    ids1 = page.evaluate("[...document.querySelectorAll('#rows .row[data-sec=tod]')].map(r => r.dataset.id)")
+    check("R2-38: _todo.json gets \"today\": {date, order} in that order", c1.get("today", {}).get("date") == TODAY and [i for i in c1["today"]["order"] if i in ids1] == ids1, c1.get("today"))
+    check("R2-38: …and keeps its other keys (format, folders)", c1.get("format") == cfg0.get("format") and c1.get("folders") == cfg0.get("folders"), c1)
+    check("R2-38: no task file was written for it", page.evaluate("[...__todo.S.store.files].filter(([p]) => p !== '_todo.json').map(([p, f]) => p + f.version).join()") == sig0)
+    check("R2-38: Undo offered", page.locator("#undo.on").count() == 1 and "today" in page.inner_text("#undo-msg"))
+    page.click("#undo-btn"); page.wait_for_timeout(400)
+    check("R2-38: Undo puts the old order back (and the key, which wasn't there, goes)", ttls(page, "#rows .row[data-sec=tod]") == tod0 and "today" not in cfg(page), cfg(page))
+    # a second device changed _todo.json meanwhile: the drag is re-applied on top of theirs
+    page.evaluate("""() => { const f = __todo.S.store.files.get('_todo.json'); const j = JSON.parse(f.text); j.other = 'kept'; __todo.S.store.files.set('_todo.json', { text: JSON.stringify(j), version: 'elsewhere' }); }""")
+    a = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down(); page.mouse.move(250, z["y"] + 4, steps=14); page.mouse.up(); page.wait_for_timeout(500)
+    c2 = cfg(page)
+    check("R2-38: a conflicting _todo.json is re-read and the drag applied on top (their key kept)", c2.get("other") == "kept" and c2.get("today", {}).get("order", [None])[0] == page.evaluate("document.querySelector('#rows .row[data-sec=tod]').dataset.id"), c2)
+    # a task that becomes due today later goes at the bottom
+    newcomer = page.evaluate(f"""() => {{ const t = __todo.all().find(x => !x.parent && x.due !== '{TODAY}' && x.status !== 'done' && x.list === 'Home'); t.due = '{TODAY}'; __todo.render(); return t.title; }}""")
+    check("R2-38: a task that becomes due today later goes at the bottom", ttls(page, "#rows .row[data-sec=tod]")[-1] == newcomer, (newcomer, ttls(page, "#rows .row[data-sec=tod]")))
+    # Upcoming / Overdue rows don't drag
+    if page.locator("[data-tday=up][aria-expanded=false]").count(): page.click("[data-tday=up]"); page.wait_for_timeout(100)
+    up = page.locator("#rows .row:not([data-sec])")
+    if up.count():
+        ub = up.first.bounding_box(); page.mouse.move(250, ub["y"] + ub["height"] / 2); page.mouse.down(); page.mouse.move(250, ub["y"] + 200, steps=8)
+        check("R2-38: Upcoming rows don't drag", page.locator("#rows .row.drag-ph").count() == 0); page.mouse.up(); page.wait_for_timeout(200)
+    # pure helpers
+    check("R2-38 pure: another day's order doesn't count; moveId places after / before / at the top",
+          page.evaluate("__todo.dayRank({ date: '2000-01-01', order: ['a'] }, '2000-01-02').size") == 0
+          and page.evaluate("__todo.moveId(['a','b','c'], 'a', 'c', null).join()") == "b,c,a"
+          and page.evaluate("__todo.moveId(['a','b','c'], 'c', null, 'a').join()") == "c,a,b"
+          and page.evaluate("__todo.moveId(['a','b','c'], 'b', 'zz', null).join()") == "a,c,b")
+    page.click("#lv-sort [data-v=tags]"); page.wait_for_timeout(100)
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box()
+    page.mouse.move(250, a["y"] + a["height"] / 2); page.mouse.down(); page.mouse.move(250, a["y"] + 200, steps=8); page.mouse.up(); page.wait_for_timeout(150)
+    check("R2-38: Today in Tags doesn't drag (says to switch to Manual)", "switch to Manual" in page.inner_text("#toast") and page.locator("#rows .drag-ph").count() == 0)
+
+    # R2-35 on the PC: drag the Undo bar sideways with the mouse, starting on the Undo button: it goes, nothing is undone
+    t = page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(9)}'); return t.id; }}"); page.wait_for_timeout(300)
+    bb = page.locator("#undo-btn").bounding_box()
+    page.mouse.move(bb["x"] + 10, bb["y"] + 10); page.mouse.down(); page.mouse.move(bb["x"] + 140, bb["y"] + 12, steps=8); page.mouse.up(); page.wait_for_timeout(400)
+    check("R2-35 (PC): dragging the Undo bar sideways dismisses it and doesn't undo", page.locator("#undo.on").count() == 0 and page.evaluate(f"__todo.get('{t}').due") == D(9))
+    check("R2-35+: no page errors (PC)", not errors, errors[:3])
+    ctx.close()
+
+    # ---------------- phone ----------------
+    ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
+    page.goto(APP); page.wait_for_selector(".row"); page.wait_for_timeout(200)
+    touch = r226_touch(ctx, page)
+    zf = page.evaluate("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1")
+    def sizes(sel):
+        return page.eval_on_selector_all(sel, "els => els.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
+    def tap_ok(sel): s = sizes(sel); return bool(s) and all(w >= 34 and h >= 32 for w, h in s), s
+    ok, s = tap_ok("#rows .row-date"); check("phone tap areas: the date is at least 34 × 32 (folder view)", ok, s)
+    ok, s = tap_ok("#rows .row-tags"); check("phone tap areas: the tags (and “＋ tag”) at least 34 × 32 (folder view)", ok, s)
+    hs = page.eval_on_selector_all("#rows .row.has-l2", "rs => rs.map(r => r.getBoundingClientRect().height)")
+    check("phone: a folder-view row stays compact (≤ 64 × text size)", hs and max(hs) <= 64 * zf + 2, (hs, zf))
+    page.evaluate(f"""() => {{ let n = 0; for (const t of __todo.all()) if (!t.parent && n < 3 && t.due !== '{TODAY}'){{ t.due = '{TODAY}'; n++; }} __todo.S.view = 'due'; __todo.render(); }}""")
+    page.wait_for_timeout(150)
+    for sel, name in [("#rows .row-date", "date"), ("#rows .row-folder", "folder"), ("#rows .row-tags", "tags")]:
+        ok, s = tap_ok(sel); check(f"phone tap areas: the {name} is at least 34 × 32 (Today view)", ok, s)
+    hs = page.eval_on_selector_all("#rows .row.has-l2", "rs => rs.map(r => r.getBoundingClientRect().height)")
+    check("phone: a Today row stays compact (≤ 64 × text size)", hs and max(hs) <= 64 * zf + 2, (hs, zf))
+    check("phone: no PC arrows", page.locator("#rows .row-arr").count() == 0)
+    page.screenshot(path=str(SHOTS / "75-phone-today-tap-areas.png"))
+    # R2-35: swipe the Undo bar away (finger)
+    t = page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(4)}'); return t.id; }}"); page.wait_for_timeout(300)
+    def swipe(sel, dx):
+        b = page.locator(sel).bounding_box(); x, y = b["x"] + b["width"] * 0.3, b["y"] + b["height"] / 2
+        touch("touchStart", x, y)
+        for i in range(1, 7): touch("touchMove", x + dx * i / 6, y); page.wait_for_timeout(20)
+        touch("touchEnd"); page.wait_for_timeout(350)
+    swipe("#undo", 20)
+    check("R2-35: a short wobble leaves the Undo bar", page.locator("#undo.on").count() == 1)
+    swipe("#undo", 160)
+    check("R2-35: a sideways swipe dismisses the Undo bar; the change stays", page.locator("#undo.on").count() == 0 and page.evaluate(f"__todo.get('{t}').due") == D(4))
+    page.evaluate("__todo.toast('A message to swipe away')"); page.wait_for_timeout(100)
+    swipe("#toast", -160)
+    check("R2-35: a message can be swiped away too", not page.evaluate("document.querySelector('#toast').classList.contains('on')"))
+    page.evaluate(f"() => {{ const t = __todo.all().find(x => x.list === 'Home' && !x.parent); __todo.setDue(t, '{D(6)}'); }}"); page.wait_for_timeout(300)
+    page.tap("header"); page.wait_for_timeout(100)      # emulation quirk: the first tap after a simulated swipe never clicks (any element)
+    page.tap("#undo-btn"); page.wait_for_timeout(400)
+    check("R2-35: a plain tap on Undo still undoes", page.evaluate(f"__todo.get('{t}').due") == D(4))
+    # R2-38 on the phone: hold, drag in the Today section
+    page.evaluate("localStorage.setItem('todo.sort|today', JSON.stringify('manual'))"); page.evaluate("__todo.render()"); page.wait_for_timeout(100)
+    tod0 = ttls(page, "#rows .row[data-sec=tod]")
+    a = page.locator("#rows .row[data-sec=tod]").nth(0).bounding_box(); z = page.locator("#rows .row[data-sec=tod]").nth(len(tod0) - 1).bounding_box()
+    x, y = 200, a["y"] + a["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(550)
+    for i in range(1, 11): touch("touchMove", x, y + (z["y"] + z["height"] * 0.8 - y) * i / 10); page.wait_for_timeout(30)
+    page.wait_for_timeout(150)
+    page.screenshot(path=str(SHOTS / "76-phone-today-dragging.png"))
+    touch("touchEnd"); page.wait_for_timeout(500)
+    check("R2-38 (phone): hold and drag reorders today", ttls(page, "#rows .row[data-sec=tod]") == tod0[1:] + tod0[:1], (tod0, ttls(page, "#rows .row[data-sec=tod]")))
+    # R2-36 on the phone: the screenshot of a drag-right in a folder
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }"); page.wait_for_timeout(150)
+    rs = page.locator("#rows .row[data-depth='0']"); a = rs.nth(0).bounding_box(); b2 = rs.nth(1).bounding_box()
+    x, y = 200, a["y"] + a["height"] / 2
+    touch("touchStart", x, y); page.wait_for_timeout(550)
+    for i in range(1, 9): touch("touchMove", x, y + (b2["y"] + b2["height"] * 0.8 - y) * i / 8); page.wait_for_timeout(30)
+    for i in range(1, 6): touch("touchMove", x + 10 * i, b2["y"] + b2["height"] * 0.8); page.wait_for_timeout(30)
+    page.wait_for_timeout(200)
+    check("R2-36 (phone): drag right shows the task indented in the gap", page.locator("#rows .row.drag-ph").get_attribute("data-depth") == "1"
+          and "Subtask of" in page.inner_text("#drag-hint"))
+    page.screenshot(path=str(SHOTS / "77-phone-drag-right.png"))
+    for i in range(1, 6): touch("touchMove", x + 50 - 10 * i, b2["y"] + b2["height"] * 0.8); page.wait_for_timeout(30)
+    touch("touchEnd"); page.wait_for_timeout(400)
+    check("R2-35+: no page errors (phone)", not errors, errors[:3])
+    ctx.close()
+
 
 def rpk_pick(page, ymd, h24, mi):
     """Drive HTA's date + time picker (R2-22): the day (moving months as needed), Next, the hour, the minutes, AM/PM, OK."""
@@ -2989,10 +3638,11 @@ def test_r222_reminders(browser):
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     check("no reminder text → the title is shown", page.inner_text("#modal .rmd-pop-text") == "Call insurance agent about renewal")
+    want10a = page.evaluate("() => __todo.snoozeTo('10m', '')")    # (before and after: the minute may roll over in between)
     page.click("#modal [data-a='s:10m']"); page.wait_for_timeout(400)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
     want10 = page.evaluate("() => __todo.snoozeTo('10m', '')")
-    check("Snooze 10 min replaces that entry", f"remind: {want10}\n" in txt and past not in txt, txt)
+    check("Snooze 10 min replaces that entry", (f"remind: {want10}\n" in txt or f"remind: {want10a}\n" in txt) and past not in txt, txt)
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     page.click("#modal [data-a=pick]"); rpk_pick(page, tmr, 6, 5); page.wait_for_timeout(400)
@@ -3141,9 +3791,10 @@ def test_r222_reminders(browser):
     fg.ext_edit("a.md", fm("t-a", "Alpha 2", f"remind: {past}\nflavor: x\n"))
     pg.evaluate("() => __todo.poll(true)"); pg.wait_for_timeout(400)
     pg.evaluate("async () => { localStorage.removeItem('todo.remindSeen'); await __todo.remindTick(); }"); pg.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    want0 = pg.evaluate("() => __todo.snoozeTo('1h', '')")      # (computed before and after the click: the minute may roll over in between)
     pg.click("#modal [data-a='s:1h']"); pg.wait_for_timeout(800)
     want = pg.evaluate("() => __todo.snoozeTo('1h', '')")
-    check("OneDrive: Snooze writes only the remind line (flavor and order kept)", fg.files()["a.md"] == fm("t-a", "Alpha 2", f"remind: {want}\nflavor: x\n"), fg.files()["a.md"])
+    check("OneDrive: Snooze writes only the remind line (flavor and order kept)", fg.files()["a.md"] in (fm("t-a", "Alpha 2", f"remind: {want0}\nflavor: x\n"), fm("t-a", "Alpha 2", f"remind: {want}\nflavor: x\n")), fg.files()["a.md"])
     odd = fm("t-a", "Alpha 2", f"remind: [{past},\n  2031-01-01 09:00]\n# keep this comment\nflavor: 'x'\n")
     fg.ext_edit("a.md", odd)
     pg.evaluate("() => __todo.poll(true)"); pg.wait_for_timeout(400)
@@ -3200,7 +3851,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:

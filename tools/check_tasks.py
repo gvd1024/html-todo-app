@@ -157,6 +157,10 @@ def main():
             cfg_folders = cfg.get('folders')
             if not isinstance(cfg_folders, list):
                 add('_todo.json', 'WARN', 'no "folders" list'); cfg_folders = None
+            tod = cfg.get('today')                       # R2-38: the Today section's own order, display only
+            if tod is not None and not (isinstance(tod, dict) and isinstance(tod.get('date'), str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', tod['date'])
+                                        and isinstance(tod.get('order'), list) and all(isinstance(i, str) for i in tod['order'])):
+                add('_todo.json', 'WARN', '"today" should be {"date": "YYYY-MM-DD", "order": [task ids]} (the app ignores it otherwise)')
         except Exception as e:
             add('_todo.json', 'ERROR', f'not valid JSON: {e}')
 
@@ -270,6 +274,10 @@ def main():
             add(p, 'WARN', f'order {fm["order"]!r} is not a number')
         if 'collections' in fm and not isinstance(fm['collections'], list):
             add(p, 'WARN', f'collections {fm["collections"]!r} should be a list, e.g. [a, b]')
+        elif isinstance(fm.get('collections'), list):   # R2-26: tags are plain words; a # would start a YAML comment
+            for g in fm['collections']:
+                if isinstance(g, str) and g.lstrip().startswith('#'):
+                    add(p, 'WARN', f'tag {g!r} starts with #: tags are plain words without # (the app drops a typed #)')
         for k in ('parent', 'series', 'demoted_into', 'repeat', 'prefix'):
             if k in fm and not isinstance(fm[k], str):
                 add(p, 'WARN', f'{k} {fm[k]!r} is not plain text')
