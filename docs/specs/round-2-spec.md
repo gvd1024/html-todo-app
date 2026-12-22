@@ -1846,7 +1846,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 5. **"Snooze until…"** (a time) vs **"Reschedule…"** (date and time) in HTA Alarms: kept.
 6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; build it the next time HTA Alarms changes for another reason.
 
-**Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). The guidance README is recopied into the task folder after Geoff sees the change. The real folder goes to format 5 with Geoff's first real reminder.
+**Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). Geoff updated both devices, pointed HTA Alarms at `HTML-ToDo-App` and added his first real reminder (the folder is now format 5). The guidance README was recopied into the task folder with his OK (`check_tasks.py`: 0 errors, 0 warnings). Merged branches and the review worktree deleted.
 
 ---
 
@@ -1923,7 +1923,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 2. **Geoff:** rename `README.md` → `CLAUDE.md` once R2-24 is live on every device; then update the master's wording and the checker.
 3. **Open:** the work pack could carry the master so the work task folder gets the same file (it holds no data).
 4. **Standing:** every task-contract change also updates the master and the folder copies (added to CLAUDE.md rule 15).
-5. **R2-22 (2026-12-21, on the R2-22 branch):** master and checker updated for reminders (format 5). **Copy the master into the task folder as part of the R2-22 merge**, not before (the live app is still format 4).
+5. **R2-22 (2026-12-21, on the R2-22 branch):** master and checker updated for reminders (format 5). **Copy the master into the task folder as part of the R2-22 merge**, not before (the live app is still format 4). Done 2026-12-21 after the release.
 
 **R2-23 impact:** none on the data. The README restates the contract in short form; keep it in step with the plan's §2.
 
