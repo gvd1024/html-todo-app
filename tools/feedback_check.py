@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "private" / "feedback-ledger.json"
-FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTML-ToDo-App")
+FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTA-Data")
 
 
 def frontmatter(text):

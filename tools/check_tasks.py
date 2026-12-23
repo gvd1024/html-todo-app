@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 JSYAML = ROOT / "app" / "vendor" / "js-yaml.min.js"
 MASTER_README = ROOT / "docs" / "task-folder-README.md"   # the guidance file every task folder carries as README.md
-FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTML-ToDo-App")
+FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTA-Data")
 DATA_FORMATS = (4, 5)     # 4 = folders (R2-5); 5 = 4 + reminders (R2-22), set by the folder's first reminder
 MAX_DEPTH = 1
 KNOWN = ['id', 'title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'remind', 'remind_text', 'repeat',

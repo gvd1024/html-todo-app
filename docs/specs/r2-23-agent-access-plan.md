@@ -30,7 +30,7 @@ Contents:
 
 ## 2. HTA's setup as explained to the agent
 ### Where the live data is
-- Geoff's **personal OneDrive**, folder **`HTML-ToDo-App`** (synced on the home PC). One `.md` file per task plus `_todo.json`.
+- Geoff's **personal OneDrive**, folder **`HTA-Data`** (synced on the home PC; `HTML-ToDo-App` until 2026-12-22). One `.md` file per task plus `_todo.json`.
 - **Data format 4** (folders, live since 2026-11-11): each folder is a list. Files at the top are in "/ (root)".
 - **The old Google Drive folder `AI Brain/HTML_ToDo_Files` is not used.** It's a stale set in the old flat layout (`list:` lines), never migrated. Don't treat it as current, and don't write to it.
 
@@ -148,7 +148,7 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 
 ### 4.4 Tools
 **Folder lock (all tools):**
-- Everything resolves under `HTML-ToDo-App`, found **by item id**, and each target's parent chain is checked against it.
+- Everything resolves under the task folder (`HTA-Data`), found **by item id** (so a rename doesn't break it, R2-39), and each target's parent chain is checked against it.
 - Refused targets: `..`, anything under `.`-folders, and `_` files (except reading `_todo.json`).
 
 | Tool | Behaviour |

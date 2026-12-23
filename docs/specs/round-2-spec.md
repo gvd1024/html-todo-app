@@ -32,6 +32,7 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
+| R2-39 | Survive a renamed or moved task folder (HTA and HTA Alarms) | **Open** (2026-12-22) | A: remember the folder by its id in both apps; C (folder picker) with onboarding later |
 | R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Order in `_todo.json` (`today`), Today section only, fresh each day |
 | R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Earliest first, no date last |
 | R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Drag right = subtask, left = out a level |
@@ -2403,6 +2404,57 @@ Geoff tested the branch build on the PC ("everything else looks perfect on the P
 
 ---
 
+## R2-39 — Survive a renamed or moved task folder (HTA and HTA Alarms)
+**Asked (Geoff, 2026-12-22, while renaming his OneDrive task folder `HTML-ToDo-App` → `HTA-Data`):** "yes, i think i might eventually want to try and sell this hta app... so lets try and make it a little resilient with something as simple as changing the root folder that is used for the hta database. along the same lines, how about the hta alarm...?" Earlier: "would this work with other cloud drives (like dropbox, googel drive, etc) or is this just somehting that would work for onedrive?"
+
+**Problem:** the OneDrive connector reaches the task folder in two ways:
+- **By item id** (rename-proof): editing (`write`), `move`, `remove`, `read`, and the change feed once it has a bookmark.
+- **By the folder's name** (breaks on a rename): `rootId()`, `list()`, `folderId()` by path, `item(path)`, `trashList()`, the first `changes()`, and **`create()`** (`PUT /me/drive/root:/<folder>/<path>:/content`).
+
+A device still set to the old name after a rename therefore half-works:
+- Edits keep landing in the renamed folder (by id).
+- **A new task, or the `.trash` copy written when a task is deleted, very likely recreates a folder with the old name** (a path upload creates missing parent folders) and lands there, unseen by every other device. Quiet data loss from the user's point of view.
+- A full load shows "The folder … wasn't found".
+
+Today the only safe procedure is: change the setting on every device first, then rename. That's acceptable for Geoff but not for a product.
+
+**HTA Alarms** is already mostly id-based: the change feed runs on the folder's id (`items/{id}/delta`), reads and write-backs use item ids. Only `Graph.folderId(name)` (first start, a folder change, or a feed reset) uses the name, so after a rename it keeps working **until its feed resets**, then fails. It never creates files.
+
+**Options:**
+- **A. Remember the task folder by its id (both apps).** The name is used once, to find the folder; its item id is saved with the setting (and the device copy). Every call addresses `items/{rootId}` (`items/{rootId}:/<rel>:/content` to create, `items/{rootId}/children`, `items/{rootId}:/.trash:/children`, `items/{rootId}/delta`). When the folder's name changes, the app notices (the root item's `name` in the feed, or a `GET items/{rootId}`) and updates the shown name, with a one-time note "Your task folder is now called HTA-Data". The folder can also be moved elsewhere in the OneDrive.
+  - *Pros:* a rename or move just keeps working on every open device and the phone; no stray folders; no Settings change needed. Small and contained: it lives inside `GraphStore` and HTA Alarms' `Graph`/`Checker`.
+  - *Cons:* must handle "the folder was deleted" (id 404 → clear message, never create) and "deleted and a new one made with the same name" (different id → ask which). Device-copy and draft scopes move from the folder name to its id (with a one-time migration, so a launch doesn't re-download everything). `fake_graph.py` must learn `items/{id}:/path:` addressing.
+- **B. Guard only: never create by path.** Keep name-based lookups, but create files under the folder's id fetched at the start of each session.
+  - *Pros:* tiny; ends stray folders.
+  - *Cons:* a rename still breaks every device until its setting is changed ("not found"). Not product-grade.
+- **C. A + a folder picker.** Settings browses the OneDrive and lets you pick (or create) the task folder instead of typing a path; stores the id.
+  - *Pros:* no typos; what a paying user expects at onboarding; pairs naturally with A.
+  - *Cons:* more UI (a small folder browser).
+- **D. A marker in the folder.** `_todo.json` gets a stable random `folder_uid`; when the path fails, the app searches the drive for it.
+  - *Pros:* survives even a copy to another drive.
+  - *Cons:* search is slow and not guaranteed; copies make it ambiguous; overkill once A exists.
+
+**Recommendation:** **A** now for both apps (it's the root-cause fix and small), **C** when onboarding is worked on (part of making HTA sellable). B only if A has to wait. Not D.
+
+**Other storages (for later connectors, rule 13: this belongs inside each connector):**
+- **Google Drive, Box:** id-based by nature, so a connector would be rename-proof from the start.
+- **Dropbox:** mostly path-based; it has file ids (`id:…`), but whether a new file can be created *inside* a folder addressed by id needs checking against its docs.
+- **Local folder (`FsStore`):** unknown what Chrome's folder handle does after a rename in Explorer while HTA has it open; probably an error until the folder is reopened. Nothing gets created in the wrong place. Test before claiming anything.
+
+**Acceptance (A):**
+- Rename the task folder in OneDrive (web and Explorer) while HTA is open on two devices and HTA Alarms is running: no "not found"; adding and deleting a task land in the renamed folder (and its `.trash`); no folder with the old name appears; Settings and the start screen show the new name after the next check; the device copy isn't downloaded again.
+- The same after moving the folder into another OneDrive folder.
+- Folder deleted (in the recycle bin): a clear message, nothing created. Deleted and recreated with the same name: the app asks.
+- A fresh device still finds the folder by name; work OneDrive (listing fallback, no folder delta) works too.
+- HTA Alarms: a forced feed reset after a rename still finds the folder by id.
+- The store suite passes on all three connectors; `fake_graph.py` covers id-relative paths and records any path-based create under the task folder as a violation.
+
+**R2-23 impact:** no task file or `_todo.json` change, no data format change. The remote connector of the plan should also remember the task folder by id; add that note to the plan when it's unparked.
+
+**Status:** **Open** (2026-12-22).
+
+---
+
 ## Agent rounds (designer/tester, 2026-10-23)
 An automated tester agent tests the app and writes a report; a designer agent fixes what it finds. Work happens on the `agent-rounds` branch (not `main`). Findings are numbered **T1-n** (round 1). Rule: data safety first; nothing that changes how the app looks or behaves beyond what the specs already decide is built without Geoff.
 
@@ -2469,6 +2521,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-22 | R2-39 | **Added as Open** at Geoff's request, while renaming his OneDrive task folder to `HTA-Data` ("lets try and make it a little resilient with something as simple as changing the root folder") | Recommendation A (folder by id, both apps), C later |
 | 2026-12-22 | R2-26–R2-32, R2-35–R2-38 | **Released** (merged to `main`, build 2026-12-22c) at Geoff's request ("go ahead and push this out as the latest production"), after three last changes: Details off also hides the Add subtask line; the number slide's first step gives the next number (bug); Details shows its state by its blue background, no check mark | Geoff tests on the phone with real tasks |
 | 2026-12-21 | R2-35–R2-38 + follow-ups | **Built** on `r2-26-list-view` (build 2026-12-22b). The drag shows the task itself moving through the list (no floating copy); the sort switch reads Manual · Date · Tags; the Undo bar takes every touch (Geoff: "the undo bar should be on top…") | Awaiting Geoff's phone test |
 | 2026-12-21 | R2-26–R2-30 | Geoff's PC test of 2026-12-22a: "everything else looks perfect on the PC". Answers: sort per folder; PC arrows in folder views too; ⋯ → Change due date… keeps the new popup; phone tap areas for date, folder and tags at least 34 × 32 px with rows kept compact; no Undo in the tag popup; ⋯ → Move to folder… stays without Undo; "＋ tag" in folder views too | **Approved for build** |
@@ -2534,6 +2587,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-22 — v70: R2-39 (survive a renamed or moved task folder, HTA and HTA Alarms) added as Open, with options A–D.
 - 2026-12-22 — v69: last changes (Details hides the Add subtask line, number-slide first step, Details button) built as 2026-12-22c; R2-26–R2-32 and R2-35–R2-38 released to `main`.
 - 2026-12-21 — v68: R2-35 to R2-38 and the PC-test follow-ups built (2026-12-22b, branch); "As built" notes.
 - 2026-12-21 — v67: Geoff's PC test of 2026-12-22a answered; R2-35 to R2-38 added and approved for build (R2-34 unparked as R2-38); line endings of the R2-26 section fixed.
