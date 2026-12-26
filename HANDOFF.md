@@ -9,6 +9,7 @@
 
 ## Current state
 **Latest (2026-12-26): round 3 is built on the branch `claude/affectionate-meitner-9hays4`, not merged, not released.** Build **2026-12-26a**, data format 6. All 11 items of `docs/specs/round-3-spec.md`; each section has a **Built** note with the choices Claude made. `main` is unchanged (2026-12-22c, format 5).
+- 1405 HTA checks pass (2026-12-26).
 - **Waiting for Geoff's tests.** Steps, downloads and what couldn't be checked: `docs/briefs/r3-report.md`.
 - **Test on a copy folder, never on `HTA-Data`.** The first date-only, silent or relative reminder, or the first Dismiss that leaves a date, moves a folder to format 6, and the live HTA then opens it read-only. The new APK replaces the installed HTA Alarms and keeps its folder setting, so change the folder **before** installing it.
 - **Release order, only after Geoff's go-ahead:**

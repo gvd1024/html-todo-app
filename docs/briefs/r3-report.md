@@ -12,7 +12,12 @@ All 11 items. Details and the choices Claude made (marked **(choices)**) are in 
 | HTA Alarms for Windows (new) | R3-7 |
 
 ## Test results
-TESTRESULTS
+| Suite | Result |
+|---|---|
+| HTA, all groups (`tests/run_tests.py`) | 1405 passed, 0 failed (1021 before round 3) |
+| Shared rules (`core`) and Windows folder reader/writer | all pass, on Linux and on Windows |
+| APK | builds in GitHub Actions; never run on a phone |
+| Windows app | builds in GitHub Actions; there, on a real Windows machine, it popped up a reminder, closed it when the task was finished elsewhere, and set and removed "Start with Windows" |
 
 ## What couldn't be checked
 - **Phone:** the new HTA Alarms has never run on one. Lock screen, volume buttons, the voice rounds, the permanent notification, opening HTA from Done.
