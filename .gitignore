@@ -19,3 +19,8 @@ android/local.properties
 *.keystore
 *.jks
 *.p12
+
+# HTA Alarms for Windows build output
+windows/.gradle/
+windows/.kotlin/
+windows/build/
