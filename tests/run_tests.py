@@ -340,7 +340,7 @@ def test_onedrive(browser):
 
     # pull to refresh (real touch drag via Chrome DevTools)
     cdp = ctx.new_cdp_session(page)
-    lists_before = len([u for u in fg.urls if ":/delta" in u or ":/children" in u])
+    lists_before = len([u for u in fg.urls if "/delta" in u or "/children" in u])
     sc = page.locator("#scroller").bounding_box()
     x, y = sc["x"] + 200, sc["y"] + 20
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
@@ -349,7 +349,7 @@ def test_onedrive(browser):
     ready_text = page.inner_text("#ptr-text")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     page.wait_for_timeout(800)
-    lists_after = len([u for u in fg.urls if ":/delta" in u or ":/children" in u])
+    lists_after = len([u for u in fg.urls if "/delta" in u or "/children" in u])
     check("pull down at the top shows 'Release to refresh'", ready_text == "Release to refresh", ready_text)
     check("releasing re-checks OneDrive (change feed or listing)", lists_after > lists_before, (lists_before, lists_after))
     check("refresh indicator closes afterwards", page.eval_on_selector("#ptr", "e => e.getBoundingClientRect().height") < 1)
@@ -505,7 +505,7 @@ def test_resilience(browser):
     lists_before = fg.full_checks()
     fg.ext_edit("board-view.md", fg.files()["board-view.md"].replace("title: Board View", "title: Board View (edited while asleep)"))
     page.wait_for_selector(".ttl:has-text('edited while asleep')", timeout=5000)
-    got410 = any(p.endswith(":/delta") for m, p, _ in fg.requests)  # delta was polled
+    got410 = any(p.endswith("/delta") for m, p, _ in fg.requests)  # delta was polled
     reloaded = fg.full_checks() > lists_before
     check("expired change feed → full reload picks up edits made in the gap", got410 and reloaded, (got410, reloaded))
     check("resilience: no page errors", not errors, errors[:3])
@@ -699,11 +699,9 @@ def test_phase4(browser):
     row(page, "Water the plants").locator(".ttl").click()
     page.wait_for_selector("#drawer.open")
     page.wait_for_timeout(300)
-    page.select_option("#f-status", "done")
-    page.click("#d-save")
+    page.click("#d-status")
     page.wait_for_timeout(300)
-    check("setting done in the editor writes completed", f"completed: {today}" in f("water-plants.md"))
-    page.click("#d-close")
+    check("the editor's status button writes done + completed and closes the editor", f"completed: {today}" in f("water-plants.md") and not page.evaluate("!!__todo.S.editing"))
     page.wait_for_timeout(200)
 
     # delete a parent: asks about subtasks, deletes all, Undo restores all
@@ -1484,7 +1482,7 @@ def test_agent_round1(browser):
     def hold_delta(page):                       # hold the device copy's change-feed check (the start-up window)
         held = []
         def h(route, req):
-            if ":/delta" in req.url and "token=" in req.url: held.append((route, req))
+            if "/delta" in req.url and "token=" in req.url: held.append((route, req))
             else: route.fallback()
         page.route("https://graph.microsoft.com/**", h)
         return held, h
@@ -1905,7 +1903,7 @@ def test_r26_signin_editor(browser):
         page.locator(".row .ttl", has_text="Fix gate latch").first.click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(400)
         r = page.evaluate("""() => { const W = innerWidth, d = document.querySelector('#drawer').getBoundingClientRect();
           const inside = s => { const b = document.querySelector(s).getBoundingClientRect(); return b.left >= -1 && b.right <= W + 1; };
-          const sel = ['#d-close', '#f-title', '#f-prefix', '#f-status', '#f-list', '#f-due', '#f-coll', '#d-saveclose'];
+          const sel = ['#d-close', '#f-title', '#f-prefix', '#d-status', '#f-list', '#f-due', '#f-coll', '#d-saveclose'];
           const wide = [...document.querySelectorAll('#drawer .d-fields > *')].filter(e => e.getBoundingClientRect().right > W + 1).map(e => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right));
           return { left: Math.round(d.left), right: Math.round(d.right), W, fields: sel.every(inside), out: sel.filter(x => !inside(x)), wide }; }""")
         check(f"editor ({name} start): exactly the screen's width, nothing cut off left or right", abs(r["left"]) <= 1 and abs(r["right"] - r["W"]) <= 1 and r["fields"], r)
@@ -4158,6 +4156,186 @@ def test_r34_dates(browser):
     check("midnight: no page errors", not errors, errors[:3]); ctx.close()
 
 
+
+def test_r35_status(browser):
+    print("\n[35] R3-5: the status button, hold = Active, one Done everywhere")
+    T = "2026-12-25"
+    files = {
+        "one.md": r3_fm("t-one", "One-off", "due: 2026-12-26\nremind: [2026-12-25 17:00, 2026-12-26 12:00 due+0@12:00]\nmystery: x\n", "Notes\n"),
+        "rec.md": r3_fm("t-rec", "Recycle", "due: 2026-12-25\nremind: 2026-12-25 17:00 due+0@17:00\nrepeat: weekly\n", "- [x] a\n- [ ] b\n", order=2),
+        "cop.md": r3_fm("t-cop", "Copied", "due: 2026-12-25\nremind: 2026-12-25 17:00 due+0@17:00\nrepeat: weekly, keep copies\n", order=3),
+        "par.md": r3_fm("t-par", "Parent", "remind: 2026-12-25 17:00\n", "- [ ] a line\n", order=4),
+        "kid.md": "---\nid: t-kid\ntitle: Kid\nstatus: open\nparent: t-par\norder: 1\n---\n",
+        "odd.md": r3_fm("t-odd", "Odd", status="waiting", order=5),
+        "arc.md": r3_fm("t-arc", "Old", status="archived", order=6),
+        "note.md": r3_fm("t-note", "A bullet", "prefix: bullet\n", order=7)}
+    strip = lambda fs: sorted(re.sub(r"\nid: \S+", "\nid: X", v) if "-2027" in k or "-2026" in k else v for k, v in fs.items() if not k.startswith((".", "_")))
+    results = {}
+    for i, name, extra in (("t-one", "one-off", None), ("t-rec", "Recycle", None), ("t-cop", "Copy", None), ("t-par", "open subtasks, only this", "one"), ("t-par", "open subtasks, check all", "all")):
+        for how in ("list", "button", "popup"):
+            ctx, page, errors, fg = r3_open(browser, files, phone=(how == "button"))
+            page.evaluate("() => { __todo.S.rmdOpen = false; document.querySelector('#modal [data-a=close]')?.click(); }"); page.wait_for_timeout(150)
+            if how == "list": page.locator(f'.row[data-id="{i}"] .ck').click()
+            elif how == "button": page.evaluate(f"() => __todo.openDrawer('{i}')"); page.wait_for_timeout(250); page.click("#d-status")
+            else:
+                page.evaluate(f"() => {{ const t = __todo.get('{i}'); __todo.rmdPopup(t, t.remind[0]); }}"); page.click("#modal [data-a=done]")
+            page.wait_for_timeout(200)
+            if extra: page.click(f"#modal [data-a={extra}]")
+            if extra == "all": page.wait_for_timeout(350); page.click("#modal [data-a=all]")
+            page.wait_for_timeout(700)
+            results.setdefault(name, {})[how] = strip(fg.files())
+            closed = not page.evaluate("!!__todo.S.editing"); undo = page.locator("#undo.on").count() == 1
+            r3_undo(page)
+            check(f"Done from the {how} ({name}): editor closed, Undo restores every file", closed and undo and {k: v for k, v in fg.files().items() if not k.startswith((".", "_"))} == files, {k: v for k, v in fg.files().items() if v != files.get(k)})
+            check(f"…no page errors, If-Match everywhere", not errors and not fg.violations, (errors[:2], fg.violations[:2])); ctx.close()
+        r = results[name]; check(f"{name}: the same files from the list, the button and the popup", r["list"] == r["button"] == r["popup"] and r["list"] != sorted(files.values()), r["button"])
+    txt = "\n".join(results["Recycle"]["button"])
+    check("Recycle from the editor really rolls forward (the old dropdown didn't)", "due: 2027-01-01\nremind: 2027-01-01 17:00 due+0@17:00" in txt and "- [x]" not in txt, txt)
+
+    # --- the button itself ---
+    for phone in (True, False):
+        who = "phone" if phone else "PC"
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone); page.evaluate("() => { document.querySelector('#modal [data-a=close]')?.click(); }"); page.wait_for_timeout(150)
+        hold = lambda sel: (lambda b: (page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2), page.mouse.down(), page.wait_for_timeout(650), page.mouse.up(), page.wait_for_timeout(500)))(page.locator(sel).first.bounding_box())
+        page.evaluate("() => __todo.openDrawer('t-one')"); page.wait_for_timeout(300)
+        look = lambda: page.evaluate("() => { const b = document.querySelector('#d-status'); return [b.innerText.trim(), !!b.querySelector('.sts-dot')]; }")
+        box = page.evaluate("() => { const r = document.querySelector('#d-stsbar').getBoundingClientRect(); return [r.bottom, innerHeight, r.height]; }")
+        check(f"{who}: open = an empty box, no text; the bar is pinned to the bottom and slim", look() == ["", False] and abs(box[0] - box[1]) <= 1 and box[2] <= 60, (look(), box))
+        page.screenshot(path=str(SHOTS / f"55-{'phone' if phone else 'pc'}-r35-editor.png"))
+        page.evaluate("() => { document.querySelector('.app-expand')?.click(); }"); page.wait_for_timeout(150)
+        check(f"{who}: visible in full-screen notes", page.evaluate("document.querySelector('#drawer').classList.contains('notes-big')") and page.is_visible("#d-status"))
+        page.evaluate("() => { document.querySelector('.app-expand')?.click(); }")
+        hold("#d-status")
+        check(f"{who}: hold = Active (unsaved, the editor stays)", look() == ["Active", True] and page.evaluate("!!__todo.S.editing") and fg.files()["one.md"] == files["one.md"] and page.is_enabled("#d-save"), look())
+        page.fill("#f-title", "One-off, edited"); page.click("#d-save"); page.wait_for_timeout(400)
+        check(f"{who}: …saved with the other edits", "title: One-off, edited\nstatus: active\n" in fg.files()["one.md"], fg.files()["one.md"])
+        page.click("#d-more"); page.locator("#pop button", has_text="Not active any more").click(); check(f"{who}: ⋯ has it too", look() == ["", False])
+        page.fill("#f-title", "Edited again"); page.click("#d-status"); page.wait_for_timeout(700)
+        check(f"{who}: tap with unsaved edits: they are saved, then done", "title: Edited again\nstatus: done\n" in fg.files()["one.md"] and "completed: 2026-12-25" in fg.files()["one.md"] and "mystery: x" in fg.files()["one.md"] and not page.evaluate("!!__todo.S.editing"), fg.files()["one.md"])
+        r3_undo(page); check(f"{who}: Undo reopens it, the edit stays", "title: Edited again\nstatus: open\n" in fg.files()["one.md"], fg.files()["one.md"])
+        # reopen
+        page.evaluate("() => { __todo.S.showArchived = true; __todo.openDrawer('t-arc'); }"); page.wait_for_timeout(300)
+        was = look(); page.click("#d-status"); page.wait_for_timeout(500)
+        check(f"{who}: a tap on an archived task reopens it, the editor stays", was[0] == "Archived" and look() == ["", False] and page.evaluate("__todo.S.editing") == "t-arc" and "status: open" in fg.files()["arc.md"])
+        page.evaluate("() => __todo.openDrawer('t-odd')"); page.wait_for_timeout(300)
+        was = look(); page.click("#d-status"); page.wait_for_timeout(150)
+        check(f"{who}: an unknown status shows ⚠ and a tap asks", "waiting" in was[0] and page.locator("#modal [data-a=active]").count() == 1); page.click("#modal [data-a=active]")
+        check(f"{who}: …and the choice waits for Save", look() == ["Active", True] and fg.files()["odd.md"] == files["odd.md"]); page.click("#d-saveclose"); page.wait_for_timeout(400)
+        check(f"{who}: …saved", "status: active" in fg.files()["odd.md"])
+        # cancelled and failing
+        page.evaluate("() => __todo.openDrawer('t-par')"); page.wait_for_timeout(300); page.fill("#f-title", "Parent, edited"); page.click("#d-status"); page.wait_for_selector("#modal [data-a=cancel]"); page.click("#modal [data-a=cancel]"); page.wait_for_timeout(300)
+        check(f"{who}: Cancel in the dialog: edits saved, the editor stays, not done", page.evaluate("__todo.S.editing") == "t-par" and "title: Parent, edited\nstatus: open" in fg.files()["par.md"])
+        page.click("#d-status"); page.wait_for_selector("#modal [data-a=cancel]"); page.keyboard.press("Escape"); page.wait_for_timeout(200); page.click("#d-status"); page.wait_for_timeout(200)
+        check(f"{who}: …also after Escape the button still works", page.locator("#modal [data-a=one]").count() == 1); page.click("#modal [data-a=cancel]")
+        fg.ext_edit("par.md", fg.files()["par.md"].replace("Parent, edited", "Changed elsewhere"))
+        page.fill("#f-title", "Mine"); page.click("#d-status"); page.wait_for_selector("#modal .cf-btns"); page.click("#modal [data-a=both]"); page.wait_for_timeout(900)
+        check(f"{who}: a conflict while saving: nothing is marked done, the editor stays", page.evaluate("__todo.S.editing") == "t-par" and "status: open" in fg.files()["par.md"] and "Changed elsewhere" in fg.files()["par.md"], fg.files()["par.md"])
+        page.evaluate("() => __todo.closeDrawer(true)"); page.wait_for_timeout(200)
+        # the list: hold
+        hold('.row[data-id="t-rec"] .ck')
+        check(f"{who}: list: hold the checkbox = Active, one line changes, not done", fg.files()["rec.md"] == files["rec.md"].replace("status: open", "status: active") and page.locator('.row[data-id="t-rec"] .ck .dot').count() == 1, fg.files()["rec.md"])
+        r3_undo(page); check(f"{who}: …Undo", fg.files()["rec.md"] == files["rec.md"])
+        hold('.row[data-id="t-rec"] .ck'); hold('.row[data-id="t-rec"] .ck'); check(f"{who}: …and off again", fg.files()["rec.md"] == files["rec.md"])
+        check(f"{who}: a bullet takes no taps", page.locator('.row[data-id="t-note"] .pfx button').count() == 0)
+        page.evaluate("() => { document.documentElement.style.setProperty('--z', '1.75'); __todo.openDrawer('t-one'); }"); page.wait_for_timeout(500); page.fill("#f-title", "Long " * 60)
+        bar = page.evaluate("() => { const r = document.querySelector('#d-stsbar').getBoundingClientRect(), b = document.querySelector('#d-status').getBoundingClientRect(); return [r.right <= innerWidth + 1, r.height, b.right <= innerWidth, Math.abs(r.bottom - innerHeight) <= 1, r.left, r.right, innerWidth, document.querySelector('#drawer').getBoundingClientRect().right, document.querySelector('#drawer').scrollWidth]; }")
+        page.screenshot(path=str(SHOTS / f"56-{'phone' if phone else 'pc'}-r35-large.png"))
+        check(f"{who}: long title and 175 % text: the bar still fits", bar[0] and bar[1] <= 80 and bar[2] and bar[3], bar)
+        check(f"{who}: no page errors, If-Match on every write", not errors and not fg.violations, (errors[:3], fg.violations[:2])); ctx.close()
+    # the keyboard hides the bar; a new task; an old draft
+    ctx, page, errors, fg = r3_open(browser, files, phone=True); page.evaluate("() => { document.querySelector('#modal [data-a=close]')?.click(); }")
+    page.evaluate("() => __todo.openDrawer('t-one')"); page.wait_for_timeout(200); page.focus("#f-title")
+    vp = page.viewport_size; page.set_viewport_size({"width": vp["width"], "height": vp["height"] // 2}); page.wait_for_timeout(200)
+    check("phone: hidden while the keyboard is up", not page.is_visible("#d-status")); page.set_viewport_size(vp); page.wait_for_timeout(200)
+    check("…and back afterwards", page.is_visible("#d-status")); page.evaluate("() => __todo.closeDrawer(true)")
+    n = len(fg.files()); page.evaluate("() => __todo.newTask({ list:'' })") if page.evaluate("!!__todo.newTask") else page.evaluate("() => { const t = { file:'', version:null, id:'t-new', title:'', status:'open', prefix:'', list:'', collections:[], parent:'', order:9, due:'', repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true }; __todo.S.tasks.set(t.id, t); __todo.openDrawer(t.id); }")
+    page.wait_for_timeout(200); page.click("#d-status"); page.wait_for_timeout(200)
+    check("a new task without a title: asks for one, saves nothing", len(fg.files()) == n and "title" in page.inner_text("#toast"))
+    page.fill("#f-title", "Brand new"); page.click("#d-status"); page.wait_for_timeout(600)
+    check("a new task: saved and done in one tap", "status: done" in fg.files().get("brand-new.md", ""), sorted(fg.files()))
+    check("no page errors", not errors, errors[:3]); ctx.close()
+
+
+
+def test_r38_folder_id(browser):
+    print("\n[38] R3-8: the task folder is remembered by its id")
+    F = {"one.md": r3_fm("t-1", "One"), "Home/two.md": r3_fm("t-2", "Two"), "_todo.json": '{\n  "format": 6,\n  "folders": ["Home"]\n}\n'}
+    init = TEST_AUTH + "if (!localStorage.getItem('todo.everSignedIn')){" + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 60000, "todo.everSignedIn": True, "todo.list": ""}) + "}"
+    ready = "__todo.S.store && __todo.S.store.ready === true && !__todo.S.firstFill"
+    def start(fg, wait=True):
+        ctx, page, errors = new_page(browser, init=init); fg.install(page); page.goto(APP)
+        if wait: page.wait_for_function(ready); page.wait_for_timeout(200)
+        return ctx, page, errors
+    def restart(page): page.reload(); page.wait_for_function(ready); page.wait_for_timeout(300)
+    def add(page, title): page.fill("#qa", title); page.press("#qa", "Enter"); page.wait_for_timeout(500)
+    def drop(page, title): row(page, title).locator(".row-more").click(); page.locator("#pop button", has_text="Delete").click(); page.click("#modal [data-a=ok]"); page.wait_for_timeout(600)
+    poll = lambda page: (page.evaluate("() => __todo.poll(true)"), page.wait_for_timeout(300))
+    ls_get = lambda page, k: page.evaluate("k => JSON.parse(localStorage.getItem(k) || 'null')", k)
+
+    fg = FakeGraph(FOLDER, F, raw=True)
+    a, pa, ea = start(fg); b, pb, eb = start(fg)
+    check("a fresh device finds the folder by name, then uses only its id", not fg.by_path_calls and ls_get(pa, "todo.folderId") == {"user": "test@example.com", "folder": FOLDER, "id": "ROOTFOLDER"} or not fg.by_path_calls and ls_get(pa, "todo.folderId")["id"] == "ROOTFOLDER", (fg.by_path_calls[:4], ls_get(pa, "todo.folderId")))
+    fg.ext_rename_root("HTA New")
+    add(pa, "Before the check")                                  # this device hasn't noticed the rename yet
+    check("renamed elsewhere, not noticed yet: a new task still lands in the folder", "before-the-check.md" in fg.files() and not fg.stray, (sorted(fg.files()), fg.stray))
+    drop(pb, "One")
+    check("…and a deleted one in its .trash", "one.md" not in fg.top_files() and len([k for k in fg.trash() if k.endswith(".md")]) == 1 and not fg.stray, sorted(fg.files()))
+    for page, who in ((pa, "A"), (pb, "B")):
+        n = fg.downloads(); poll(page)
+        check(f"device {who}: the next check notices the new name, once", ls_get(page, "todo.folder") == "HTA New" and "now called “HTA New”" in page.inner_text("#toast") and page.evaluate("__todo.S.store.name").endswith("HTA New"), (ls_get(page, "todo.folder"), page.inner_text("#toast")))
+    pa.wait_for_timeout(100); logs = pa.evaluate("(localStorage.getItem('todo.deviceLog') || '').split('is now').length - 1"); poll(pa)
+    check("…no second note", pa.evaluate("(localStorage.getItem('todo.deviceLog') || '').split('is now').length - 1") == logs == 1, logs)
+    n = fg.downloads(); restart(pa)
+    check("restart after the rename: from the device copy, nothing downloaded again", fg.downloads() == n and row(pa, "Two").count() + pa.evaluate("__todo.all().length") >= 2, fg.downloads() - n)
+    fg.ext_rename_root("Work stuff/Tasks/HTA New"); restart(pb)
+    check("moved into another folder, noticed at the start", ls_get(pb, "todo.folder") == "Work stuff/Tasks/HTA New" and "moved" in pb.inner_text("#toast"), (ls_get(pb, "todo.folder"), pb.inner_text("#toast")))
+    add(pb, "After the move"); check("…adding works", "after-the-move.md" in fg.files())
+    pb.evaluate("async () => { await __todo.S.store.src.createFolder('Later'); }")
+    pb.evaluate("async () => { const t = __todo.all().find(x => x.title === 'After the move'); t.list = 'Later'; await __todo.saveTask(t); await __todo.S.store.create('Later/x.md', '---\\nid: t-x\\ntitle: X\\nstatus: open\\norder: 1\\n---\\n'); }"); pb.wait_for_timeout(300)
+    check("…subfolders too (make, move into, create in)", "Later/after-the-move.md" in fg.files() and "Later/x.md" in fg.files(), sorted(fg.files()))
+    fg.expire_before = 10**9; poll(pa); pa.wait_for_timeout(400); fg.expire_before = 0
+    check("an expired change feed: the folder is still found by id", "After the move" in pa.evaluate("__todo.all().map(t => t.title)") and not fg.by_path_calls, fg.by_path_calls[:4])
+    check("no stray folder, no create by path, no page errors", not fg.stray and not fg.violations and not ea and not eb, (fg.stray, fg.violations, ea, eb))
+
+    # --- deleted, then another with the same name ---
+    n = len(fg.files()); fg.ext_delete_root(); poll(pa)
+    check("deleted while open: a clear message, the list stays", "was deleted" in pa.inner_text("#toast") and pa.evaluate("__todo.all().length") > 0, pa.inner_text("#toast"))
+    add(pa, "Nowhere to go")
+    check("…a new task isn't saved and nothing is created", not fg.stray and len(fg.files()) == n and "was deleted" in pa.inner_text("#toast") and pa.input_value("#qa") == "Nowhere to go", (fg.stray, pa.inner_text("#toast")))
+    pb.reload(); pb.wait_for_selector(".start", timeout=8000)
+    check("…a start says so too, without asking anything", "was deleted" in pb.inner_text(".start") and pb.locator("#modal-bg.on").count() == 0, pb.inner_text(".start"))
+    fg.ext_new_root({"other.md": r3_fm("t-o", "From the other folder"), "_todo.json": F["_todo.json"]})
+    pb.reload(); pb.wait_for_selector("#modal [data-a=ok]", timeout=8000)
+    check("deleted and made again with the same name: the app asks", "isn't the same one" in pb.inner_text("#modal")); pb.click("#modal [data-a=cancel]"); pb.wait_for_timeout(200)
+    check("…Not now: nothing opened or created", pb.locator(".start").count() == 1 and len(fg.files()) == 2)
+    pb.reload(); pb.wait_for_selector("#modal [data-a=ok]", timeout=8000); pb.click("#modal [data-a=ok]"); pb.wait_for_function(ready); pb.wait_for_timeout(300)
+    check("…Use the other folder: its tasks, none of the old ones", pb.evaluate("__todo.all().map(t => t.title)") == ["From the other folder"] and ls_get(pb, "todo.folderId")["id"] == "ROOT2", pb.evaluate("__todo.all().map(t => t.title)"))
+    check("no stray files, no page errors", not fg.stray and not ea and not eb, (fg.stray, ea[:2], eb[:2])); a.close(); b.close()
+
+    # --- the first start after the update: copy, drafts and shown reminders move from the name to the id ---
+    fg = FakeGraph(FOLDER, F, raw=True); a, pa, ea = start(fg)
+    pa.evaluate("""async f => { const s = __todo.S.store.scope, old = 'onedrive|' + s.split('|')[1] + '|' + f.toLowerCase(); await __todo.S.store.save([], [], __todo.S.store.token);
+        await __todo.devCache.renameScope(s, old); localStorage.removeItem('todo.folderId'); localStorage.removeItem('todo.scopeIds');
+        localStorage.setItem('todo.autodraft|' + old + '|t-1', JSON.stringify({ probe:1 })); localStorage.setItem('todo.remindSeen', JSON.stringify({ [old + '|t-1|2099-01-01 08:00']: { at: Date.now() } })); __todo.S.store.usable = false; }""", FOLDER)
+    n = fg.downloads(); restart(pa)
+    keys = pa.evaluate("Object.keys(localStorage).filter(k => k.startsWith('todo.autodraft|')).concat(Object.keys(JSON.parse(localStorage.getItem('todo.remindSeen') || '{}')))")
+    check("update from an older build: the device copy is kept, nothing downloaded again", fg.downloads() == n and pa.evaluate("__todo.S.store.stats.warm") == 3, (fg.downloads() - n, pa.evaluate("__todo.S.store.info()")))
+    check("…drafts and shown reminders move along", all("|id:ROOTFOLDER|" in k for k in keys) and len([k for k in keys if "autodraft" not in k]) <= 1, keys)
+    check("…no page errors", not ea, ea[:2]); a.close()
+
+    # --- work OneDrive: no change feed ---
+    fg = FakeGraph(FOLDER, F, raw=True); fg.no_delta = True; a, pa, ea = start(fg)
+    fg.ext_rename_root("Renamed"); poll(pa); add(pa, "Without a feed")
+    check("listing fallback: a rename breaks nothing", "without-a-feed.md" in fg.files() and not fg.stray and not fg.by_path_calls, (sorted(fg.files()), fg.by_path_calls[:3]))
+    pa.evaluate("() => { __todo.S.store.src._rootAt = 1; }"); poll(pa)
+    check("…and the new name is noticed within minutes", ls_get(pa, "todo.folder") == "Renamed", ls_get(pa, "todo.folder"))
+    check("…no page errors, no violations", not ea and not fg.violations, (ea[:2], fg.violations)); a.close()
+
+    # --- a wrong name in Settings ---
+    fg = FakeGraph("Something else", F, raw=True); a, pa, ea = start(fg, wait=False); pa.wait_for_selector(".start", timeout=8000)
+    check("a folder name that doesn't exist: not found, nothing created", "wasn't found" in pa.inner_text(".start") and not fg.stray and len(fg.files()) == 3, pa.inner_text(".start")); a.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -4167,7 +4345,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:

@@ -23,7 +23,7 @@ Same as rounds 1 and 2:
 | R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
 | R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
 | R3-4 | Dates in the list and Today view | **Built** (branch) | One main date per task; old remind dates tidied up; one row per task |
-| R3-5 | Status button, and one Done everywhere | **Approved for build** | Tap = done, save, close; hold = Active; same in the list |
+| R3-5 | Status button, and one Done everywhere | **Built** (branch) | Tap = done, save, close; hold = Active; same in the list |
 | R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
 | R3-7 | HTA Alarms for Windows | **Approved for build** | New app on the same Kotlin `core`; starts at sign-in |
 | R3-8 | Survive a renamed task folder (R2-39, option A) | **Approved for build** | Remember the folder by its id, in HTA and HTA Alarms |
@@ -257,6 +257,17 @@ List, status button, HTA's popup, HTA Alarms on phone and PC: repeating tasks ro
 **Parked:** coloring the button by how close the due date is, including the red and gray outlines ("I'm not even sure i want to implement this").
 
 **Acceptance:** Done from each place gives the same file for the same task (one-off, Recycle, Copy, with open subtasks); unsaved edits aren't lost; long titles and large text sizes don't break the bar.
+
+**Built (2026-12-26, branch).** `fillStatus`, `statusTap`, `statusToggleActive`, `onHold`, `toggleActive`; `toggleDone` is the one Done for the list, the button and HTA's popup, and reports whether it was done. Test group `r35` compares the files Done leaves behind from all three, for a one-off, Recycle, Copy and open subtasks.
+
+Details filled in while building **(choices)**:
+- A small grey hint in the bar says "Tap = done · hold = active".
+- Active set by holding in the **list** is saved at once (one line changes) and has Undo; in the **editor** it waits for Save, as the spec says.
+- Reopening a done or archived task from the editor saves at once, like the list's checkbox.
+- A new task without a title: the button asks for the title first.
+- HTA's popup: Done is the blue button, "Pick…" is now called "Snooze until…". Cancelling the "Check only this / Check all" question brings the popup back.
+- If saving a repeating Done fails halfway, what wasn't saved goes back to how it was on screen.
+- **Bullets** don't take taps today, so Active for them is in the editor only.
 
 ---
 

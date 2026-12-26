@@ -227,7 +227,7 @@ html.phone .row.has-l2{padding-bottom:0}
 #drag-hint.on{display:block}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}} .badge.pulse{animation:pulse .4s ease 2}
 .row.new-unsaved .ttl{color:var(--accent)}
-.ck{width:calc(44px*var(--z));height:calc(44px*var(--z));border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
+.ck{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;width:calc(44px*var(--z));height:calc(44px*var(--z));border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
 .ck .box{width:calc(20px*var(--z));height:calc(20px*var(--z));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*var(--z));line-height:1}
 .ck.done .box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .ck .dot{position:absolute;right:8px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
@@ -346,7 +346,7 @@ html.phone #drawer{left:0;width:auto;border-left:0;overflow-y:auto}
    banner stays); on a PC the editor also widens to the full window. ⤡ or opening another task puts it back. */
 #drawer.notes-big .d-fields,#drawer.notes-big .d-note,#drawer.notes-big .d-checklist,#drawer.notes-big .d-foot{display:none}
 html:not(.phone) #drawer.notes-big{width:100vw}
-#drawer.notes-big #editor-wrap{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#drawer.notes-big #editor-wrap{padding-bottom:8px}
 .d-head{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 .d-head .dirty{color:var(--warn);font-size:calc(12px*var(--z));visibility:hidden}
 @media (max-width:600px){ .d-head .d-title{display:none} .d-head .dirty{flex:1} }   /* phones: room for Save + Save & close */
@@ -373,7 +373,17 @@ html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-si
 .ck-item span{flex:1}
 .ck-item.checked span{text-decoration:line-through;color:var(--muted)}
 .ck-item button{font-size:calc(12px*var(--z));padding:2px 8px}
-.d-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+/* R3-5: the status button, in a slim bar pinned to the bottom of the editor (hidden while a phone's keyboard is up) */
+.sts-bar{position:sticky;bottom:0;z-index:15;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel);min-width:0}
+html.kb-up .sts-bar{display:none}
+.sts-btn{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;min-height:max(40px,calc(38px*min(var(--z),1.4)));min-width:52px;padding:2px 14px;font-size:calc(15px*min(var(--z),1.4));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sts-ico{position:relative;display:inline-flex}
+.sts-box{width:calc(20px*min(var(--z),1.4));height:calc(20px*min(var(--z),1.4));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*min(var(--z),1.4));line-height:1}
+.sts-btn.sts-done .sts-box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.sts-btn.sts-unk .sts-box{border-color:var(--warn)}
+.sts-dot{position:absolute;right:-5px;top:-5px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.sts-hint{flex:1;min-width:0;font-size:calc(12px*min(var(--z),1.25));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
 .d-foot .file{flex:1 1 100%;font-size:calc(12px*var(--z));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:700px){
   .d-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .d-fields .wide{grid-column:span 2}
@@ -513,7 +523,6 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
     <label class="wide">Title<input type="text" id="f-title"></label>
     <label>Prefix<select id="f-prefix">
       <option value="checkbox">☐ checkbox</option><option value="bullet">• bullet</option><option value="none">none</option></select></label>
-    <label>Status<select id="f-status"></select></label>
     <label>Folder<select id="f-list"></select></label>
     <label>Due<span class="due-wrap"><input type="date" id="f-due"><button type="button" id="f-due-clear" title="Clear the due date" aria-label="Clear the due date" hidden>✕</button></span></label>
     <div class="wide rmd-box" id="f-rmd"><span>Remind</span>
@@ -548,6 +557,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
     <button id="d-delete" class="danger">Delete</button>
     <button id="d-more" title="More" aria-label="More">⋯</button>
   </div>
+  <div class="sts-bar" id="d-stsbar"><input type="hidden" id="f-status"><button type="button" id="d-status" class="sts-btn"></button><span class="sts-hint" id="d-stshint"></span></div>
 </aside>
 
 <div id="modal-bg"><div id="modal" role="dialog" aria-modal="true" tabindex="-1"></div></div>
@@ -654,6 +664,7 @@ class NotFoundError extends Error { constructor(path){ super('Not found: ' + pat
 class OfflineError extends Error {}
 class AuthError extends Error {}
 class FolderError extends Error {}
+class FolderGone extends FolderError { constructor(msg, other){ super(msg); this.other = other || null; } }   // R3-8: the task folder itself is gone; other = the id of a folder that now has its name
 class ReadOnlyError extends Error {}               // R2-5 step 0: the folder needs a newer build
 
 /* ---------------- storage connectors (storage-spec S-2) ----------------
@@ -792,8 +803,12 @@ class FsStore {                               // a local folder (desktop Chrome/
   async snapshot(){ return { entries: await this.list(), token: null }; }    // R2-7: a folder has no change feed
 }
 
+/* R3-8: the task folder is remembered by its item id. Its name is used once, to find it; after that every call goes to
+   items/{id}…, so a renamed or moved folder keeps working and nothing is ever created under an old name. onRoot(id, path,
+   oldPath) tells the app when the folder is found or its path changed. */
 class GraphStore {                            // OneDrive through Microsoft Graph (proven by the PoC, R1-10 step 1)
-  constructor(auth, folder){ this.auth = auth; this.folder = folder.replace(/^\/+|\/+$/g, ''); this.kind = 'onedrive'; this.demo = false;
+  constructor(auth, folder, id = null){ this._rootId = id; this._rootAt = 0; this._rootParent = null; this.onRoot = null;
+     this.auth = auth; this.folder = folder.replace(/^\/+|\/+$/g, ''); this.kind = 'onedrive'; this.demo = false;
     this.name = 'OneDrive · ' + this.folder; this.items = new Map(); this.byId = new Map(); this.deltaLink = null; this.deltaOk = true;
     this.dirs = new Map(); this.dirsKnown = false;   // R2-5: folder item id → its path in the task folder ('' = the folder itself)
     this.caps = { trueConditionalWrite:true, recoverableDelete:true, watch:'delta' }; }
@@ -811,23 +826,46 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     return res.status === 204 ? null : res.json();
   }
   /* R2-8: items are keyed by their path relative to the task folder (".trash/x.md" for a trash entry), never by the
-     bare name — a file in a subfolder must not be taken for a top-level task of the same name. */
-  relOf(it){ const p = it.parentReference?.path; if (!p) return it.name;
-    let d; try { d = decodeURIComponent(p).replace(/^\/drive\/root:\/?/, '').replace(/\/+$/, ''); } catch { return null; }
-    const f = this.folder.toLowerCase(), dl = d.toLowerCase();
-    if (dl === f) return it.name;
-    return dl.startsWith(f + '/') ? d.slice(this.folder.length + 1) + '/' + it.name : null; }
+     bare name — a file in a subfolder must not be taken for a top-level task of the same name. The parent folder's id
+     decides where an item is (R3-8: its path would be wrong after a rename); `asked` = the path it was asked by. */
+  relOf(it, asked = null){ const d = this.dirs.get(it.parentReference?.id); return d != null ? joinPath(d, it.name) : asked; }
   remember(it, rel = this.relOf(it)){ if (!rel) return; const key = rel.toLowerCase();
     const prevKey = this.byId.get(it.id); if (prevKey && prevKey !== key) this.items.delete(prevKey);
     this.items.set(key, { id:it.id, path:rel, eTag:it.eTag, dl:it['@microsoft.graph.downloadUrl'] || null,
       modified:it.lastModifiedDateTime || null, by:it.lastModifiedBy?.user?.displayName || null }); this.byId.set(it.id, key); }   // modified/by: R2-8 Overwritten A
   forget(key){ const e = this.items.get(key); if (e){ this.byId.delete(e.id); this.items.delete(key); } }
-  /* R2-8/R2-5: the change feed has no paths, so items are placed by their parent folder's id (see changes()) */
-  async rootId(){ if (!this._rootId) this._rootId = (await this.req('GET', `/me/drive/root:/${this.fp()}`)).id; return this._rootId; }
+  /* ---- the task folder itself (R3-8) ---- */
+  at(rel){ return `/me/drive/items/${this._rootId}` + (rel ? `:/${this.pp(rel)}` : ''); }      // + ':/children' or ':/content' for a path, '/children' for the folder
+  setFolder(path){ this.folder = path; this.name = 'OneDrive · ' + path; }
+  static pathOf(it){ let d = it.parentReference?.path || ''; try { d = decodeURIComponent(d); } catch {}
+    return joinPath(d.replace(/^.*?root:\/?/, '').replace(/\/+$/, ''), it.name); }
+  async byName(){ const it = await this.req('GET', `/me/drive/root:/${this.fp()}`); if (!it.folder) { const e = new Error(`“${this.folder}” isn't a folder.`); e.status = 404; throw e; } return it; }
+  async rootId(){                              // found by name once, then by id; a remembered id is checked once per start
+    if (!this._rootId){
+      let it; try { it = await this.byName(); } catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+      this._rootId = it.id; this._rootAt = Date.now(); this._rootParent = it.parentReference?.id || null; this.dirs.set(it.id, ''); this.onRoot?.(it.id, this.folder, null);
+    } else if (!this._rootAt) await this.checkRoot();
+    return this._rootId;
+  }
+  async checkRoot(){                           // is it still there, and what is it called now?
+    let it = null; try { it = await this.req('GET', `/me/drive/items/${this._rootId}`); } catch (e){ if (e.status !== 404) throw e; }
+    if (!it || it.deleted){ let other = null; try { other = (await this.byName()).id; } catch (e){ if (e.status !== 404) throw e; }
+      this._rootAt = 0;
+      throw new FolderGone(`Your task folder “${this.folder}” was deleted from your OneDrive. Nothing was created in its place. Restore it from OneDrive's recycle bin, or choose another folder in Settings.`, other); }
+    this._rootAt = Date.now(); this._rootParent = it.parentReference?.id || null; this.dirs.set(it.id, '');
+    const path = GraphStore.pathOf(it), old = this.folder;
+    if (path && path !== old){ this.setFolder(path); this.onRoot?.(it.id, path, old); }
+  }
+  async rootly(run){                           // a call under the task folder: its own 404 means the folder may be gone
+    await this.rootId();
+    try { return await run(); } catch (e){ if (e.status === 404) await this.checkRoot(); throw e; }
+  }
   async list(){                               // the task folder and its folders (MAX_DEPTH), by listing
-    const out = []; this.items.clear(); this.byId.clear(); this.dirs = new Map();
+    if (this._rootId && Date.now() - this._rootAt > 300000) this._rootAt = 0;      // no change feed here: look at the folder itself now and then
+    const root = await this.rootId();
+    const out = []; this.items.clear(); this.byId.clear(); this.dirs = new Map([[root, '']]);
     const walk = async (rel, depth) => {
-      let url = `/me/drive/root:/${this.fp()}${rel ? '/' + this.pp(rel) : ''}:/children?$top=200`;
+      let url = this.at(rel) + (rel ? ':' : '') + '/children?$top=200';
       while (url){ const r = await this.req('GET', url);
         for (const it of r.value){
           const p = joinPath(rel, it.name);
@@ -838,8 +876,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
         }
         url = r['@odata.nextLink'] || null; }
     };
-    try { await walk('', 0); }
-    catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+    await this.rootly(() => walk('', 0));
     this.dirsKnown = true; return out;
   }
   folders(){ return this.dirsKnown ? [...new Set(this.dirs.values())].filter(isFolderPath) : null; }
@@ -847,7 +884,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   async folderId(rel, create = false){        // a folder's item id ('' = the task folder), created when asked
     if (!rel) return this.rootId();
     for (const [id, p] of this.dirs) if (p && p.toLowerCase() === rel.toLowerCase()) return id;
-    try { const it = await this.req('GET', `/me/drive/root:/${this.fp()}/${this.pp(rel)}`);
+    try { const it = (await this.rootId(), await this.req('GET', this.at(rel)));
       if (!it.folder) throw new FolderError(`“${rel}” isn't a folder.`); this.dirs.set(it.id, rel); return it.id; }
     catch (e){ if (e.status === 404 && create) return this.createFolder(rel); throw e; }
   }
@@ -888,7 +925,8 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     }
   }
   async item(path){                           // fresh metadata (eTag + download URL) for one file
-    try { const it = await this.req('GET', `/me/drive/root:/${this.fp()}/${this.pp(path)}`); const rel = this.relOf(it) || path;
+    await this.rootId();
+    try { const it = await this.req('GET', this.at(path)); const rel = this.relOf(it, path) || path;
       this.remember(it, rel); return this.items.get(rel.toLowerCase()); }
     catch (e){ if (e.status === 404){ this.forget(path.toLowerCase()); throw new NotFoundError(path); } throw e; }
   }
@@ -903,7 +941,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     return out(await r.text());
   }
   async trashList(){                          // R2-8 Deleted A: the files in .trash (not tasks; never in the task listing or the change feed)
-    let url = `/me/drive/root:/${this.fp()}/${TRASH}:/children?$top=200`; const out = [];
+    await this.rootId(); let url = this.at(TRASH) + ':/children?$top=200'; const out = [];
     try {
       while (url){ const r = await this.req('GET', url);
         for (const it of r.value){ if (!it.file) continue; const rel = TRASH + '/' + it.name; this.remember(it, rel); out.push({ path:rel, version:it.eTag }); }
@@ -916,14 +954,14 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     let id; try { id = await this.idOf(path); } catch (e){ if (e instanceof NotFoundError) throw new ConflictError(path); throw e; }
     try {
       const r = await this.req('PUT', `/me/drive/items/${id}/content`, { body:text, headers:{ 'Content-Type':'text/plain', 'If-Match':expected } });
-      this.remember(r); return r.eTag;
+      this.remember(r, this.relOf(r, path)); return r.eTag;
     } catch (e){ if (e.status === 412 || e.status === 404){ if (e.status === 404) this.forget(path.toLowerCase()); throw new ConflictError(path); } throw e; }
   }
   async create(path, text){
     try {
-      const r = await this.req('PUT', `/me/drive/root:/${this.fp()}/${this.pp(path)}:/content?@microsoft.graph.conflictBehavior=fail`,
-        { body:text, headers:{ 'Content-Type':'text/plain' } });
-      this.remember(r); return r.eTag;
+      const r = await this.rootly(() => this.req('PUT', this.at(path) + ':/content?@microsoft.graph.conflictBehavior=fail',
+        { body:text, headers:{ 'Content-Type':'text/plain' } }));
+      this.remember(r, this.relOf(r, path)); return r.eTag;
     } catch (e){ if (e.status === 409) throw new ExistsError(path); throw e; }
   }
   async remove(path, expected){
@@ -934,13 +972,12 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   }
   /* R2-7 source abilities: every file + a change bookmark (delta link), and only what changed since a bookmark */
   metaOf(path){ const e = this.items.get(path.toLowerCase()); return e ? { id:e.id } : null; }
-  restore(records, dirs){ for (const r of records) if (r.meta?.id) this.remember({ id:r.meta.id, name:r.path, eTag:r.version });
+  restore(records, dirs){ for (const r of records) if (r.meta?.id) this.remember({ id:r.meta.id, name:r.path, eTag:r.version }, r.path);
     if (Array.isArray(dirs)){ this.dirs = new Map(dirs); this.dirsKnown = true; } }
   async snapshot(){
     if (this.deltaOk){
       this.items.clear(); this.byId.clear(); this.dirs = new Map(); this.deltaLink = null; this.baselined = false;
-      try { await this.changes(); }
-      catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+      await this.rootly(() => this.changes());
       if (this.deltaOk) return { entries: [...this.items.values()].filter(e => isStorePath(e.path)).map(e => ({ path:e.path, version:e.eTag })), token: this.deltaLink };
     }
     return { entries: await this.list(), token: null };              // work OneDrive without folder delta: a listing
@@ -956,7 +993,8 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   }
   async changes(){
     if (!this.deltaOk) return listDiff(this);       // work OneDrive: folder delta unsupported → listing (S-4)
-    let url = this.deltaLink || `/me/drive/root:/${this.fp()}:/delta`; const first = !this.deltaLink; const out = [];
+    const root = await this.rootId(); this.dirs.set(root, '');
+    let url = this.deltaLink || this.at('') + '/delta'; const first = !this.deltaLink; const out = [];
     const resync = first && this.baselined;          // the feed was reset (e.g. token expired while asleep) → reload everything
     /* R2-5: the feed has no paths (delta docs: "track items by id"), so every item's path comes from its parent folder's
        id. Folders are tracked by id too. A renamed or moved folder comes alone — its files aren't sent again — so they
@@ -978,15 +1016,17 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     };
     const rank = it => it.deleted ? 2 : it.folder ? 0 : 1;    // per page: folders first, then files, deletions last
     try {
-      const root = await this.rootId(); this.dirs.set(root, '');
       while (url){
         const r = await this.req('GET', url);
         for (const it of [...r.value].sort((a, b) => rank(a) - rank(b))){
           if (it.deleted){
+            if (it.id === root){ await this.checkRoot(); continue; }
             if (this.dirs.has(it.id)){ const d = this.dirs.get(it.id); this.dirs.delete(it.id); if (d) dropDir(d); continue; }
             const key = this.byId.get(it.id); if (key){ const p = this.items.get(key).path; this.forget(key); emitDel(p); } continue;
           }
-          if (it.id === root) continue;
+          if (it.id === root){                                    // R3-8: the task folder was renamed or moved
+            if (!first && ((it.name && it.name !== baseName(this.folder)) || (it.parentReference?.id && it.parentReference.id !== this._rootParent))) await this.checkRoot();
+            continue; }
           const pdir = this.dirs.get(it.parentReference?.id);
           if (it.folder){
             const old = this.dirs.get(it.id);
@@ -1047,6 +1087,10 @@ const devCache = {
     for (const name of ['files', 'state']) tx.objectStore(name).openCursor().onsuccess = e => { const c = e.target.result; if (!c) return;
       if (pred(c.value.scope)) c.delete(); c.continue(); };
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+  async renameScope(from, to){                                                  // R3-8: folder name → folder id. The files stay; the old bookmark goes (it was made by name), so the next check lists the folder once without downloading it again
+    const { files, state } = await this.load(from); if (!state) return false;
+    if (!(await this.load(to)).state) { const { scope:_, ...st } = state; await this.commit(to, files, [], { ...st, token:null }); }
+    await this.dropScopes(s => s === from); return true; },
   async clear(){ const db = await this.open(); return new Promise((res, rej) => {
     const tx = db.transaction(['files', 'state'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('state').clear();
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
@@ -1149,8 +1193,46 @@ class CachedStore {
 }
 /* Which copy belongs to this store. OneDrive: account + folder. Local folder (T1-3): many folders share a name (every
    build root has a "data"), so each picked folder gets its own id, found again with isSameEntry(). null → no copy. */
+/* R3-8: what this device keeps per folder (the device copy, unsaved-edit drafts, shown reminders) moves once from the
+   folder's name to its id */
+async function scopeToId(was, now){
+  try { await devCache.renameScope(was, now); } catch (e){ console.warn('device copy: not moved to the folder id', e); }
+  for (const k of Object.keys(localStorage)) if (k.startsWith('todo.autodraft|' + was + '|')){ localStorage.setItem('todo.autodraft|' + now + k.slice(('todo.autodraft|' + was).length), localStorage.getItem(k)); localStorage.removeItem(k); }
+  const seen = ls.get('todo.remindSeen', {}); let n = 0;
+  for (const k of Object.keys(seen)) if (k.startsWith(was + '|')){ seen[now + k.slice(was.length)] = seen[k]; delete seen[k]; n++; }
+  if (n) ls.set('todo.remindSeen', seen);
+  ls.set('todo.scopeIds', { ...ls.get('todo.scopeIds', {}), [now]: 1 });
+}
+/* the OneDrive store for the folder in Settings, with its remembered id (for this account and this folder only) */
+function oneDriveStore(){
+  const folder = ls.get('todo.folder', DEFAULT_FOLDER), user = S.auth?.user?.() || '', k = ls.get('todo.folderId', null);
+  const store = new GraphStore(S.auth, folder, k && k.user === user && k.folder === folder ? k.id : null);
+  store.onRoot = (id, path, old) => {
+    ls.set('todo.folderId', { user, folder:path, id });
+    if (old == null) return;
+    ls.set('todo.folder', path); logNote(`task folder: “${old}” is now “${path}”`);
+    toast(baseName(old) === baseName(path) ? `Your task folder was moved: it's now “${path}”.` : `Your task folder is now called “${path}”.`, 9000);
+  };
+  return store;
+}
+/* the task folder was deleted: say so, change nothing. Another folder with its name is only used after asking. */
+function folderGoneAsk(e){
+  if (!e.other || S.goneAsked === e.other) return;
+  S.goneAsked = e.other; const folder = ls.get('todo.folder', DEFAULT_FOLDER);
+  modal(`<h3>Use the other “${esc(folder)}”?</h3><p>The task folder this device used was deleted from your OneDrive. There is another folder with the same name now, but it isn't the same one.</p>
+    <div class="btns"><button data-a="cancel">Not now</button><button class="primary" data-a="ok">Use the other folder</button></div>`,
+    a => { closeModal(); if (a !== 'ok') return;
+      if (S.editing && isDirty()){ S.goneAsked = null; return toast('Close the open task first: its unsaved changes belong to the deleted folder.', 6000); }
+      ls.set('todo.folderId', { user:S.auth?.user?.() || '', folder, id:e.other }); S.goneAsked = null; S.folderGone = false; useStore(oneDriveStore()); });
+}
 async function deviceCopyScope(store){
-  if (store.kind === 'onedrive') return `onedrive|${S.auth?.user?.() || ''}|${store.folder.toLowerCase()}`;
+  if (store.kind === 'onedrive'){
+    const pre = `onedrive|${S.auth?.user?.() || ''}|`, was = pre + store.folder.toLowerCase();
+    if (!store._rootId) return was;                                                // offline before the folder's id is known
+    const now = pre + 'id:' + store._rootId;
+    if (!ls.get('todo.scopeIds', {})[now]) await scopeToId(was, now);
+    return now;
+  }
   if (store.kind !== 'local' || !store.dir?.isSameEntry) return null;
   devCache.dropScopes(s => /^local\|[^|]*$/.test(s)).catch(() => {});          // copies from build 2026-10-23a (keyed by name only)
   try {
@@ -1541,7 +1623,7 @@ function busy(d){ S.busy = Math.max(0, S.busy + d); setStat(); }
 function storeError(e, what){
   if (e instanceof OfflineError){ S.offline = true; setStat(); toast(`You're offline — ${what || 'change'} not saved.`); return; }
   if (e instanceof AuthError){ reauth(); return; }
-  if (e instanceof FolderError){ toast(e.message); return; }
+  if (e instanceof FolderError){ toast(e.message, e instanceof FolderGone ? 9000 : undefined); if (e instanceof FolderGone) folderGoneAsk(e); return; }
   if (e instanceof ReadOnlyError){ toast(`Read-only: this folder needs a newer version of the app — ${what || 'change'} not saved. Tap Reload.`); return; }
   toast(`${what ? what[0].toUpperCase() + what.slice(1) : 'That'} failed: ${e.message}`); console.error(e);
 }
@@ -1938,7 +2020,7 @@ async function poll(force){
   polling = true; S.syncing = true; setStat();
   try {
     const ch = await S.store.changes();
-    S.offline = false;
+    S.offline = false; S.folderGone = false;
     const before = folderSnap();
     if (ch && ch.length) await applyChanges(ch);
     const was = S.lists.join('\n'); syncLists(); if (S.lists.join('\n') !== was) render();   // R2-5: a folder made, renamed or deleted elsewhere (no task changed)
@@ -1946,6 +2028,7 @@ async function poll(force){
   } catch (e){
     if (e instanceof OfflineError){ S.offline = true; }
     else if (e instanceof AuthError){ reauth(); }
+    else if (e instanceof FolderGone){ if (!S.folderGone){ S.folderGone = true; logNote('task folder: deleted'); toast(e.message, 12000); } folderGoneAsk(e); }     // the list stays on screen; saving says the same
     else console.warn('poll', e);
   } finally { polling = false; S.syncing = false; setStat(); }
 }
@@ -2227,7 +2310,7 @@ function bumpDate(t, n){
 const SAVEQ = new Map();
 function saveField(t, key){
   const run = () => {
-    let text = t.isNew || t.raw == null ? null : key === 'remind' ? t.raw : fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections);
+    let text = t.isNew || t.raw == null ? null : key === 'remind' ? t.raw : fmSetKey(t.raw, key, t[key]);
     if (text != null && JSON.stringify(parseTask(t.file, t.raw, '').remind) !== JSON.stringify(t.remind)) text = remindPatch(text, t.remind);   // R3-1: the reminders that follow, in the same write
     return saveTask(t, { text });
   };
@@ -2932,19 +3015,22 @@ const daysBetween = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
    days; fixed reminders go, relative ones are rebuilt from the new due date */
 function rollDates(x, due){ x.remind = remindDone(x.remind, due); if (due) x.due = due; }
 /* Recycle: the same file moves to the next date; everything unchecked (task, subtasks, notes); nothing logged */
+/* a save failed: what wasn't written goes back to how it was (a file the save did reach keeps its new state) */
+function unsaved(before){ for (const { version, ...s } of before){ const x = get(s.id); if (x && x.version === version && !x.diskChanged) Object.assign(x, s); } }
 async function recycleTask(t, r){
   const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))];
-  const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind }));
+  const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind, version:x.version }));
   const next = nextDue(r, t.due), days = daysBetween(t.due, next);
   for (const x of fam) rollDates(x, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');
   for (const x of fam){ x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); }
   render();
-  if (!(await saveMany(fam.filter(x => !x.isNew)))) { render(); return; }
+  if (!(await saveMany(fam.filter(x => !x.isNew)))) { unsaved(before); render(); return false; }
   render(); syncEditorStatus(fam);
   showUndo(`“${t.title}” — next: ${niceDate(next)}`, async () => {
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, due:s.due, remind:s.remind }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 /* Copy (keep a record): the original is completed like any task and stops repeating; a copy carries the series */
 function datedFile(title, ymd, taken, dir = ''){                // R2-5: in the task's own folder
@@ -2957,7 +3043,7 @@ async function copyTask(t, r, { checkAll = false } = {}){
   const next = nextDue(r, t.due), stamp = today(), series = t.series || t.id;
   const subs = descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status));
   const doneNow = checkAll ? [t, ...subs.filter(s => s.status !== 'done')] : [t];
-  const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind }));
+  const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind, version:x.version }));
   const days = daysBetween(t.due, next);
   // the copy (and fresh copies of its subtasks), all unchecked
   const idMap = new Map(), taken = [], copies = [];
@@ -2980,21 +3066,25 @@ async function copyTask(t, r, { checkAll = false } = {}){
   render();
   let ok = await saveMany([t, ...doneNow.filter(x => x !== t)]);
   for (const c of copies) if (ok) ok = await saveTask(c);
+  if (!ok){ unsaved(before); for (const c of copies) if (c.isNew) S.tasks.delete(c.id); render(); return false; }
   render(); syncEditorStatus([t]);
-  if (!ok) return;
   showUndo(`Done — copy for ${niceDate(next)} created`, async () => {
     for (const c of [...copies].reverse()) { const x = get(c.id); if (x) await removeTask(x, { trash:false }); }   // its own just-made copy: no trash
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, repeat:s.repeat, series:s.series, remind:s.remind }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 
 /* ---------------- check-off (Phase 4: R1-12 #3, #8, #14) ---------------- */
 const openLinesIn = body => (body || '').split('\n').filter(l => { const m = l.match(CK_RE); return m && m[2] === ' '; }).length;
 function snap(t){ return { id:t.id, status:t.status, completed:t.completed, body:t.body, remind:t.remind }; }
+/* The one Done, from everywhere in HTA (list, status button, reminder popup). → true when it was done, false when it was
+   cancelled, refused or not saved */
 async function toggleDone(t){
-  if (!STATUSES.includes(t.status)) return toast('Unrecognized status — fix it in the editor first.');
-  if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+  const no = m => { toast(m); return false; };
+  if (!STATUSES.includes(t.status)) return no('Unrecognized status — fix it in the editor first.');
+  if (S.editing && isDirty()) return no('Save or close the open editor first.');
   if (t.status === 'done') return setDone([t], false, { label:`Unchecked “${t.title}”` });
   const rule = remindRepeats(t) ? parseRepeat(t.repeat) : null;   // R3-2: repeating needs a due date; without one, or with an unreadable one (T1-4), it checks off like a normal task
   if (rule && !rule.keep) return recycleTask(t, rule);                      // R2-1 Recycle: no dialog, everything resets
@@ -3006,7 +3096,8 @@ async function toggleDone(t){
   /* R2-8 Checked off D: "Check all" needs a second, deliberate tap (≥ 300 ms later, within 4 s); the button says what it will tick */
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const armText = 'Tap again to check all ' + [openSubs.length ? plural(openSubs.length, 'subtask') : '', openLines ? plural(openLines, 'item') : ''].filter(Boolean).join(' and ');
-  let armedAt = 0, armTimer = null;
+  let armedAt = 0, armTimer = null, busyNow = false;
+  return new Promise(resolve => {
   modal(`<h3>Check off “${esc(t.title)}”?</h3><p>It still has ${esc(what)}.</p>
     <div class="btns"><button data-a="cancel">Cancel</button><button data-a="one">Check only this</button><button class="primary" data-a="all">Check all</button></div>`,
     async a => {
@@ -3015,11 +3106,14 @@ async function toggleDone(t){
           armTimer = setTimeout(() => { armedAt = 0; if (b.isConnected){ b.textContent = 'Check all'; b.classList.remove('ck-armed'); } }, 4000); return; }
         if (Date.now() - armedAt < 300) return;        // a double-tap bounce doesn't count
       }
-      clearTimeout(armTimer); closeModal();
-      if (rule && rule.keep){ if (a === 'all' || a === 'one') await copyTask(t, rule, { checkAll: a === 'all' }); return; }   // R2-1 Copy: original handled like a regular task
-      if (a === 'all') await setDone([t, ...openSubs], true, { lines:[t, ...openSubs], label:`Checked “${t.title}” and everything under it` });
-      else if (a === 'one') await setDone([t], true, { label:`Checked “${t.title}”` + (openSubs.length && !S.showDone ? ` — its ${openSubs.length} open subtask${openSubs.length>1?'s are':' is'} hidden with it` : '') });
+      clearTimeout(armTimer); busyNow = true; closeModal();
+      if (a !== 'all' && a !== 'one') return resolve(false);
+      if (rule && rule.keep) return resolve(await copyTask(t, rule, { checkAll: a === 'all' }));   // R2-1 Copy: original handled like a regular task
+      if (a === 'all') return resolve(await setDone([t, ...openSubs], true, { lines:[t, ...openSubs], label:`Checked “${t.title}” and everything under it` }));
+      resolve(await setDone([t], true, { label:`Checked “${t.title}”` + (openSubs.length && !S.showDone ? ` — its ${openSubs.length} open subtask${openSubs.length>1?'s are':' is'} hidden with it` : '') }));
     });
+  S.modalClosed = () => { if (!busyNow) resolve(false); };       // Escape or a tap outside
+  });
 }
 async function setDone(tasks, done, { lines = [], label = '' } = {}){
   const before = tasks.map(snap);
@@ -3030,19 +3124,20 @@ async function setDone(tasks, done, { lines = [], label = '' } = {}){
   }
   render();
   const ok = await saveMany(tasks.filter(x => !x.isNew));
-  if (!ok){ for (const s of before){ const x = get(s.id); if (x && x.status !== s.status && !x.diskChanged) Object.assign(x, s); } render(); return; }
+  if (!ok){ for (const s of before){ const x = get(s.id); if (x && x.status !== s.status && !x.diskChanged) Object.assign(x, s); } render(); return false; }
   render(); syncEditorStatus(tasks);
   showUndo(label || (done ? 'Checked' : 'Unchecked'), async () => {
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, ...(done ? { remind:s.remind } : {}) }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 /* After a check-off, Recycle, Copy or Undo changed the open task: refill a clean drawer with everything (status, due,
    notes), so a later save can't write the old notes back (T2-1). A drawer edited meanwhile keeps its text; the banner
    offers the saved version. */
 function syncEditorStatus(tasks){ const t = tasks.find(x => x.id === S.editing); if (!t || get(S.editing) !== t) return;
   if (!isDirty()){ fillDrawer(t); return; }
-  fillStatusSelect(t.status); $('#f-status').value = t.status; updateSnapshotField('status', t.status);
+  fillStatus(t.status); updateSnapshotField('status', t.status);
   if ((t.body || '') !== S.snapshot.body){ t.diskChanged = true; $('#d-banner').classList.add('on'); } }
 
 /* Undo bar: 5 s (deletes 15 s, R2-8 Deleted D), one at a time (a new action replaces the previous offer) */
@@ -3370,7 +3465,7 @@ function onDirtyCheck(){ const d = isDirty(); $('#d-dirty').classList.toggle('on
   if (d){ const t = get(S.editing); if (t) t.editedAt = Date.now(); }      // R2-8 Overwritten A: "yours, edited …"
   if (S.editing) scheduleAutoDraft(); }
 function updateSnapshotField(k, v){ if (!S.snapshot) return; const f = JSON.parse(S.snapshot.fields); f[k] = v; S.snapshot.fields = JSON.stringify(f); onDirtyCheck(); }
-['#f-title','#f-status','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
+['#f-title','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
 ['#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-due'].forEach(s => $(s).addEventListener('input', repUI));
 $('#f-due').addEventListener('change', repUI);
 ['input', 'change'].forEach(ev => $('#f-due').addEventListener(ev, () => { S.dueTouched = true; dueClearUI(); }));
@@ -3604,9 +3699,17 @@ function rmdPopup(t, entry, { more = 0 } = {}){
     <p class="rmd-pop-text">${esc(text)}</p>
     <p class="rmd-pop-meta">${t.remind_text ? esc(t.title) + ' · ' : ''}${esc(fname(t.list))}${t.due ? ' · due ' + esc(dueText(t.due)) : ''}</p>
     <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}</p>
-    <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Pick…</button></div>
-    <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div></div>`,
+    <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Snooze until…</button></div>
+    <div class="btns"><button data-a="open">Open task</button><button data-a="dismiss">Dismiss</button><button class="primary" data-a="done">Done</button></div></div>`,
     async a => {
+      if (a === 'done'){                                                     // R3-5: the same Done as the list's checkbox
+        const x = get(t.id); if (!x){ closeModal(); S.rmdOpen = false; return; }
+        if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+        closeModal(); S.rmdOpen = false;
+        if (await toggleDone(x)){ if (S.editing === x.id && !isDirty()) closeDrawer(true); rmdShowNext(); }
+        else if ((get(t.id)?.remind || []).includes(entry) && !$('#modal-bg').classList.contains('on')) rmdPopup(get(t.id), entry, { more });    // cancelled or not saved: still waiting for an answer
+        return;
+      }
       if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: answer it later from the task's date (R3-4)
       let to = null;
       if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!remindTimed(to)) return; }   // Cancel: back to the popup
@@ -3710,12 +3813,72 @@ $('#f-list').addEventListener('change', () => { if ($('#f-list').value === '__ne
   const keep = get(S.editing)?.list ?? ''; fillListSelect(keep);
   addListDialog(n => { fillListSelect(n); $('#f-list').value = n; onDirtyCheck(); }); } });
 function fillListSelect(sel){ $('#f-list').innerHTML = S.lists.map(l => `<option value="${esc(l)}" ${l===sel?'selected':''}>${esc(fname(l))}</option>`).join('') + '<option value="__new">＋ New folder…</option>'; }
-function fillStatusSelect(cur){
-  const opts = ['open','active','done']; if (cur === 'archived') opts.push('archived');
-  let html = opts.map(s => `<option value="${s}">${s}</option>`).join('');
-  if (!STATUSES.includes(cur)) html = `<option value="${esc(cur)}">${esc(cur)} (unrecognized)</option>` + html;
-  $('#f-status').innerHTML = html; $('#f-status').value = cur;
+/* ---- R3-5: the status button. Tap = done exactly like the list's checkbox (edits saved first, then the editor closes);
+   hold = Active on/off, saved with the other edits (also in the editor's ⋯). Done or archived: a tap reopens the task. ---- */
+function fillStatus(cur){
+  $('#f-status').value = cur;
+  const b = $('#d-status'), known = STATUSES.includes(cur), done = cur === 'done';
+  b.className = 'sts-btn' + (done ? ' sts-done' : known ? '' : ' sts-unk');
+  b.innerHTML = `<span class="sts-ico"><span class="sts-box">${done ? '✓' : ''}</span>${cur === 'active' ? '<span class="sts-dot"></span>' : ''}</span>` +
+    ({ open:'', active:'<span>Active</span>', done:'<span>Done</span>', archived:'<span>Archived</span>' }[cur] ?? `<span>⚠ ${esc(cur || 'no status')}</span>`);
+  const tip = !known ? 'Status not recognized: choose one' : done || cur === 'archived' ? 'Reopen the task' : 'Mark done: saves your edits, then closes. Hold: Active on/off';
+  b.title = tip; b.setAttribute('aria-label', (known ? cur[0].toUpperCase() + cur.slice(1) : 'Unrecognized status') + '. ' + tip);
+  $('#d-stshint').textContent = !known ? 'Tap to choose a status' : done || cur === 'archived' ? 'Tap to reopen' : IS_PHONE ? 'Tap = done · hold = active' : 'Click = done · hold = active';
 }
+function statusSet(v){ fillStatus(v); onDirtyCheck(); }
+const statusToggleActive = () => { const c = $('#f-status').value;
+  if (c === 'open' || c === 'active') statusSet(c === 'active' ? 'open' : 'active');
+  else if (STATUSES.includes(c)) toast('Reopen the task first.'); else statusAsk(); };
+function statusAsk(){
+  modal(`<h3>Which status?</h3><p>This task's file says “${esc($('#f-status').value)}”, which HTA doesn't know.</p>
+    <div class="btns"><button data-a="cancel">Cancel</button><button data-a="open">Open</button><button data-a="active">Active</button><button data-a="done">Done</button></div>`,
+    a => { closeModal(); if (a === 'cancel') return; statusSet(a === 'done' ? 'open' : a); if (a === 'done') statusTap(); });
+}
+let statusBusy = false;
+async function statusTap(){
+  const t = get(S.editing); if (!t || statusBusy) return;
+  const cur = $('#f-status').value;
+  if (!STATUSES.includes(cur)) return statusAsk();
+  if (t.isNew && !$('#f-title').value.trim()){ $('#f-title').focus(); return toast('Give the task a title first.'); }
+  statusBusy = true;
+  try {
+    if ((t.isNew || isDirty()) && !(await saveDrawer({ quiet:true }))) return;     // not saved: the editor stays, nothing is marked done
+    const x = get(t.id); if (!x || S.editing !== x.id) return;
+    if (cur === 'done' || cur === 'archived'){ await setDone([x], false, { label:`Reopened “${x.title}”` }); return; }
+    if (await toggleDone(x) && S.editing === x.id && !isDirty()) closeDrawer(true);
+  } finally { statusBusy = false; }
+}
+$('#d-status').onclick = statusTap;
+/* a hold on a control (finger or mouse): fn runs after HOLD_MS, and the click that follows the lift-off does nothing.
+   The end is watched on the document, so redrawing the row under the finger can't leave it stuck. */
+function onHold(root, sel, fn){
+  let h = null, swallow = false;
+  const stop = () => { if (h){ clearTimeout(h.timer); h = null; } };
+  root.addEventListener('pointerdown', e => {
+    stop(); swallow = false;
+    const b = e.target.closest(sel); if (!b || b.disabled || (e.pointerType === 'mouse' && e.button !== 0) || e.isPrimary === false) return;
+    h = { x:e.clientX, y:e.clientY, pid:e.pointerId, timer:setTimeout(() => { h = null; swallow = true; navigator.vibrate?.(30); fn(b); }, HOLD_MS) };
+  });
+  document.addEventListener('pointermove', e => { if (h && e.pointerId === h.pid && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stop(); });
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { stop(); if (swallow) setTimeout(() => { swallow = false; }, 400); });
+  window.addEventListener('blur', stop);
+  root.addEventListener('click', e => { if (swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  root.addEventListener('contextmenu', e => { if ((h || swallow) && e.target.closest(sel)) e.preventDefault(); });
+}
+onHold($('#d-stsbar'), '#d-status', statusToggleActive);
+/* the list: hold the checkbox = Active on/off, one write of the status: line */
+async function toggleActive(t){
+  if (t.status !== 'open' && t.status !== 'active') return toast('Reopen the task first.');
+  if (S.editing === t.id && isDirty()) return toast('Save or close the open editor first.');
+  const was = t.status, set = async v => { const old = t.status; t.status = v; render(); const ok = await saveField(t, 'status'); if (!ok) t.status = old; render(); syncEditorStatus([t]); return ok; };
+  if (await set(was === 'active' ? 'open' : 'active')) showUndo(`“${t.title}” ${was === 'active' ? 'is no longer active' : 'is active'}`, () => set(was));
+}
+onHold($('#rows'), '.ck[data-act=toggle]', b => { const r = b.closest('.row'), t = r && get(r.dataset.id); if (t && !t.isNew) toggleActive(t); });
+/* a phone's on-screen keyboard: the visible part of the page is much lower than the most it has been at this width */
+(() => { const vv = window.visualViewport; if (!IS_PHONE || !vv) return; let w = 0, max = 0;
+  const upd = () => { const h = vv.height * vv.scale, ae = document.activeElement; if (innerWidth !== w){ w = innerWidth; max = 0; } max = Math.max(max, h);
+    document.documentElement.classList.toggle('kb-up', h < max * 0.78 && !!ae && (ae.isContentEditable || /^(INPUT|TEXTAREA)$/.test(ae.tagName))); };
+  vv.addEventListener('resize', upd); document.addEventListener('focusin', upd); document.addEventListener('focusout', () => setTimeout(upd, 50)); upd(); })();
 
 function openDrawer(id){
   if (S.editing && S.editing !== id && isDirty()){
@@ -3728,7 +3891,7 @@ function openDrawer(id){
   $('#drawer').classList.add('open');
 }
 function fillDrawer(t){
-  $('#f-title').value = t.title; fillStatusSelect(t.status); fillListSelect(t.list);
+  $('#f-title').value = t.title; fillStatus(t.status); fillListSelect(t.list);
   $('#f-prefix').value = PREFIXES.includes(prefixOf(t)) ? prefixOf(t) : 'checkbox';
   $('#f-due').value = t.due; $('#f-coll').value = t.collections.join(', '); dueClearUI();
   rmdFill(t);
@@ -3771,7 +3934,7 @@ function readDrawerInto(t){
   if (t.list !== oldList) for (const d of descendants(t.id)){ d.list = t.list; changed.push(d); }
   return changed;
 }
-async function saveDrawer(){
+async function saveDrawer({ quiet = false } = {}){
   const t = get(S.editing); if (!t) return false;
   const rmdKey = () => JSON.stringify([t.remind || [], t.remind_text || '', t.status, t.due]), rmdHad = (t.remind || []).length > 0, rmdBefore = rmdKey();
   const changed = readDrawerInto(t);
@@ -3783,12 +3946,12 @@ async function saveDrawer(){
   } else ok = await saveMany(changed);
   if (ok && get(S.editing) === t){ if (JSON.stringify(rmdDrawerList()) !== JSON.stringify(t.remind)) rmdFill(t);      // tidied by the save (R3-4)
     takeSnapshot(t); dropAutoDraft(t.id); $('#d-file').textContent = t.file; $('#d-demote').disabled = false;
-    $('#d-unknown').textContent = t.unknown?.length ? '⚠ Unrecognized frontmatter (kept as is): ' + t.unknown.join(' · ') : ''; toast('Saved'); }
+    $('#d-unknown').textContent = t.unknown?.length ? '⚠ Unrecognized frontmatter (kept as is): ' + t.unknown.join(' · ') : ''; if (!quiet) toast('Saved'); }
   onDirtyCheck(); syncLists(); render();
   if (ok && rmdChanged) pokeAlarms(true);             // R2-22: tell HTA Alarms (Android, if switched on in Settings)
   return ok;
 }
-$('#d-save').onclick = saveDrawer;
+$('#d-save').onclick = () => saveDrawer();
 $('#d-saveclose').onclick = async () => { if (!isDirty()) return closeDrawer(); if (await saveDrawer()) closeDrawer(true); };   // R1-3
 $('#d-close').onclick = () => closeDrawer();
 function discardNew(){ const t = S.editing && get(S.editing); if (t?.isNew) S.tasks.delete(t.id); }
@@ -3823,7 +3986,9 @@ function renameTarget(t){
 $('#d-more').onclick = () => {
   const t = get(S.editing); if (!t) return;
   const to = renameTarget(t);
-  const items = to ? [{ label:'Rename file to match title…', fn:() => renameDialog(t) }] : [{ hdr: t.isNew ? 'Save the task first' : 'The file name matches the title' }];
+  const st = $('#f-status').value, items = [];
+  if (st === 'open' || st === 'active') items.push({ label: st === 'active' ? 'Not active any more' : 'Mark as active', fn:statusToggleActive }, { sep:true });
+  items.push(to ? { label:'Rename file to match title…', fn:() => renameDialog(t) } : { hdr: t.isNew ? 'Save the task first' : 'The file name matches the title' });
   popover($('#d-more'), items);
 };
 async function renameDialog(t){
@@ -3934,7 +4099,7 @@ function restoreDraft(){
   toast('Restored your unsaved edit from before sign-in');
 }
 function fillFromDraft(f, md){                        // put a saved draft's fields and notes into the open editor (dirty)
-  $('#f-title').value = f.title; fillStatusSelect(f.status); $('#f-prefix').value = f.prefix; $('#f-due').value = f.due; $('#f-coll').value = f.coll;
+  $('#f-title').value = f.title; fillStatus(f.status); $('#f-prefix').value = f.prefix; $('#f-due').value = f.due; $('#f-coll').value = f.coll;
   if (!$('#f-list').disabled && S.lists.includes(f.list)) $('#f-list').value = f.list;
   if (f.due !== S.snapshot?.due) S.dueTouched = true;
   if (f.rep){ try { const [a, b, c, e] = JSON.parse(f.rep); $('#f-rep').value = a; $('#f-rep-custom').value = b; $('#f-rep-mode').value = c; $('#f-rep-next').value = e; repUI(); } catch {} }
@@ -4139,6 +4304,7 @@ async function doDemote(t, target, o){
 function modal(html, onAction, { sheet = false, noDismiss = false, full = false } = {}){
   const ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
   if (!$('#modal-bg').classList.contains('on')) S.modalReturn = typing ? null : ae;      // T1-11: focus goes back here on close
+  { const f = S.modalClosed; S.modalClosed = null; f?.(); }           // another dialog takes this one's place: that counts as cancelled
   $('#modal').dataset.lv = ''; $('#modal').onkeydown = null;          // (R2-26 popups set their own after this)
   $('#modal').innerHTML = html; $('#modal-bg').classList.add('on'); $('#modal-bg').classList.toggle('sheet', sheet); $('#modal-bg').classList.toggle('full', full);
   const h = $('#modal h3'); if (h){ h.id = 'modal-title'; $('#modal').setAttribute('aria-labelledby', 'modal-title'); } else $('#modal').removeAttribute('aria-labelledby');
@@ -4147,9 +4313,9 @@ function modal(html, onAction, { sheet = false, noDismiss = false, full = false 
   $('#modal').onclick = e => { const b = e.target.closest('[data-a]'); if (b) onAction(b.dataset.a); };
 }
 function closeModal(){ $('#modal-bg').classList.remove('on'); $('#modal').innerHTML = ''; $('#modal').dataset.lv = ''; $('#modal').onkeydown = null; S.modalNoDismiss = false;
-  const r = S.modalReturn; S.modalReturn = null; if (r && r.isConnected && r !== document.body) try { r.focus({ preventScroll:true }); } catch {} }
+  const f = S.modalClosed; S.modalClosed = null; f?.(); const r = S.modalReturn; S.modalReturn = null; if (r && r.isConnected && r !== document.body) try { r.focus({ preventScroll:true }); } catch {} }
 $('#modal-bg').addEventListener('mousedown', e => { if (e.target.id === 'modal-bg' && !S.modalNoDismiss) closeModal(); });
-let toastTimer; function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+let toastTimer; function toast(msg, ms = 2800){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms); }
 /* R2-35: swipe the Undo bar or a message sideways (finger or mouse, over 40 px) to dismiss it at once. Swiping away the
    Undo bar keeps the change; the click that ends a swipe is swallowed, so it can't press Undo. */
 function swipeAway(el, hide){
@@ -4371,6 +4537,8 @@ function settingsDialog(){
 /* ---------------- start-up / storage choice ---------------- */
 async function useStore(store){
   if (S.editing) closeDrawer(true);
+  let noRoot = null;                                                              // R3-8: the folder's id first (by name, only when this device doesn't know it yet)
+  if (store.kind === 'onedrive' && store.rootId && !store._rootId){ try { await store.rootId(); } catch (e){ noRoot = e; } }
   const scope = store.snapshot && ls.get('todo.deviceCopy', true) && window.indexedDB ? await deviceCopyScope(store) : null;
   if (scope){                                                                     // R2-7 A: keep a copy on this device
     store = new CachedStore(store, scope);
@@ -4378,14 +4546,15 @@ async function useStore(store){
   }
   guardWrites(store); S.tooNew = 0; $('#ro-bar').hidden = true;
   S.store = store; S.signedOut = false; S.list = ls.get('todo.list', '');
-  S.draftScope = scope || (store.kind === 'demo' ? 'demo' : store.kind === 'onedrive' ? `onedrive|${S.auth?.user?.() || ''}|${store.folder.toLowerCase()}` : `local|${store.name}`);   // R2-8 Overwritten C
+  S.draftScope = scope || (store.kind === 'demo' ? 'demo' : store.kind === 'onedrive' ? `onedrive|${S.auth?.user?.() || ''}|${store._rootId ? 'id:' + store._rootId : store.folder.toLowerCase()}` : `local|${store.name}`);   // R2-8 Overwritten C
   let fromCopy = false;
   if (store.warm){ const recs = await store.warm(); if (recs.length){ buildFrom(recs); syncLists(); render(); fromCopy = true; } }
   if (store.cachedLayer && !fromCopy){                // T2-4: nothing on this device yet — say what's happening while every file downloads once
     S.firstFill = { n:0, total:0 };                   // T3-2: until it's done the half-loaded list can't be acted on (render, quick-add, list picker)
     store.onProgress = (n, total) => { if (S.store !== store || !S.firstFill) return; S.firstFill = { n, total }; render(); };
   }
-  try { await loadAll(); }
+  S.folderGone = false;
+  try { if (noRoot && !(noRoot instanceof OfflineError)) throw noRoot; await loadAll(); }
   catch (e){
     if (store.cachedLayer) store.onProgress = null;
     S.firstFill = null;
@@ -4398,7 +4567,7 @@ async function useStore(store){
       S.signedOut = true; showStart('Your sign-in expired — tap Sign in to continue.');
       return;
     }
-    showStart(e instanceof FolderError ? e.message : e instanceof OfflineError ? "You're offline — connect and reload." : 'Could not load the task files: ' + e.message); return; }
+    showStart(e instanceof FolderError ? e.message : e instanceof OfflineError ? "You're offline — connect and reload." : 'Could not load the task files: ' + e.message); if (e instanceof FolderGone) folderGoneAsk(e); return; }
   if (store.cachedLayer) store.onProgress = null;
   if (store.kind !== 'demo' && S.tasks.size === 0 && !S.cfgVersion) offerSeed();
   restoreDraft();
@@ -4450,7 +4619,7 @@ async function afterSignIn(account){
   ls.set('todo.everSignedIn', true); if (account?.username) ls.set('todo.lastUser', account.username);
   S.signedOut = false;
   if (S.store?.kind === 'onedrive'){ setStat(); toast('Signed in again'); poll(true); }      // mid-session: carry on where you were
-  else await useStore(new GraphStore(S.auth, ls.get('todo.folder', DEFAULT_FOLDER)));
+  else await useStore(oneDriveStore());
 }
 /* T1-8: signing out also removes this account's task files from the device copy (they'd otherwise stay in the browser) */
 async function signOut(){
@@ -4467,7 +4636,6 @@ function reauth(){                       // session gone mid-use (S-5): the task
   toast('Sign-in expired — tap the status icon to sign in again.');
 }
 async function startOneDrive(){
-  const folder = ls.get('todo.folder', DEFAULT_FOLDER);
   S.auth = window.__TEST_AUTH__ || new MsalAuth(ls.get('todo.clientId', DEFAULT_CLIENT_ID));
   let account = null, redirectReturn = false;
   try { ({ account, redirectReturn } = await S.auth.init()); }
@@ -4479,7 +4647,7 @@ async function startOneDrive(){
   }
   if (account){
     ls.set('todo.everSignedIn', true); if (account.username) ls.set('todo.lastUser', account.username);
-    await useStore(new GraphStore(S.auth, folder));
+    await useStore(oneDriveStore());
   } else if (ls.get('todo.everSignedIn', false)){
     S.signedOut = true; showStart('Your sign-in expired — tap Sign in to continue.');   // no automatic redirect (R2-6 C)
   } else { S.signedOut = true; showStart(); }
@@ -4600,10 +4768,10 @@ function sampleFiles(){
 }
 
 /* ---------------- boot ---------------- */
-window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
+window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, FolderGone, ReadOnlyError, oneDriveStore,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, toggleDone, toggleActive, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, toggleDone, toggleActive, statusTap, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));
