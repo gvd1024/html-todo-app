@@ -268,6 +268,7 @@ Details filled in while building **(choices)**:
 - HTA's popup: Done is the blue button, "Pick…" is now called "Snooze until…". Cancelling the "Check only this / Check all" question brings the popup back.
 - If saving a repeating Done fails halfway, what wasn't saved goes back to how it was on screen.
 - **Bullets** don't take taps today, so Active for them is in the editor only.
+- **On the PC the editor panel now scrolls** when its unfolded fields are taller than the window. Before, the footer (⋯, Delete) could sit under the pinned bar, out of reach.
 
 ---
 

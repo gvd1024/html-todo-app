@@ -4218,7 +4218,8 @@ def test_r35_status(browser):
         check(f"{who}: hold = Active (unsaved, the editor stays)", look() == ["Active", True] and page.evaluate("!!__todo.S.editing") and fg.files()["one.md"] == files["one.md"] and page.is_enabled("#d-save"), look())
         page.fill("#f-title", "One-off, edited"); page.click("#d-save"); page.wait_for_timeout(400)
         check(f"{who}: …saved with the other edits", "title: One-off, edited\nstatus: active\n" in fg.files()["one.md"], fg.files()["one.md"])
-        page.evaluate("document.querySelector('#d-more').scrollIntoView({block: 'end'})")      # the unfolded fields make the editor taller than the window; Playwright doesn't scroll for a pinned bar
+        page.evaluate("document.querySelector('#d-more').scrollIntoView({block: 'end'})")
+        check(f"{who}: with the fields unfolded, the footer can be scrolled clear of the pinned bar", page.evaluate("document.querySelector('#d-more').getBoundingClientRect().bottom <= document.querySelector('#d-stsbar').getBoundingClientRect().top"))
         page.click("#d-more"); page.locator("#pop button", has_text="Not active any more").click(); check(f"{who}: ⋯ has it too", look() == ["", False])
         page.fill("#f-title", "Edited again"); page.click("#d-status"); page.wait_for_timeout(700)
         check(f"{who}: tap with unsaved edits: they are saved, then done", "title: Edited again\nstatus: done\n" in fg.files()["one.md"] and "completed: 2026-12-25" in fg.files()["one.md"] and "mystery: x" in fg.files()["one.md"] and not page.evaluate("!!__todo.S.editing"), fg.files()["one.md"])
