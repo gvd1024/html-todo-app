@@ -4,13 +4,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /** tests/fixtures/frontmatter: the same files and expected bytes as HTA's own test (run_tests.py, group r222). */
 class FixturesTest {
     private val dir = File(System.getProperty("fixtures") ?: "../../tests/fixtures/frontmatter")
-    private fun bytes(f: String) = File(dir, f).readBytes().toString(Charsets.UTF_8)
+    /** From the repo on a PC; packed into the test app when the same tests run on Android. */
+    private fun bytes(f: String) = (if (dir.exists()) File(dir, f).readBytes() else javaClass.getResourceAsStream("/$f")!!.use { it.readBytes() }).toString(Charsets.UTF_8)
     private fun list(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> it.getString(i) } }
 
     @Test fun everyCase() {
@@ -62,6 +64,6 @@ class FixturesTest {
                 edits++
             }
         }
-        assert(edits >= 45) { "only $edits edits ran" }
+        assertTrue("only $edits edits ran", edits >= 45)
     }
 }
