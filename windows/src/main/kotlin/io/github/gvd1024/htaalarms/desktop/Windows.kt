@@ -23,8 +23,9 @@ object Windows {
     /** null = can't be told or set here. */
     fun startsWithWindows(): Boolean? = if (!isWindows || exe == null) null else try { reg("query", RUN, "/v", NAME).let { it.first == 0 && it.second.contains(exe!!, ignoreCase = true) } } catch (e: Exception) { null }
 
+    /** Java doesn't escape quotes inside an argument on Windows, hence the \\" (checked in the Actions run). */
     fun setStartWithWindows(on: Boolean): Boolean = try {
-        (if (on) reg("add", RUN, "/v", NAME, "/t", "REG_SZ", "/d", "\"${exe!!}\" --tray", "/f") else reg("delete", RUN, "/v", NAME, "/f")).first == 0
+        (if (on) reg("add", RUN, "/v", NAME, "/t", "REG_SZ", "/d", "\\\"${exe!!}\\\" --tray", "/f") else reg("delete", RUN, "/v", NAME, "/f")).first == 0
     } catch (e: Exception) { false }
 
     /**

@@ -28,6 +28,7 @@ fun main(args: Array<String>) {
     System.setProperty("sun.awt.noerasebackground", "true")
     val data = System.getenv("HTA_ALARMS_DATA")?.let { Path.of(it) } ?: Path.of(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "HTA Alarms")
     if (args.firstOrNull() == "--screenshots") { Screenshots.make(Path.of(args[1])); exitProcess(0) }
+    if (args.firstOrNull() == "--start-with-windows") exitProcess(if (Windows.setStartWithWindows(args.getOrNull(1) == "on")) 0 else 1)
     Files.createDirectories(data)
     // one copy at a time: a second start asks the first one to show its window
     lock = try { FileChannel.open(data.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).tryLock() } catch (e: Exception) { null }
