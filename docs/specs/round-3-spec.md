@@ -22,7 +22,7 @@ Same as rounds 1 and 2:
 | R3-1 | Reminder model and data format 6 | **Built** (branch) | Date-only, spoken, silent; fixed or relative to the due date; any number |
 | R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
 | R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
-| R3-4 | Dates in the list and Today view | **Approved for build** | One main date per task; old remind dates tidied up; one row per task |
+| R3-4 | Dates in the list and Today view | **Built** (branch) | One main date per task; old remind dates tidied up; one row per task |
 | R3-5 | Status button, and one Done everywhere | **Approved for build** | Tap = done, save, close; hold = Active; same in the list |
 | R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
 | R3-7 | HTA Alarms for Windows | **Approved for build** | New app on the same Kotlin `core`; starts at sign-in |
@@ -216,6 +216,18 @@ The main date decides what the phone shows, the Date sort, the Today view sectio
 - **OneDrive conflict copies** (two files with the same `id`) show today as two rows with ⚠. New: **one row with ⚠ "2 copies"**. Tapping ⚠ compares them (the conflict dialog's differences view) and lets you keep one; the other goes to `.trash`. Nothing is hidden silently or deleted automatically.
 
 **Acceptance:** every table row is a test, on phone and PC; no task id appears twice in any view, including with conflict copies, several reminders, filters and search; the clock passing midnight redraws the list and writes nothing.
+
+**Built (2026-12-26, branch).** Pure functions `remindCount`, `mainDate`, `remindTidy`, `remindMoveDate`; one write path for every date change in the list (`setDate`). Test group `r34`: every table row on phone and PC.
+
+Details filled in while building **(choices)**:
+- **The bell next to the title is gone:** the date itself now carries the 🔔. To answer a reminder you closed with ✕, tap the date; a reminder whose time has passed has **Answer…** next to it.
+- **The date popup** lists every reminder, "+ Remind date" and the due date. Pick one, then the same choices as before (↑ ● ↓, Tomorrow, …) change it. It opens on the date you tapped. ⋯ has "Change due date…" and "Change remind date…".
+- **Several reminders on the shown day** all move together with a swipe, drag or arrow; the popup moves one.
+- **Moving a timed reminder to today when its time has passed** keeps only the date, so nothing rings late.
+- **An undated row** shows a grey bell instead of a grey calendar, since its date sets a remind date.
+- The Undo message also names the task: "Due date → Dec 26 · “Fix gate”".
+- **Conflict copies:** the file with the shorter name is the one shown. Search finds the row by either copy's text. Subtasks stay under the kept copy.
+- A `due` that isn't a real date still shows ⚠; on the phone only when the task has no remind date.
 
 ---
 

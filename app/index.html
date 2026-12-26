@@ -202,6 +202,17 @@ html.phone .row.has-l2{padding-bottom:0}
 .tag-sug-row:empty{display:none}
 .tag-sug{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:3px 10px;font-size:calc(12px*var(--z));color:var(--chip-ink)}
 .tag-sug span{color:var(--muted);font-size:calc(11px*var(--z))}
+.row-duenow{color:#ff5449;font-weight:900;font-size:calc(15px*var(--z));margin-right:1px}
+.row-md{margin-left:3px}
+.row-dup{border:1px solid var(--warn);background:none;color:var(--warn);border-radius:10px;font-size:calc(11px*var(--z));padding:2px 8px;margin-left:6px;min-height:calc(26px*var(--z));white-space:nowrap}
+.dp-list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.dp-item{display:flex;gap:6px}
+.dp-date{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:6px 8px;min-height:calc(38px*var(--z));font-size:calc(14px*var(--z))}
+.dp-date.dp-on{border-color:var(--accent);background:rgba(91,155,255,.12)}
+.dp-date svg{width:calc(16px*var(--z));height:calc(16px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block}
+.dp-date .due-nodue{color:var(--muted)}
+.dp-ans{color:var(--accent);padding:0 12px}
+.sh-note.dp-note{margin:-4px 0 10px}
 /* long-press move (R1-12 #13) */
 .row{-webkit-touch-callout:none;user-select:none}
 @keyframes lift{0%{background:var(--accent-soft)}50%{background:rgba(91,155,255,.35)}100%{background:var(--accent-soft)}}
@@ -256,8 +267,6 @@ html.phone .row.has-l2{padding-bottom:0}
 .rmd-tl{display:flex;flex-direction:column;gap:3px}
 .rmd-note{font-size:calc(11px*var(--z));color:var(--muted)}
 .rmd-warn{font-size:calc(12px*var(--z));color:var(--warn)} .rmd-warn:empty{display:none}
-.rmd-ico{font-size:calc(12px*var(--z));margin-left:6px;cursor:default}
-.rmd-ico.rmd-past{filter:grayscale(1);opacity:.75;cursor:pointer}
 .rmd-pop-text{font-size:calc(20px*var(--z));color:var(--text);margin:6px 0 4px;overflow-wrap:anywhere}
 .rmd-pop-meta{font-size:calc(13px*var(--z));color:var(--muted);margin:0 0 4px}
 .rmd-pop-late{color:var(--warn);font-weight:700}
@@ -478,7 +487,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <button id="lv-filter" class="lv-btn" title="Filter by tags and folders (this device)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8-1.4V8.6z"/></svg><span id="lv-filter-lbl">Filter</span></button>
   <button id="lv-details" class="lv-btn" aria-pressed="true" title="Show or hide each task's second line (tags and folder)">Details</button>
   <span class="spacer"></span>
-  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by due date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
+  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
   <button id="lv-info" class="lv-info" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
 </div>
 <div class="lv-tip" id="lv-tip" hidden></div>
@@ -489,7 +498,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <div id="scroller"><div id="rows"></div></div>
   <button id="snap" hidden title="Back to the start of the titles">⇤</button>
 </main>
-<footer id="quick"><input id="qa" type="text" placeholder="Add a task…" enterkeyhint="done" autocomplete="off"><button id="qa-list" class="qa-chip" title="Folder for new tasks" hidden></button><button id="qa-date" class="qa-chip" title="Due date for new tasks" hidden></button></footer>
+<footer id="quick"><input id="qa" type="text" placeholder="Add a task…" enterkeyhint="done" autocomplete="off"><button id="qa-list" class="qa-chip" title="Folder for new tasks" hidden></button><button id="qa-date" class="qa-chip" title="Remind date for new tasks" hidden></button></footer>
 
 <aside id="drawer" aria-label="Task editor">
   <div class="d-head">
@@ -1278,8 +1287,13 @@ function remindAnswer(list, entry, to){
   if (bare && !out.some(e => rmParse(e)?.d === p0.d)) out.push(p0.d);
   return [...new Set(out)];
 }
-/* one reminder's date moves (swipe, drag, arrows): the time stays; a relative one moves for this occurrence only */
-const remindMoveDate = (list, entry, d) => [...new Set(list.map(e => e === entry && isRemind(e) ? rmFormat({ ...rmParse(e), d }) : e))];
+/* the date of some reminders (`which` = entries) moves: swipe, drag, arrows, the date popup. The time stays, unless it would
+   already be past (then only the date is kept, so nothing rings late); a relative one moves for this occurrence only */
+const remindOn = (list, d) => (list || []).filter(e => rmParse(e)?.d === d);
+function remindMoveDate(list, which, d, now = Date.now()){
+  return [...new Set((list || []).map(e => { const p = which.includes(e) ? rmParse(e) : null; if (!p || p.d === d) return e;
+    const o = { ...p, d }; if (o.hm && remindMs(d + ' ' + o.hm) <= now){ o.hm = ''; if (!o.rel) o.silent = false; } return rmFormat(o); }))];
+}
 /* the due date changed: relative reminders are rebuilt from their rule (one that lands in the past keeps only its date,
    so nothing rings late); without a due date they become fixed at their current dates. Fixed ones never move. */
 function remindDue(list, due, now = Date.now()){
@@ -1297,6 +1311,11 @@ const remindDone = (list, nextDue = '', now = Date.now()) => !nextDue ? remindBa
 function remindCount(list, day){ const ds = (list || []).map(rmParse).filter(Boolean).map(p => p.d).sort(), past = ds.filter(d => d <= day);
   return past.length ? past[past.length - 1] : ds[0] || ''; }
 /* R3-4: on every save, remind dates older than the one that counts go; never relative ones on a repeating task or ⚠ entries */
+function mainDate(t, day){                              // R3-4: the one date a task is listed by → { kind: 'due' | 'remind' | '', d }
+  const due = isYmd(t.due) ? t.due : '', r = remindCount(t.remind, day);
+  if (due && (due <= day || !r || due <= r)) return { kind:'due', d:due };
+  return r ? { kind:'remind', d:r } : { kind:'', d:'' };
+}
 function remindTidy(list, day, repeats){ const c = remindCount(list, day);
   return (list || []).filter(e => { const p = rmParse(e); return !p || p.d >= c || (repeats && p.rel); }); }
 function remindFrom(fm){
@@ -1613,10 +1632,20 @@ function guardWrites(store){                       // R2-5 step 0: no writes whi
     }
   }
 }
+/* Two files with the same id (an OneDrive conflict copy, or Keep both): the one with the shorter name holds the id, the
+   other gets `<id>~<file>` and dupOf. The lists show one row for them, with ⚠ "2 copies" (R3-4). */
 function addParsed(map, t){
-  if (map.has(t.id) && map.get(t.id).file !== t.file){ t.dupOf = t.id; t.id = t.id + '~' + t.file; }
+  const x = map.get(t.id);
+  if (x && x.file !== t.file && !t.noId){
+    const loser = !x.isNew && S.editing !== x.id && (t.file.length - x.file.length || (t.file < x.file ? -1 : 1)) < 0 ? x : t;
+    if (loser === x) map.set(t.id, t);
+    loser.dupOf = loser.id; loser.id = loser.id + '~' + loser.file; map.set(loser.id, loser);
+    return;
+  }
   map.set(t.id, t);
 }
+function twinIndex(){ const m = new Map(); for (const x of all()) if (x.dupOf && S.tasks.has(x.dupOf)) (m.get(x.dupOf) || m.set(x.dupOf, []).get(x.dupOf)).push(x); return m; }
+const twinsOf = t => S.twins?.get(t.id) || [];
 function healTwin(id){                             // the file that held this id is gone: a same-id twin (⚠) takes the id back
   const twin = [...S.tasks.values()].find(x => x.dupOf === id); if (!twin || S.tasks.has(id)) return;
   S.tasks.delete(twin.id); if (S.editing === twin.id) S.editing = id;
@@ -1725,7 +1754,7 @@ async function removeTask(t, { trash = true } = {}){
       try { await S.store.remove(t.file, t.version); }
       catch (e){ if (entry) await trashDrop(entry).catch(() => {}); throw e; }     // not deleted → no trash entry either
     }
-    S.tasks.delete(t.id); return { trash: entry };
+    S.tasks.delete(t.id); healTwin(t.id); return { trash: entry };
   }
   catch(e){ if (e instanceof ConflictError){ toast(`"${t.title}" changed elsewhere — not deleted. Reload and try again.`); return false; } storeError(e, 'delete'); return false; }
   finally { busy(-1); }
@@ -1964,11 +1993,13 @@ async function applyChanges(ch){
 }
 
 /* ---------------- rendering: the list view (R1-12) ---------------- */
-function matches(t){ if (!S.q) return true; const q = S.q.toLowerCase();
+function matches(t){ return !S.q || matchesQ(t, S.q.toLowerCase()) || twinsOf(t).some(x => matchesQ(x, S.q.toLowerCase())); }
+function matchesQ(t, q){
   return t.title.toLowerCase().includes(q) || (t.body||'').toLowerCase().includes(q) || t.collections.some(c => c.toLowerCase().includes(q)); }
-function visibleSelf(t){ if (t.status === 'archived' && !S.showArchived) return false; if (t.status === 'done' && !S.showDone) return false; return true; }
+const statusShown = t => !(t.status === 'archived' && !S.showArchived) && !(t.status === 'done' && !S.showDone);
+function visibleSelf(t){ return !(t.dupOf && S.tasks.has(t.dupOf)) && (statusShown(t) || twinsOf(t).some(statusShown)); }   // R3-4: two copies share one row, shown when either would be
 function visible(t){ if (!visibleSelf(t)) return false; return matches(t) || descendants(t.id).some(d => visibleSelf(d) && matches(d)); }
-function subtasksOf(t){ return kids(t.id).filter(k => k.status !== 'archived'); }
+function subtasksOf(t){ return kids(t.id).filter(k => k.status !== 'archived' && !k.dupOf); }
 
 function prefixHTML(t){
   const p = prefixOf(t);
@@ -1986,10 +2017,11 @@ const sortKey = () => S.view === 'due' ? 'todo.sort|today' : 'todo.sort|folder:'
 function sortMode(){ const v = ls.get(sortKey(), S.view === 'due' ? 'tags' : 'manual');   // R2-37: Date only in folder views
   return v === 'tags' ? 'tags' : v === 'date' && S.view !== 'due' ? 'date' : 'manual'; }
 const byTags = (a, b) => tagCmpL(a.collections, b.collections) || byOrder(a, b);
-/* R2-37: earliest due first (overdue, today, later), then a due that isn't a real date, then no date; same date = manual order */
-const dueRank = t => isYmd(t.due) ? 0 : t.due ? 1 : 2;
-const byDue = (a, b) => dueRank(a) - dueRank(b) || (dueRank(a) === 0 ? a.due.localeCompare(b.due) : 0) || byOrder(a, b);
-function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDue : byOrder; }
+/* R2-37 / R3-4: by the main date, earliest first (overdue, today, later), then a due that isn't a real date, then no date;
+   same date = manual order */
+const dateRank = t => mainDate(t, today()).d ? 0 : t.due ? 1 : 2;
+const byDate = (a, b) => dateRank(a) - dateRank(b) || mainDate(a, today()).d.localeCompare(mainDate(b, today()).d) || byOrder(a, b);
+function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDate : byOrder; }
 function fltLoad(){ const f = ls.get('todo.filter', null) || {}; return { tags: Array.isArray(f.tags) ? f.tags.map(String) : [], folders: Array.isArray(f.folders) ? f.folders.map(String) : [] }; }
 function fltSave(){ ls.set('todo.filter', S.flt); }
 const fltFolderOn = () => S.view === 'due' && S.flt.folders.length > 0;
@@ -2003,9 +2035,20 @@ const rowOk = t => visibleSelf(t) && matches(t) && fltSelf(t);
 function rowShown(t){ if (!visibleSelf(t)) return false; return rowOk(t) || descendants(t.id).some(rowOk); }
 /* the date column (R2-29): M/D, with the year when it's another year */
 function dueShort(d){ if (!isYmd(d)) return ''; const [y, m, dd] = d.split('-').map(Number); return m + '/' + dd + (y !== new Date().getFullYear() ? '/' + String(y).slice(2) : ''); }
-function dueCls(t){ if (!t.due) return 'due-nodue'; if (!isYmd(t.due)) return 'due-bad'; if (t.status === 'done' || t.status === 'archived') return 'due-done';
-  const n = today(); return t.due > n ? 'due-later' : t.due === n ? 'due-today' : 'due-over'; }
+function dateCls(t, d){ if (t.status === 'done' || t.status === 'archived') return 'due-done'; const n = today(); return d > n ? 'due-later' : d === n ? 'due-today' : 'due-over'; }
 const CAL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="2"/><path d="M2 7h12M5.5 2v3M10.5 2v3"/></svg>';
+const BELL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a4 4 0 0 0-4 4v2.6L2.8 11.4h10.4L12 8.8V6.2a4 4 0 0 0-4-4zM6.6 13.6a1.6 1.6 0 0 0 2.8 0"/></svg>';
+/* R3-4: the dates on a row: the main date; on the PC both, when there are two. 🔔 = remind, 📅 = due, a red ! = due today */
+function rowDates(t, how){
+  const day = today(), m = mainDate(t, day), r = remindCount(t.remind, day), out = [];
+  const btn = (kind, d) => {
+    const lbl = kind === 'remind' ? 'Remind ' + remindOn(t.remind, d).map(remindWords).join('; ') : 'Due ' + niceDate(d), now = kind === 'due' && d === day && dateCls(t, d) === 'due-today';
+    return `<button class="row-date ${dateCls(t, d)}" data-g="date" data-k="${kind}" title="${esc(lbl + (now ? ' (today)' : ''))}. ${how}" aria-label="${esc(lbl)}">${now ? '<span class="row-duenow" aria-hidden="true">!</span>' : ''}${kind === 'due' ? CAL_SVG : BELL_SVG}<span class="row-md">${dueShort(d)}</span></button>`; };
+  if (!IS_PHONE && r && isYmd(t.due)) out.push(btn('remind', r), btn('due', t.due));
+  else if (m.d) out.push(btn(m.kind, m.d));
+  if (t.due && !isYmd(t.due) && (!IS_PHONE || !m.d)) out.push(`<button class="row-date due-bad" data-g="date" data-k="due" title="Due “${esc(t.due)}” (not a real date). ${how}" aria-label="Due “${esc(t.due)}” (not a real date)">⚠</button>`);
+  return out.join('') || `<button class="row-date due-nodue" data-g="date" data-k="remind" title="No date. ${how}" aria-label="No date">${BELL_SVG}</button>`;
+}
 function rowHTML(t, depth, opts = {}){
   const subs = subtasksOf(t); const doneN = subs.filter(k => k.status === 'done').length; const open = subs.length - doneN;
   const strays = opts.flat ? 0 : strayCount(t);
@@ -2013,20 +2056,20 @@ function rowHTML(t, depth, opts = {}){
   const kidsShown = opts.flat ? [] : subs.filter(rowShown).sort(opts.cmp || byOrder);
   const forced = !opts.flat && fltOn() && !rowOk(t) && kidsShown.length > 0;              // R2-27: shown for a matching subtask → open it
   const expanded = (S.expanded.has(t.id) || forced) && !opts.flat;
-  const warn = t.unknown?.length || t.readonly || t.dupOf;
-  const warnTip = t.readonly ? 'Unreadable frontmatter' : t.dupOf ? `Two files share id ${t.dupOf} — often a conflict copy` : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
+  const warn = t.unknown?.length || t.readonly, twins = twinsOf(t);
+  const warnTip = t.readonly ? 'Unreadable frontmatter' : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
   const inToday = !!opts.arrows, tags = t.collections || [];
   const l2 = S.details;                                                                     // R2-28 (+2026-12-21): every row, "＋ tag" when untagged
   const cls = ['row', depth ? 'sub' : '', t.status === 'done' ? 'done' : '', t.isNew ? 'new-unsaved' : '', l2 ? 'has-l2' : ''].join(' ');
   const how = IS_PHONE ? 'Tap: choices · hold, then slide up/down' : 'Click: choices · drag up/down';
   const l2html = !l2 ? '' : `<div class="row-l2" data-act="open"><button class="row-tags" data-g="tags" title="Tags. ${how}: the number" aria-label="Tags: ${esc(tags.join(', ') || 'none')}">${tags.map(g => `<span class="row-pill">${esc(g)}</span>`).join('') || '<span class="row-addtag">＋ tag</span>'}</button></div>`;
-  const arrows = !IS_PHONE && isYmd(t.due) ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${t.due === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${t.due === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
-  const dlabel = !t.due ? 'No due date' : isYmd(t.due) ? 'Due ' + niceDate(t.due) : `Due “${t.due}” (not a real date)`;
-  const date = `<button class="row-date ${dueCls(t)}" data-g="date" title="${esc(dlabel)}. ${how}" aria-label="${esc(dlabel)}">${isYmd(t.due) ? dueShort(t.due) : t.due ? '⚠' : CAL_SVG}</button>`;
+  const md = mainDate(t, today()).d;
+  const arrows = !IS_PHONE && md ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${md === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${md === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
+  const date = rowDates(t, how);
   const folder = l2 && inToday ? `<div class="act-l2"><button class="row-folder" data-fold="1" title="Folder “${esc(fname(t.list))}”: open it or move the task">${esc(fname(t.list))}</button></div>` : '';
   let html = `<div class="${cls}" data-id="${esc(t.id)}" data-depth="${depth}"${opts.sec ? ` data-sec="${opts.sec}"` : ''}${opts.band ? ` style="--rowbg:${opts.band}"` : ''}>
     ${depth ? `<div class="ind" style="width:calc(${depth*22}px*var(--z))"></div>` : ''}<div class="pfx"${depth ? ` style="left:calc(${depth*22}px*var(--z))"` : ''}>${prefixHTML(t)}</div>
-    <div class="row-mid"><div class="ttl" data-act="open" tabindex="0" role="button" style="padding-left:4px">${esc(t.title)}${t.repeat && parseRepeat(t.repeat) ? `<span class="rep-ico" title="Repeats: ${esc(t.repeat)}">↻</span>` : ''}${rmdIcon(t)}${warn ? `<span class="wflag" title="${esc(warnTip)}">⚠</span>` : ''}${away != null ? `<span class="stray-chip" title="This subtask's file is in “${esc(fname(away))}”, not in its parent's folder — ⚠ on the parent moves it">⚠ in ${esc(fname(away))}</span>` : ''}</div>${l2html}</div>
+    <div class="row-mid"><div class="ttl" data-act="open" tabindex="0" role="button" style="padding-left:4px">${esc(t.title)}${t.repeat && parseRepeat(t.repeat) ? `<span class="rep-ico" title="Repeats: ${esc(t.repeat)}">↻</span>` : ''}${twins.length ? `<button class="row-dup" data-act="twins" title="${twins.length + 1} files have this task's id, often a conflict copy. ${IS_PHONE ? 'Tap' : 'Click'} to compare them and keep one">⚠ ${twins.length + 1} copies</button>` : ''}${warn ? `<span class="wflag" title="${esc(warnTip)}">⚠</span>` : ''}${away != null ? `<span class="stray-chip" title="This subtask's file is in “${esc(fname(away))}”, not in its parent's folder — ⚠ on the parent moves it">⚠ in ${esc(fname(away))}</span>` : ''}</div>${l2html}</div>
     <div class="act"><div class="act-l1">${subs.length && !opts.flat ? `<button class="badge ${open?'open':''}" data-act="expand" title="${doneN} of ${subs.length} subtasks done — tap to ${expanded?'collapse':'expand'}">${doneN}/${subs.length}</button>` : ''}${strays ? `<button class="stray-btn" data-act="strays" title="${strays} subtask${strays > 1 ? 's are' : ' is'} in another folder — tap to move ${strays > 1 ? 'them' : 'it'} here">⚠ ${strays}</button>` : ''}${arrows}${date}</div>${folder}<button class="row-more" data-act="menu" title="More" aria-label="More">⋮</button></div>
   </div>`;
   if (expanded){
@@ -2056,7 +2099,7 @@ function addSubHTML(t, depth){
 }
 function render(){
   if (S.gesture?.held || S.dragging){ S.renderLater = true; return; }     // R2-29 / R2-36: never redraw the rows under a finger that's sliding or dragging
-  S.renderDay = today(); S.rmdSig = rmdSig();
+  S.renderDay = today(); S.twins = twinIndex();
   syncListsQuiet();
   $('#list-label').textContent = S.view === 'due' ? 'Today' : fname(S.list);
   $('#ver').textContent = BUILD;                     // R2-10: the build in the header; the version is in Settings
@@ -2096,22 +2139,23 @@ function syncListsQuiet(){ if (S.list && S.lists.length && !S.lists.includes(S.l
 /* R2-2 Today view: time runs upward. Upcoming (collapsed; furthest first, "+ N later" on top) · Today (always open) ·
    Overdue (collapsed; most recent first). Collapse state lasts for this app session only. */
 const TODAY_OPEN = { up:false, over:false, later:false };
-/* R2-8 Hidden D: open tasks (not done, not archived) with a real YYYY-MM-DD due before today — the Today view's Overdue,
+/* R2-8 Hidden D: open tasks (not done, not archived) whose main date (R3-4) is before today — the Today view's Overdue,
    whatever Show done or the search say */
-function overdueCount(){ const now = today(); return all().filter(t => t.due && /^\d{4}-\d{2}-\d{2}$/.test(t.due) && t.due < now && t.status !== 'done' && t.status !== 'archived' && !t.isNew).length; }
+function overdueCount(){ const now = today(); return all().filter(t => !t.dupOf && mainDate(t, now).d && mainDate(t, now).d < now && t.status !== 'done' && t.status !== 'archived' && !t.isNew).length; }
 const odBadge = n => n ? ` <span class="od-badge" title="${n} overdue">${n}</span>` : '';
 function renderToday(rows){
   const now = today(), wk = addDays(7);
-  const all0 = all().filter(t => t.due && /^\d{4}-\d{2}-\d{2}$/.test(t.due) && visibleSelf(t) && matches(t));
+  const dOf = new Map(all().map(t => [t, mainDate(t, now).d])), D = t => dOf.get(t);       // R3-4: every task with a remind or due date, once, under its main date
+  const all0 = all().filter(t => D(t) && visibleSelf(t) && matches(t));
   const pool = all0.filter(fltSelf), cmp = viewCmp();                               // R2-27 filter; R2-26 order inside each day
   lvBar(all0.length - pool.length);
-  const desc = (a, b) => b.due.localeCompare(a.due) || cmp(a, b);
-  const soon = pool.filter(t => t.due > now && t.due <= wk).sort(desc), later = pool.filter(t => t.due > wk).sort(desc);
-  const tod = pool.filter(t => t.due === now).sort(sortMode() === 'manual' ? todayCmp(now) : cmp), over = pool.filter(t => t.due < now).sort(desc);
+  const desc = (a, b) => D(b).localeCompare(D(a)) || cmp(a, b);
+  const soon = pool.filter(t => D(t) > now && D(t) <= wk).sort(desc), later = pool.filter(t => D(t) > wk).sort(desc);
+  const tod = pool.filter(t => D(t) === now).sort(sortMode() === 'manual' ? todayCmp(now) : cmp), over = pool.filter(t => D(t) < now).sort(desc);
   /* R2-29: day backgrounds — today faint green; other days alternate per date, so one day's tasks share a background */
   let bandN = 0, bandDay = null;
   const band = d => { if (d === now) return 'var(--band-today)'; if (d !== bandDay){ bandDay = d; bandN++; } return bandN % 2 ? 'var(--band-a)' : 'var(--band-b)'; };
-  const rowsOf = (list, sec) => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(t.due), sec })).join('');
+  const rowsOf = (list, sec) => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(D(t)), sec })).join('');
   const head = (key, name, n, extra = '') => `<div class="group-head tday-group"><button class="tday-head" data-tday="${key}" aria-expanded="${TODAY_OPEN[key]}">${TODAY_OPEN[key] ? '▾' : '▸'} ${name} · ${n}${extra}</button></div>`;
   let html = head('up', 'Upcoming', soon.length + later.length);
   if (TODAY_OPEN.up){
@@ -2120,7 +2164,7 @@ function renderToday(rows){
     html += rowsOf(soon);
   }
   html += `<div class="group-head tday-group" id="tday-today"><span class="tday-head tday-fixed">Today · ${tod.length}</span></div>`;
-  html += rowsOf(tod, 'tod') || `<div class="empty-hint">${fltOn() && all0.some(t => t.due === now) ? 'Nothing due today matches the filter.' : 'Nothing due today.'}</div>`;
+  html += rowsOf(tod, 'tod') || `<div class="empty-hint">${fltOn() && all0.some(t => D(t) === now) ? 'Nothing for today matches the filter.' : 'Nothing for today.'}</div>`;
   html += head('over', 'Overdue', over.length, odBadge(overdueCount()));          // stays collapsed (R2-8 Hidden D)
   if (TODAY_OPEN.over) html += rowsOf(over);
   rows.innerHTML = html;
@@ -2138,26 +2182,41 @@ function todayToggle(key){
    R2-13: an empty date clears it ("No date"). */
 /* every change of a due date goes through this: its relative reminders follow (R3-1) */
 function applyDue(t, due, from = t.remind){ if (due !== t.due || from !== t.remind) t.remind = remindDue(from, due); t.due = due; }
-async function setDue(t, due, old = t.due, oldRemind = t.remind){
-  if (due === t.due && due === old) return;
-  applyDue(t, due, oldRemind); render(); syncEditorDue(t);
-  if (!(await saveField(t, 'due'))){ t.due = old; t.remind = oldRemind; render(); syncEditorDue(t); return; }      // R2-29: only the due: and remind: lines change
-  render();
-  showUndo(`“${t.title}” → ${!due ? 'no date' : due === today() ? 'today' : niceDate(due)}`, async () => {
-    t.due = old; t.remind = oldRemind; render(); await saveField(t, 'due'); render(); syncEditorDue(t);
-  });
+/* A date changes from the list (popup, swipe, drag, arrows): one write of the due: and remind: lines, then Undo, which names
+   the date it moved (R3-4: the row may switch from 🔔 to 📅). kind = 'due' | 'remind'; `which` = the reminders that move
+   (none = add a remind date); to = '' removes it. `old` = the dates before (the arrows' quick taps). */
+const mdText = d => pd(d).toLocaleDateString('en-US', { month:'short', day:'numeric', ...(d.slice(0, 4) === today().slice(0, 4) ? {} : { year:'numeric' }) });
+function datesTo(t, kind, to, which, old){
+  if (kind === 'due'){ applyDue(t, to, old.remind); return; }
+  t.remind = !to ? old.remind.filter(e => !which.includes(e)) : which.length ? remindMoveDate(old.remind, which, to) : [...new Set([...old.remind, to])];
 }
-/* R2-14: ↑ / ↓ move the due date a day later / earlier. Quick taps add up and are saved once, after a short pause;
+async function setDate(t, kind, to, which = [], old = { due:t.due, remind:t.remind || [] }){
+  const back = () => { t.due = old.due; t.remind = old.remind; render(); syncEditorDue(t); };
+  datesTo(t, kind, to, which, old);
+  if (t.due === old.due && JSON.stringify(t.remind) === JSON.stringify(old.remind)) return back();
+  render(); syncEditorDue(t);
+  if (!(await saveField(t, kind))) return back();             // R2-29: only the due: and remind: lines change
+  render();
+  const what = kind === 'due' ? 'Due date' : 'Remind date';
+  showUndo((to ? `${what} → ${mdText(to)}` : `${what} removed`) + ` · “${t.title}”`, async () => { back(); await saveField(t, kind); render(); syncEditorDue(t); });
+}
+const setDue = (t, due) => setDate(t, 'due', due);
+/* what a swipe, drag or arrow on the shown date moves: the due date, or every reminder on the shown remind date */
+function dateHandle(t, kind){
+  if (kind === 'due') return { kind, d: isYmd(t.due) ? t.due : '', which:[] };
+  const d = remindCount(t.remind, today()); return { kind:'remind', d, which: remindOn(t.remind, d) };
+}
+/* R2-14: ↑ / ↓ move the main date a day later / earlier. Quick taps add up and are saved once, after a short pause;
    Undo goes back to the date before the first tap. */
 const BUMPS = new Map();
 function ymdAdd(d, n){ const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1, dd + n);
   return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
-function bumpDue(t, n){
-  if (!isYmd(t.due)) return;
-  let b = BUMPS.get(t.id); if (!b){ b = { old: t.due, remind: t.remind }; BUMPS.set(t.id, b); }
-  applyDue(t, ymdAdd(t.due, n), b.remind); render(); syncEditorDue(t);
+function bumpDate(t, n){
+  let b = BUMPS.get(t.id);
+  if (!b){ const m = mainDate(t, today()); if (!m.d) return; b = { ...dateHandle(t, m.kind), n:0, old:{ due:t.due, remind:t.remind || [] } }; BUMPS.set(t.id, b); }
+  b.n += n; datesTo(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); render(); syncEditorDue(t);
   clearTimeout(b.timer);
-  b.timer = setTimeout(() => { BUMPS.delete(t.id); const to = t.due; t.due = b.old; t.remind = b.remind; if (to !== b.old) setDue(t, to, b.old, b.remind); else { render(); syncEditorDue(t); } }, 700);
+  b.timer = setTimeout(() => { BUMPS.delete(t.id); t.due = b.old.due; t.remind = b.old.remind; if (b.n) setDate(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); else { render(); syncEditorDue(t); } }, 700);
 }
 /* ---------------- R2-26 … R2-30: the list view's bar, popups and gestures ----------------
    One popup component (lvSheet, on top of modal): a bottom sheet on the phone, centred on the PC. One tap applies a
@@ -2168,7 +2227,7 @@ function bumpDue(t, n){
 const SAVEQ = new Map();
 function saveField(t, key){
   const run = () => {
-    let text = !t.isNew && t.raw != null ? fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections) : null;
+    let text = t.isNew || t.raw == null ? null : key === 'remind' ? t.raw : fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections);
     if (text != null && JSON.stringify(parseTask(t.file, t.raw, '').remind) !== JSON.stringify(t.remind)) text = remindPatch(text, t.remind);   // R3-1: the reminders that follow, in the same write
     return saveTask(t, { text });
   };
@@ -2200,32 +2259,61 @@ function lvSheet(build, onAction, { onKey = null } = {}){
 }
 const shHead = (title, sub) => `<div class="sh-head"><div class="sh-hd"><h3 class="sh-title" id="modal-title">${esc(title)}</h3><div class="sh-sub">${sub}</div></div><button class="sh-x" data-a="x" aria-label="Close">✕</button></div>`;
 
-/* ---- R2-29: the date popup ---- */
-function datePopup(t){
-  const td = today(), d0 = isYmd(t.due) ? t.due : td, dow = pd(td).getDay();
+/* ---- R2-29 / R3-4: the date popup: all of the task's dates; the picked one is what the choices below change ---- */
+function datePopup(t, kind = 'due'){
+  const td = today(), dow = pd(td).getDay(), h0 = dateHandle(t, kind);
   const nextMon = ymdAdd(td, ((8 - dow) % 7) || 7), nextSat = ymdAdd(td, ((6 - dow + 7) % 7) || 7);
   const md = d => { const [y, m, dd] = d.split('-').map(Number); return m + '/' + dd + (y !== +td.slice(0, 4) ? '/' + String(y).slice(2) : ''); };
-  const opts = [['sh-big', '↑', '1 day later', ymdAdd(d0, 1)], ['sh-big', '●', 'Today', td], ['sh-big', '↓', '1 day earlier', ymdAdd(d0, -1)],
-    ['', '−1 week', '', ymdAdd(d0, -7)], ['', 'Tomorrow', '', ymdAdd(td, 1)], ['', '+1 week', '', ymdAdd(d0, 7)],
-    ['', 'Next Mon', '', nextMon], ['', 'Weekend', '', nextSat], ['', '+1 month', '', addMonth(d0, 1)]];
-  let cal = false, vy = +d0.slice(0, 4), vm = +d0.slice(5, 7);
+  const list = [...(t.remind || [])].filter(isRemind).sort();
+  let sel = kind === 'due' ? 'due' : h0.which.length ? list.indexOf([...h0.which].sort()[0]) : 'new', cal = false, vy, vm;      // sel: 'due', a reminder's place in the list, or 'new' (a remind date to add)
+  const cur = () => sel === 'due' ? (isYmd(t.due) ? t.due : '') : sel === 'new' ? '' : rmParse(list[sel]).d;
+  const calTo = () => { const d = cur() || td; vy = +d.slice(0, 4); vm = +d.slice(5, 7); }; calTo();
   const calHTML = () => {
     const first = new Date(vy, vm - 1, 1), n = new Date(vy, vm, 0).getDate();
     let cells = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => `<div class="rpk-dow">${w}</div>`).join('') + '<div></div>'.repeat(first.getDay());
     for (let i = 1; i <= n; i++){ const v = `${vy}-${String(vm).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
-      cells += `<button type="button" class="rpk-day${v === t.due ? ' rpk-on' : ''}${v === td ? ' rpk-today' : ''}" data-a="set:${v}">${i}</button>`; }
+      cells += `<button type="button" class="rpk-day${v === cur() ? ' rpk-on' : ''}${v === td ? ' rpk-today' : ''}" data-a="set:${v}">${i}</button>`; }
     return `<div class="sh-cal"><div class="rpk-nav"><button type="button" data-a="cm:-1" aria-label="Previous month">‹</button><span>${RPK_MON[vm - 1]} ${vy}</span><button type="button" data-a="cm:1" aria-label="Next month">›</button></div><div class="rpk-grid">${cells}</div></div>`;
   };
-  lvSheet(() => shHead(t.title, `Due ${t.due ? esc(dueText(t.due)) : 'no date'} · one tap changes it`) +
-    `<div class="sh-grid">${opts.map(([c, a, b, v]) => `<button type="button" class="sh-opt ${c}" data-a="set:${v}" title="${esc(niceDate(v))}">${a}${b ? `<small>${b}</small>` : ''}<small>${md(v)}</small></button>`).join('')}
+  const row = (k, icon, cls, text, extra = '') => `<div class="dp-item"><button type="button" class="dp-date${k === sel ? ' dp-on' : ''}" data-a="sel:${k}" aria-pressed="${k === sel}"><span class="${cls}">${icon}</span> ${esc(text)}</button>${extra}</div>`;
+  lvSheet(() => {
+    const d0 = cur() || td, p = typeof sel === 'number' ? rmParse(list[sel]) : null;
+    const opts = [['sh-big', '↑', '1 day later', ymdAdd(d0, 1)], ['sh-big', '●', 'Today', td], ['sh-big', '↓', '1 day earlier', ymdAdd(d0, -1)],
+      ['', '−1 week', '', ymdAdd(d0, -7)], ['', 'Tomorrow', '', ymdAdd(td, 1)], ['', '+1 week', '', ymdAdd(d0, 7)],
+      ['', 'Next Mon', '', nextMon], ['', 'Weekend', '', nextSat], ['', '+1 month', '', addMonth(d0, 1)]];
+    const canAnswer = e => rmdRingable(t) && remindTimed(e) && remindMs(e) <= Date.now();
+    return shHead(t.title, 'Its dates · pick one, then one tap below changes it') + `<div class="dp-list">
+      ${list.map((e, i) => row(i, BELL_SVG, dateCls(t, rmParse(e).d), remindWords(e), canAnswer(e) ? `<button type="button" class="dp-ans" data-a="ans:${i}">Answer…</button>` : '')).join('')}
+      ${row('new', BELL_SVG, 'due-nodue', '+ Remind date')}
+      ${row('due', CAL_SVG, isYmd(t.due) ? dateCls(t, t.due) : 'due-nodue', t.due ? 'Due ' + (isYmd(t.due) ? niceDate(t.due) : `“${t.due}” (not a real date)`) : '+ Due date')}</div>
+    ${p?.rel ? `<div class="sh-note dp-note">Moves this occurrence only: ${relWords(p.rel.n)} stays its rule.</div>` : sel === 'new' ? '<div class="sh-note dp-note">A date only. For a time, or before the due date: the editor’s Remind section.</div>' : ''}
+    <div class="sh-grid">${opts.map(([c, a, b, v]) => `<button type="button" class="sh-opt ${c}" data-a="set:${v}" title="${esc(niceDate(v))}">${a}${b ? `<small>${b}</small>` : ''}<small>${md(v)}</small></button>`).join('')}
       <button type="button" class="sh-opt sh-wide" data-a="cal" aria-expanded="${cal}">Pick a date…</button>${cal ? calHTML() : ''}
-      <button type="button" class="sh-opt sh-wide sh-none" data-a="set:"${t.due ? '' : ' disabled'}>No date</button></div>
-    <div class="btns"><button data-a="cancel">Cancel</button></div>`,
+      <button type="button" class="sh-opt sh-wide sh-none" data-a="set:"${(sel === 'due' ? t.due : p) ? '' : ' disabled'}>${sel === 'due' ? 'No due date' : p && (p.hm || p.rel) ? 'Remove this reminder' : 'No remind date'}</button></div>
+    <div class="btns"><button data-a="cancel">Cancel</button></div>`; },
   async a => {
+    if (a.startsWith('sel:')){ const v = a.slice(4); sel = v === 'due' || v === 'new' ? v : +v; calTo(); return 'redraw'; }
+    if (a.startsWith('ans:')){ const e = list[+a.slice(4)]; closeModal(); if ((get(t.id)?.remind || []).includes(e)) rmdPopup(get(t.id), e); return; }
     if (a === 'cal'){ cal = !cal; return 'redraw'; }
     if (a.startsWith('cm:')){ vm += +a.slice(3); if (vm < 1){ vm = 12; vy--; } if (vm > 12){ vm = 1; vy++; } return 'redraw'; }
-    if (a.startsWith('set:')){ const v = a.slice(4); closeModal(); if (v !== t.due) await setDue(t, v); }
+    if (a.startsWith('set:')){ const v = a.slice(4); closeModal(); await setDate(t, sel === 'due' ? 'due' : 'remind', v, typeof sel === 'number' ? [list[sel]] : []); }
   });
+}
+/* ---- R3-4: two files with one id: compare them (the conflict dialog's differences) and keep one ---- */
+function twinDialog(t){
+  const x = twinsOf(t)[0]; if (!x) return;
+  if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+  const rows = taskDiff(t, x), more = twinsOf(t).length - 1;
+  modal(`<h3>Two copies of one task</h3><p>These two files have the same id, often because the task was changed in two places at once. Keep one; the other goes to <b>Recently deleted</b>.${more ? ` (${more} more after this)` : ''}</p>
+    <div class="cf-diff"><p class="cf-src"><b>A:</b> <code>${esc(t.file)}</code><br><b>B:</b> <code>${esc(x.file)}</code></p>
+    ${rows.length ? rows.map(r => `<div class="cf-row${r.k === 'due' ? ' cf-due' : ''}"><div class="cf-k">${esc(r.name)}</div><div class="cf-v"><span class="cf-lbl">A</span>${esc(r.a) || '<i>none</i>'}</div><div class="cf-v"><span class="cf-lbl">B</span>${esc(r.b) || '<i>none</i>'}</div></div>`).join('') : '<p class="cf-same">No difference in the fields or notes.</p>'}</div>
+    <div class="btns cf-btns"><button data-a="cancel">Not now</button><button data-a="a">Keep A</button><button data-a="b">Keep B</button></div>`,
+    async a => { closeModal(); if (a !== 'a' && a !== 'b') return;
+      const lose = a === 'a' ? x : t, keep = a === 'a' ? t : x;
+      if (S.editing === lose.id || S.editing === keep.id) closeDrawer(true);
+      const r = await removeTask(lose); render(); if (!r) return;
+      toast(`Kept “${baseName(keep.file)}”. The other copy is in Recently deleted.`);
+    }, { sheet: IS_PHONE });
 }
 
 /* ---- R2-30: the tag editor ---- */
@@ -2329,11 +2417,12 @@ function tipHTML(){
   const pc = !IS_PHONE, tap = pc ? 'Click' : 'Tap';
   const today = S.view === 'due';
   return `<p><b>Sort · Manual:</b> your own order. ${pc ? 'Drag' : 'Hold, then drag'} a task to move it; the list opens a gap where it will land.${today ? ' In the Today view only the Today section drags, and the order counts for today on every device.' : ' Drag right = subtask of the task above, left = out a level.'}</p>
-    ${today ? '' : '<p><b>Sort · Date:</b> earliest due date first (overdue on top), no date last. Dragging is off.</p>'}
+    ${today ? '' : '<p><b>Sort · Date:</b> each task’s main date, earliest first (overdue on top), no date last. The main date is the due date once it’s today or past, else whichever comes first, remind or due. Dragging is off.</p>'}
     <p><b>Sort · Tags:</b> tasks sort by their tags: numbers first (1, 1a, 2, 10), then words, untagged last. Dragging is off; switch to <b>Manual</b> to drag.</p>
     <p><b>Filter:</b> show only tasks with the tags and folders you pick (this device only).</p>
     <p><b>Details:</b> show or hide each task's second line (tags and folder).</p>
-    <p><b>A task's date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move it a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
+    <p><b>The icons:</b> a bell is a remind date (when to start), a calendar the due date (the deadline), a red ! means due today.${pc ? '' : ' The phone shows the main one; tap it for all.'}</p>
+    <p><b>A task's date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move the main date a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
     <p><b>A task's tags:</b> ${pc ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).'}</p>
     <p><b>Folder name</b> (Today view): ${tap.toLowerCase()} to open that folder or move the task.</p>`;
 }
@@ -2351,7 +2440,7 @@ const HOLD_MS = 450, STEP = 26, DEAD = 6, G_SLOP = 10;
 let noClickUntil = 0;
 /* the tasks a row is sorted with: the same due date (Today view), or the same folder and parent (a folder view) */
 function peersOf(t){
-  if (S.view === 'due') return all().filter(x => !x.isNew && x.due === t.due && visibleSelf(x));
+  if (S.view === 'due') { const d = mainDate(t, today()).d; return all().filter(x => !x.isNew && mainDate(x, today()).d === d && visibleSelf(x)); }
   const p = hasParent(t) ? t.parent : '';
   return all().filter(x => !x.isNew && x.list === t.list && (hasParent(x) ? x.parent : '') === p && visibleSelf(x));
 }
@@ -2374,13 +2463,13 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
 (() => {
   const rowsEl = $('#rows'), bub = $('#lv-bubble');
   let G = null;
-  const refind = () => rowsEl.querySelector(`.row[data-id="${CSS.escape(G.id)}"] [data-g="${G.kind}"]`);
+  const refind = () => rowsEl.querySelector(`.row[data-id="${CSS.escape(G.id)}"] [data-g="${G.kind}"]${G.dk ? `[data-k="${G.dk}"]` : ''}`);
   function bubble(){
     const t = get(G.id); if (!t) return;
     const Z = PAGE_ZOOM, r = G.b.getBoundingClientRect();
     if (G.kind === 'date'){
       const to = ymdAdd(G.base, G.steps), s = G.steps;
-      bub.innerHTML = `${esc(niceDate(to))}<small>${s ? (s > 0 ? '+' : '−') + Math.abs(s) + ' day' + (Math.abs(s) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
+      bub.innerHTML = `${G.dk === 'due' ? 'Due' : 'Remind'} ${esc(niceDate(to))}<small>${s ? (s > 0 ? '+' : '−') + Math.abs(s) + ' day' + (Math.abs(s) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
       bub.classList.remove('lv-bubble-r'); bub.style.left = (r.left / Z - 8) + 'px'; bub.style.top = ((r.top + r.height / 2) / Z) + 'px';
     } else {
       const n = numAt(G);
@@ -2398,7 +2487,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
     const row = b.closest('.row'), t = row && get(row.dataset.id); if (!t || t.isNew) return;
     if (G) end(null, false);
     G = { b, kind: b.dataset.g, id: t.id, y0: e.clientY, x0: e.clientX, held: false, steps: 0, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
-    if (G.kind === 'date') G.base = isYmd(t.due) ? t.due : today();
+    if (G.kind === 'date'){ G.dk = b.dataset.k; G.h = dateHandle(t, G.dk); G.base = G.h.d || today(); }
     else Object.assign(G, numStart(t));
     if (G.mouse){ try { b.setPointerCapture(e.pointerId); } catch {} }
     else G.timer = setTimeout(() => { if (G && !G.cancelled && !G.held) startHold(); }, HOLD_MS);
@@ -2425,7 +2514,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
     if (!apply || !g.held) return;
     const t = get(g.id); if (!t) return;
     if (!g.steps) return toast('No change');
-    if (g.kind === 'date') setDue(t, ymdAdd(g.base, g.steps));
+    if (g.kind === 'date') setDate(t, g.dk, ymdAdd(g.base, g.steps), g.h.which);
     else setNumTag(t, numAt(g));
   }
   document.addEventListener('pointerup', e => end(e, true));
@@ -2680,7 +2769,7 @@ function moveId(ids, id, afterId, beforeId){
   const out = ids.filter(x => x !== id), a = afterId == null ? -1 : out.indexOf(afterId), b = beforeId == null ? -1 : out.indexOf(beforeId);
   out.splice(a >= 0 ? a + 1 : b >= 0 ? b : afterId == null ? 0 : out.length, 0, id); return out; }
 const todayCmp = day => dayCmp(dayRank(S.cfgExtra?.today, day), byOrder);
-const todayIds = day => all().filter(x => x.due === day && !x.isNew).sort(todayCmp(day)).map(x => x.id);
+const todayIds = day => all().filter(x => mainDate(x, day).d === day && !x.isNew && !x.dupOf).sort(todayCmp(day)).map(x => x.id);
 async function moveToday(t, afterId, beforeId){
   const day = today(), cur = todayIds(day), next = moveId(cur, t.id, afterId, beforeId);
   if (next.join() === cur.join()) return;
@@ -2710,7 +2799,7 @@ $('#rows').addEventListener('click', async e => {
   const tg = e.target.closest('[data-tday]'); if (tg){ todayToggle(tg.dataset.tday); return; }
   const lv = e.target.closest('[data-g], [data-fold]');           // R2-29/R2-30: the date, tags and folder controls
   if (lv){ if (Date.now() < noClickUntil) return; const r = lv.closest('.row'), x = r && get(r.dataset.id); if (!x || x.isNew) return;
-    return lv.dataset.fold ? folderPopup(x) : lv.dataset.g === 'date' ? datePopup(x) : tagPopup(x); }
+    return lv.dataset.fold ? folderPopup(x) : lv.dataset.g === 'date' ? datePopup(x, lv.dataset.k) : tagPopup(x); }
   const actEl = e.target.closest('[data-act]'); if (!actEl) return;
   if (actEl.dataset.act === 'addsub-ed') return addSubToEditor(actEl.closest('.addsub'));
   if (actEl.dataset.act === 'strays'){ const r = actEl.closest('.row'), x = r && get(r.dataset.id); if (x) straysDialog(x); return; }
@@ -2719,10 +2808,10 @@ $('#rows').addEventListener('click', async e => {
   else if (act === 'expand'){ S.expanded.has(t.id) ? S.expanded.delete(t.id) : S.expanded.add(t.id); persistExpanded(); render(); }
   else if (act === 'toggle') toggleDone(t);
   else if (act === 'menu') rowMenu(t, actEl);
-  else if (act === 'q-dot') setDue(t, today());
-  else if (act === 'q-up') bumpDue(t, 1);
-  else if (act === 'q-down') bumpDue(t, -1);
-  else if (act === 'rmd'){ const n = rmdNext(t); if (n && n.past && !S.rmdOpen) rmdPopup(t, n.at); }   // R2-22: answer a missed reminder
+  else if (act === 'q-dot'){ const h = dateHandle(t, mainDate(t, today()).kind); setDate(t, h.kind, today(), h.which); }
+  else if (act === 'q-up') bumpDate(t, 1);
+  else if (act === 'q-down') bumpDate(t, -1);
+  else if (act === 'twins') twinDialog(t);
 });
 /* R2-11: the inline add line. Enter saves a subtask (title only) at the end of the parent's subtasks and keeps the line
    ready; Enter on an empty line stops. A failed save puts the text back. */
@@ -2909,7 +2998,7 @@ async function toggleDone(t){
   if (t.status === 'done') return setDone([t], false, { label:`Unchecked “${t.title}”` });
   const rule = remindRepeats(t) ? parseRepeat(t.repeat) : null;   // R3-2: repeating needs a due date; without one, or with an unreadable one (T1-4), it checks off like a normal task
   if (rule && !rule.keep) return recycleTask(t, rule);                      // R2-1 Recycle: no dialog, everything resets
-  const openSubs = descendants(t.id).filter(d => STATUSES.includes(d.status) && d.status !== 'done' && d.status !== 'archived');
+  const openSubs = descendants(t.id).filter(d => !d.dupOf && STATUSES.includes(d.status) && d.status !== 'done' && d.status !== 'archived');
   const openLines = openLinesIn(t.body);
   if (rule && rule.keep && !openSubs.length && !openLines) return copyTask(t, rule);
   if (!openSubs.length && !openLines) return setDone([t], true, { label:`Checked “${t.title}”` });
@@ -2981,7 +3070,8 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop') &&
 
 function rowMenu(t, anchor){
   const items = [ { label:'Edit', fn:() => openDrawer(t.id) },
-    { label:'Change due date…', fn:() => datePopup(t) },
+    { label:'Change due date…', fn:() => datePopup(t, 'due') },
+    { label:'Change remind date…', fn:() => datePopup(t, 'remind') },
     { label:'Move to folder…', fn:() => moveToListDialog(t) },
     { label:'Change prefix…', fn:() => prefixDialog(t) },
     { label:'Add subtask', fn:() => addSubtask(t) } ];
@@ -3139,7 +3229,7 @@ $('#qa-list').onclick = () => {
 };
 $('#qa-date').onclick = () => {
   const cur = qaDate();
-  modal(`<h3>Due date for new tasks</h3>
+  modal(`<h3>Remind date for new tasks</h3>
     ${[[today(), 'Today'], [addDays(1), 'Tomorrow'], [addDays(7), `In a week (${esc(niceDate(addDays(7)))})`], ['', 'No date']].map(([d, l]) =>
       `<div class="pick ${d===cur?'on':''}"><button class="go" data-a="d:${d}">${l}</button></div>`).join('')}
     <p><input type="date" id="qa-pick" value="${esc(cur)}" style="width:100%"></p>
@@ -3154,14 +3244,14 @@ $('#qa').addEventListener('keydown', async e => {
   const title = $('#qa').value.trim(); if (!title || !S.store || S.firstFill) return;
   e.preventDefault();
   const inToday = S.view === 'due';
-  const list = inToday ? qaList() : S.list, due = inToday ? qaDate() : '';
+  const list = inToday ? qaList() : S.list, on = inToday ? qaDate() : '';       // R3-4: a remind date without a time
   const t = { file:'', version:null, id:newId(), title, status:'open', prefix:'', list, collections:[], parent:'',
-    order: nextOrder(all().filter(x => x.list === list && !hasParent(x))), due, repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true };
+    order: nextOrder(all().filter(x => x.list === list && !hasParent(x))), due:'', remind: on ? [on] : [], repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true };
   S.tasks.set(t.id, t); $('#qa').value = ''; render();
   const row = document.querySelector(`.row[data-id="${CSS.escape(t.id)}"]`); row?.scrollIntoView({ block:'nearest' });
   if (!(await saveTask(t))){ S.tasks.delete(t.id); $('#qa').value = title; }
-  else if (inToday && due !== today())                          // it landed out of sight: say where
-    toast(!due ? `Added to ${fname(list)}, no date` : `Added to ${fname(list)} — ${niceDate(due)}, in ${due > today() ? 'Upcoming' : 'Overdue'}`);
+  else if (inToday && on !== today())                          // it landed out of sight: say where
+    toast(!on ? `Added to ${fname(list)}, no date` : `Added to ${fname(list)} — ${niceDate(on)}, in ${on > today() ? 'Upcoming' : 'Overdue'}`);
   render();
   $('#qa').focus();
 });
@@ -3463,25 +3553,14 @@ if (location.hash === '#no-hta-alarms') history.replaceState(null, '', location.
 /* ---------------- R2-22: the in-app reminder popup (any device, while HTA is open) ----------------
    Every 10 s: entries whose time has come, on open/active tasks, not yet shown on this device. localStorage
    todo.remindSeen = { "<scope>|<task id>|<entry>": { at, tab } } keeps another tab (or a reload) from showing it again;
-   a short claim-then-check stops two tabs racing. A shown, unanswered reminder stays in the file (🔔 greyed on the row,
-   tap to answer it). Every answer goes to the task file (remindAnswer), repeating tasks included (R3-1): the rule of a
+   a short claim-then-check stops two tabs racing. A shown, unanswered reminder stays in the file; the date popup offers
+   Answer… for it (R3-4). Every answer goes to the task file (remindAnswer), repeating tasks included (R3-1): the rule of a
    relative reminder keeps the schedule. Two reminders of a task at the same minute are one popup. */
 const RMD_LATE_LIMIT = 24 * 3600000;                  // a reminder found past pops up late only within a day
 const RMD_SEEN = 'todo.remindSeen', TAB_ID = Math.random().toString(36).slice(2, 10);
 const rmdRingable = t => (t.status === 'open' || t.status === 'active') && !t.isNew && !t.readonly && !t.dupOf;
 const rmdKeyOf = (t, e) => { const p = rmParse(e); return (S.draftScope || 'demo') + '|' + t.id + '|' + p.d + ' ' + p.hm; };
 try { localStorage.removeItem('todo.remindSnooze'); } catch {}         // R3-1: format 5's device-only snoozes are gone
-function rmdNext(t){                                   // { at: entry, past } for the row marker, or null
-  if (!rmdRingable(t)) return null;
-  const v = (t.remind || []).filter(remindTimed).sort(); if (!v.length) return null;
-  const now = Date.now(), fut = v.find(e => remindMs(e) > now);
-  return fut ? { at:fut, past:false } : { at:v[v.length - 1], past:true };
-}
-function rmdSig(){ let s = ''; for (const t of all()){ const n = rmdNext(t); if (n) s += t.id + (n.past ? '!' : ' ') + n.at + ','; } return s; }
-function rmdIcon(t){ const n = rmdNext(t); if (!n) return '';
-  const when = whenText(remindMs(n.at));
-  return n.past ? `<span class="rmd-ico rmd-past" data-act="rmd" role="button" tabindex="0" title="Reminder passed: ${esc(when)} — tap to answer it">🔔</span>`
-    : `<span class="rmd-ico" title="Reminder: ${esc(when)}">🔔</span>`; }
 function rmdPrune(){
   const seen = ls.get(RMD_SEEN, {}), cut = Date.now() - 30 * 864e5; let n = 0;
   for (const k of Object.keys(seen)) if (!(seen[k]?.at > cut)){ delete seen[k]; n++; }
@@ -3490,7 +3569,6 @@ function rmdPrune(){
 S.rmdQueue = [];
 async function remindTick(){
   if (!S.store || S.firstFill || S.tooNew) return;
-  if (S.rmdSig !== rmdSig() && !S.moving) render();                    // a 🔔 went grey (its time passed) or its next time changed
   const now = Date.now(), seen = ls.get(RMD_SEEN, {});
   for (const t of all()){
     if (!rmdRingable(t)) continue;
@@ -3521,7 +3599,7 @@ function rmdPopup(t, entry, { more = 0 } = {}){
   S.rmdOpen = true;
   const late = Date.now() - remindMs(entry) > 2 * 60000;
   const text = t.remind_text || t.title;
-  modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the 🔔)" aria-label="Close">✕</button>
+  modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the task’s date)" aria-label="Close">✕</button>
     <h3>🔔 Reminder${more ? ` <span style="font-weight:400;color:var(--muted)">(+${more} more)</span>` : ''}</h3>
     <p class="rmd-pop-text">${esc(text)}</p>
     <p class="rmd-pop-meta">${t.remind_text ? esc(t.title) + ' · ' : ''}${esc(fname(t.list))}${t.due ? ' · due ' + esc(dueText(t.due)) : ''}</p>
@@ -3529,7 +3607,7 @@ function rmdPopup(t, entry, { more = 0 } = {}){
     <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Pick…</button></div>
     <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div></div>`,
     async a => {
-      if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: the 🔔 stays (greyed) to answer later
+      if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: answer it later from the task's date (R3-4)
       let to = null;
       if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!remindTimed(to)) return; }   // Cancel: back to the popup
       else if (a.startsWith('s:')) to = snoozeTo(a.slice(2), entry);
@@ -4525,7 +4603,7 @@ function sampleFiles(){
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, bumpDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));

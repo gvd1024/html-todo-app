@@ -1180,7 +1180,7 @@ def test_today(browser):
     check("starts with Upcoming and Overdue collapsed (only today's task shows)", [x.strip() for x in titles()] == [names["C"]], titles())
     check("no list name on rows", page.locator("#rows .row .chip").count() == 0)
     rc = row(page, names["C"])
-    check("R2-29: phone rows have no ↑ ● ↓; a green date (M/D) next to ⋮ instead", rc.locator(".qbtn").count() == 0 and rc.locator(".row-date.due-today").inner_text().strip() == f"{int(D(0)[5:7])}/{int(D(0)[8:])}", rc.locator(".act").inner_text())
+    check("R2-29: phone rows have no ↑ ● ↓; a green date (M/D) next to ⋮ instead", rc.locator(".qbtn").count() == 0 and rc.locator(".row-date.due-today .row-md").inner_text().strip() == f"{int(D(0)[5:7])}/{int(D(0)[8:])}", rc.locator(".act").inner_text())
     check("undated tasks are hidden", names["U"] not in titles())
 
     # expand Overdue: most recent first
@@ -1216,7 +1216,7 @@ def test_today(browser):
     row(page, names["C"]).locator(".row-date").click(); page.wait_for_selector("#modal .sh-opt")
     date_choice(page, "1 day later"); page.wait_for_timeout(400)
     check("↑: due moves one day later (tomorrow) in the file", f"due: {D(1)}" in ftxt(names["C"]), ftxt(names["C"])[:200])
-    check("↑: row moves into Upcoming; Today shows the empty hint", page.locator(".group-head").nth(1).inner_text().strip().lower() == "today · 0" and page.locator(".empty-hint", has_text="Nothing due today").count() == 1)
+    check("↑: row moves into Upcoming; Today shows the empty hint", page.locator(".group-head").nth(1).inner_text().strip().lower() == "today · 0" and page.locator(".empty-hint", has_text="Nothing for today").count() == 1)
     check("Undo bar offered", page.locator("#undo.on").count() == 1 and names["C"] in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
     page.click("#undo-btn"); page.wait_for_timeout(250)
     check("Undo puts it back on today", fm(names["C"], "due") == D(0) and f"due: {D(0)}" in ftxt(names["C"]))
@@ -1263,10 +1263,10 @@ def test_today(browser):
     page.evaluate("() => { document.documentElement.style.setProperty('--z', '1.25'); __todo.render(); }")
     first = page.evaluate("__todo.S.lists[0]")
     check("chips show in the Today view: first list + Today", page.locator("#qa-list").is_visible() and page.inner_text("#qa-list").startswith(first) and page.inner_text("#qa-date").startswith("Today"), (page.inner_text("#qa-list"), page.inner_text("#qa-date")))
-    newt = lambda ti: page.evaluate("ti => { const t = __todo.all().find(x => x.title === ti); return t ? [t.list, t.due, t.isNew ? null : __todo.S.store.files.get(t.file).text] : null; }", ti)
+    newt = lambda ti: page.evaluate("ti => { const t = __todo.all().find(x => x.title === ti); return t ? [t.list, (t.remind || []).join(), t.isNew ? null : __todo.S.store.files.get(t.file).text] : null; }", ti)
     page.fill("#qa", "QA today task"); page.press("#qa", "Enter"); page.wait_for_timeout(250)
     r = newt("QA today task")
-    check("quick-add in Today: first list, due today, shown under Today", r and r[0] == first and r[1] == D(0) and f"due: {D(0)}" in r[2] and row(page, "QA today task").count() == 1, r)
+    check("quick-add in Today: first list, a remind date (no due) today, shown under Today", r and r[0] == first and r[1] == D(0) and f"remind: {D(0)}\n" in r[2] and "\ndue:" not in r[2] and row(page, "QA today task").count() == 1, r)
     other = page.evaluate("__todo.S.lists[1]")
     page.click("#qa-list"); page.locator("#modal .pick .go", has_text=other).first.click(); page.wait_for_timeout(100)
     page.click("#qa-date"); page.locator("#modal .pick .go", has_text="Tomorrow").click(); page.wait_for_timeout(100)
@@ -1279,7 +1279,7 @@ def test_today(browser):
     page.click("#qa-date"); page.locator("#modal .pick .go", has_text="No date").click(); page.wait_for_timeout(100)
     page.fill("#qa", "QA undated task"); page.press("#qa", "Enter"); page.wait_for_timeout(250)
     r = newt("QA undated task")
-    check("No date: saved without due:, toast says so", r and r[1] == "" and "\ndue:" not in r[2] and "no date" in page.inner_text("#toast"), (r, page.inner_text("#toast")))
+    check("No date: saved without due:, toast says so", r and r[1] == "" and "\ndue:" not in r[2] and "\nremind:" not in r[2] and "no date" in page.inner_text("#toast"), (r, page.inner_text("#toast")))
     page.click("#qa-date"); page.fill("#qa-pick", D(4)); page.locator("#modal [data-a=set]").click(); page.wait_for_timeout(100)
     check("Pick a date… sets the chip", page.inner_text("#qa-date") != "Tmrw" and page.evaluate("__todo.QA.date") == D(4))
     page.screenshot(path=str(SHOTS / "28-phone-today-quickadd.png"))
@@ -2497,16 +2497,16 @@ def test_format_check(browser):
     cfg = lambda f: '{\n  "format": %d,\n  "folders": []\n}\n' % f
     od_init = lambda **kv: TEST_AUTH + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 300, "todo.everSignedIn": True, "todo.list": "", **kv})
     ready = "__todo.S.store && __todo.S.store.ready === true"
-    # format 4 (and 5, R2-22): normal
+    # format 4 (and 5, R2-22; 6, R3-1): normal
     fg = FakeGraph(FOLDER, {"a.md": fm("t-a", "Alpha"), "_todo.json": cfg(4)})
     ctx, page, errors = new_page(browser, phone=True, init=od_init())
     fg.install(page); page.goto(APP); page.wait_for_selector(".row"); page.wait_for_function(ready)
     check("format 4 folder: no read-only bar, quick-add on", not page.is_visible("#ro-bar") and page.is_enabled("#qa"))
     # another device's newer build updates the folder mid-session → read-only from the next check
-    fg.ext_edit("_todo.json", cfg(5)); page.wait_for_timeout(1200)
-    check("…the folder becomes format 5 elsewhere (reminders, R2-22): still normal", not page.is_visible("#ro-bar") and page.is_enabled("#qa"))
-    fg.ext_edit("_todo.json", cfg(6)); page.wait_for_selector("#ro-bar:not([hidden])", timeout=5000)
-    check("…the folder becomes format 6 elsewhere: the read-only bar appears on the next check", "data format 6" in page.inner_text("#ro-text") and page.is_disabled("#qa"), page.inner_text("#ro-text"))
+    fg.ext_edit("_todo.json", cfg(6)); page.wait_for_timeout(1200)
+    check("…the folder becomes format 6 elsewhere (reminder kinds, R3-1): still normal", not page.is_visible("#ro-bar") and page.is_enabled("#qa"))
+    fg.ext_edit("_todo.json", cfg(7)); page.wait_for_selector("#ro-bar:not([hidden])", timeout=5000)
+    check("…the folder becomes format 7 elsewhere: the read-only bar appears on the next check", "data format 7" in page.inner_text("#ro-text") and page.is_disabled("#qa"), page.inner_text("#ro-text"))
     before = fg.files()["a.md"]
     row(page, "Alpha").locator(".ck").click(); page.wait_for_timeout(600)
     if page.locator("#modal [data-a=one]").count(): page.click("#modal [data-a=one]"); page.wait_for_timeout(600)
@@ -2515,16 +2515,16 @@ def test_format_check(browser):
     row(page, "Alpha").locator(".row-more").click(); page.locator("#pop button", has_text="Delete").click(); page.click("#modal [data-a=ok]"); page.wait_for_timeout(600)
     check("…a delete is refused too: the file stays, nothing written to .trash", "a.md" in fg.files() and not fg.trash())
     r = page.evaluate("async () => { __todo.S.lists.push('Sneaky'); try { await __todo.saveConfig(); return 'saved'; } catch (e) { return e.constructor.name; } }"); page.wait_for_timeout(300)
-    check("…and _todo.json is never rewritten with the older format (the write is refused)", '"format": 6' in fg.files()["_todo.json"] and "Sneaky" not in fg.files()["_todo.json"], (r, fg.files()["_todo.json"]))
+    check("…and _todo.json is never rewritten with the older format (the write is refused)", '"format": 7' in fg.files()["_todo.json"] and "Sneaky" not in fg.files()["_todo.json"], (r, fg.files()["_todo.json"]))
     r = page.evaluate("async () => { try { await __todo.S.store.createFolder('Sneaky'); return 'made'; } catch (e) { return e.constructor.name; } }")
     check("…folder changes are refused too (create folder)", r == "ReadOnlyError" and "Sneaky" not in fg.folders(), r)
     check("format check (OneDrive): never wrote without If-Match", not fg.violations, fg.violations[:3])
     ctx.close()
-    # opened fresh on a format-6 folder (the device copy is per context, so this is a cold start)
-    fg = FakeGraph(FOLDER, {"a.md": fm("t-a", "Alpha"), "_todo.json": cfg(6)})
+    # opened fresh on a format-7 folder (the device copy is per context, so this is a cold start)
+    fg = FakeGraph(FOLDER, {"a.md": fm("t-a", "Alpha"), "_todo.json": cfg(7)})
     ctx, page, errors2 = new_page(browser, phone=False, init=od_init())
     fg.install(page); page.goto(APP); page.wait_for_selector(".row"); page.wait_for_function(ready)
-    check("opening a format-6 folder: read-only bar with a Reload button, tasks still shown", page.is_visible("#ro-bar") and page.is_visible("#ro-reload") and row(page, "Alpha").count() == 1)
+    check("opening a format-7 folder: read-only bar with a Reload button, tasks still shown", page.is_visible("#ro-bar") and page.is_visible("#ro-reload") and row(page, "Alpha").count() == 1)
     check("…quick-add is off", page.is_disabled("#qa"))
     check("…the Diagnostics log says why", "read-only" in page.evaluate("localStorage.getItem('todo.deviceLog') || ''"))
     ctx.close()
@@ -3027,7 +3027,7 @@ def test_r226_list_view(browser):
     page.evaluate(f"async () => {{ const t = __todo.get('{t3}'); t.status = 'open'; t.completed = ''; t.due = '{D(400)}'; await __todo.saveTask(t); __todo.S.showDone = false; __todo.TODAY_OPEN.later = true; __todo.render(); }}")
     check("R2-29: another year's date shows the year", row(page, "Sort three").locator(".row-date").inner_text().strip() == md(D(400)) and md(D(400)).count("/") == 2, row(page, "Sort three").locator(".row-date").inner_text())
     page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = 'Home'; __todo.render(); }")
-    check("R2-29: no due date → a calendar icon", row(page, "A deliberately long").locator(".row-date.due-nodue svg").count() == 1)
+    check("R3-4: no date → a grey bell (its date sets a remind date)", row(page, "A deliberately long").locator(".row-date.due-nodue svg").count() == 1)
     # only the due: line changes (CRLF, unknown keys, a comment, quoting kept)
     crlf = "---\r\nid: t-crlf\r\ntitle: 'Odd: file'\r\nstatus: open\r\ncollections: ['1', \"two words\"]   # keep me\r\norder: 2\r\ndue: " + D(0) + "\r\nmystery: [a, b]\r\n---\r\nBody line\r\n- [ ] item\r\n"
     page.evaluate("async t => { await __todo.S.store.create('Home/crlf.md', t); await __todo.poll(true); __todo.render(); }", crlf); page.wait_for_timeout(300)
@@ -3614,8 +3614,8 @@ def test_r222_reminders(browser):
     check("Save writes remind as a sorted flow list plus remind_text", f"remind: [{tmr} 07:15, {tmr} 09:00]\nremind_text: Milk, the big one\n" in txt, txt)
     cfg = json.loads(page.evaluate("() => __fget('_todo.json').text"))
     check("…and _todo.json moves to format 5 with the first reminder (folders kept)", cfg.get("format") == 5 and cfg.get("folders") == ["Home", "Rental", "School"], cfg)
-    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
-    check("🔔 on the row, tooltip = the next time", ic.count() == 1 and "rmd-past" not in (ic.get_attribute("class") or "") and "07:15" in (ic.get_attribute("title") or ""), ic.get_attribute("title") if ic.count() else None)
+    row(page, "Call insurance agent about renewal").locator(".row-date").click(); page.wait_for_selector("#modal .dp-list"); items = page.locator("#modal .dp-date").all_inner_texts()
+    check("the date popup lists both times", any("7:15 AM" in x for x in items) and any("9:00 AM" in x for x in items), items); page.click("#modal [data-a=cancel]")
     page.screenshot(path=str(SHOTS / "40-phone-reminder-bell.png"))
     row(page, "Call insurance agent about renewal").locator(".ttl").click(); page.wait_for_selector("#drawer.open")
     page.wait_for_timeout(200)
@@ -3625,7 +3625,7 @@ def test_r222_reminders(browser):
     page.click("#d-saveclose"); page.wait_for_timeout(400)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
     check("removing every entry removes the key (and an emptied text)", "remind" not in txt, txt)
-    check("…no 🔔 any more", row(page, "Call insurance agent about renewal").locator(".rmd-ico").count() == 0)
+    check("…no bell date any more", row(page, "Call insurance agent about renewal").locator(".row-date[data-k=remind]:not(.due-nodue)").count() == 0)
     cfg = json.loads(page.evaluate("() => __fget('_todo.json').text"))
     check("…the folder stays at format 5 (never goes down)", cfg.get("format") == 5)
 
@@ -3671,45 +3671,31 @@ def test_r222_reminders(browser):
     check("✕ closes the popup without doing anything (file unchanged, no popup again on the next check)",
           page.locator("#modal .rmd-pop-text").count() == 0 and page.evaluate("() => __fget('call-insurance-agent.md').text") == before
           and (page.evaluate("() => __todo.remindTick()") or True) and page.wait_for_timeout(300) is None and page.locator("#modal .rmd-pop-text").count() == 0)
-    # Geoff's test (2026-12-21): the bell was drawn while the reminder was still ahead; its time passes, the popup's X
-    # closes it, and the bell must go grey without anything else redrawing the list
-    soon = page.evaluate("() => { const d = new Date(Date.now() + 2 * 60000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }")
-    set_remind("Call insurance agent about renewal", [soon], "")
-    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
-    was_ahead = ic.count() == 1 and "rmd-past" not in (ic.get_attribute("class") or "")
-    page.evaluate("() => { window.__realNow = Date.now; const r = Date.now; Date.now = () => r.call(Date) + 5 * 60000; }")
-    page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
-    page.click("#modal .rmd-pop-x"); page.wait_for_timeout(300)
-    page.evaluate("() => __todo.remindTick()"); page.wait_for_timeout(300)
-    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
-    check("a bell drawn before its time goes grey once the time passes (X on the popup, no other redraw)",
-          was_ahead and ic.count() == 1 and "rmd-past" in (ic.get_attribute("class") or ""))
-    page.evaluate("() => { Date.now = window.__realNow; }")
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     page.click("#modal [data-a=open]"); page.wait_for_timeout(300)
     check("Open task opens the editor and leaves the reminder", page.is_visible("#drawer.open") and past in page.evaluate("() => __fget('call-insurance-agent.md').text"))
     page.click("#d-close"); page.wait_for_timeout(200)
-    ic = row(page, "Call insurance agent about renewal").locator(".rmd-ico")
-    check("an answered-later reminder: 🔔 greyed on the row", ic.count() == 1 and "rmd-past" in (ic.get_attribute("class") or ""))
-    ic.click(); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
-    check("…tap it to answer it", page.inner_text("#modal .rmd-pop-text") == "Call insurance agent about renewal")
+    row(page, "Call insurance agent about renewal").locator(".row-date[data-k=remind]").click(); page.wait_for_selector("#modal .dp-ans", timeout=3000)
+    check("an answered-later reminder: the date popup offers Answer…", page.locator("#modal .dp-ans").count() == 1)
+    page.click("#modal .dp-ans"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
+    check("…which opens the reminder again", page.inner_text("#modal .rmd-pop-text") == "Call insurance agent about renewal")
     page.click("#modal [data-a=dismiss]"); page.wait_for_timeout(300)
     # done / archived never ring
     set_remind("Call insurance agent about renewal", [past], "")
     page.evaluate("async () => { const t = __todo.all().find(x => x.title === 'Call insurance agent about renewal'); t.status = 'done'; t.completed = '2026-11-14'; await __todo.saveTask(t); __todo.render(); localStorage.removeItem('todo.remindSeen'); await __todo.remindTick(); }")
     page.wait_for_timeout(300)
-    check("a done task never rings (and shows no 🔔)", page.locator("#modal .rmd-pop-text").count() == 0 and row(page, "Call insurance agent about renewal").locator(".rmd-ico").count() == 0)
+    check("a done task never rings", page.locator("#modal .rmd-pop-text").count() == 0)
     page.evaluate("async () => { const t = __todo.all().find(x => x.title === 'Call insurance agent about renewal'); t.status = 'open'; t.completed = ''; t.remind = []; await __todo.saveTask(t); __todo.render(); }")
     page.evaluate("async () => { const t = __todo.all().find(x => x.title === 'Call insurance agent about renewal'); t.status = 'open'; t.completed = ''; t.remind = ['2020-01-01 08:00']; await __todo.saveTask(t); __todo.render(); localStorage.removeItem('todo.remindSeen'); await __todo.remindTick(); }")
     page.wait_for_timeout(300)
-    check("a reminder more than a day old doesn't pop up late (greyed 🔔 only; HTA Alarms: the same limit)", page.locator("#modal .rmd-pop-text").count() == 0
-          and "rmd-past" in (row(page, "Call insurance agent about renewal").locator(".rmd-ico").get_attribute("class") or ""))
+    check("a reminder more than a day old doesn't pop up late (a red date only; HTA Alarms: the same limit)", page.locator("#modal .rmd-pop-text").count() == 0
+          and "due-over" in row(page, "Call insurance agent about renewal").locator(".row-date[data-k=remind]").get_attribute("class"))
 
     # review fix: a reminder answered while its task is open with unsaved edits never comes back through Save → Overwrite
     page.evaluate("() => { const m = document.querySelector('#modal [data-a=dismiss]'); if (m) m.click(); }"); page.wait_for_timeout(300)
     set_remind("Call insurance agent about renewal", [past], "")
-    row(page, "Call insurance agent about renewal").locator(".ttl").click(position={"x": 4, "y": 4})   # the left edge: not the 🔔
+    row(page, "Call insurance agent about renewal").locator(".ttl").click(position={"x": 4, "y": 4})
     page.wait_for_selector("#drawer.open")
     check("(setup) the editor shows the reminder", page.locator("#rmd-list .rmd-in").count() == 1)
     page.fill("#f-title", "Call insurance agent about renewal (edited)")
@@ -3874,8 +3860,8 @@ def test_r31_rules(browser):
     r3_undo(page)
     check("…Undo brings both back, byte for byte", fg.files()["one.md"] == files["one.md"], fg.files()["one.md"])
     n0 = puts()
-    page.evaluate("() => { const t = __todo.get('t-one'); __todo.bumpDue(t, 1); __todo.bumpDue(t, 1); }"); page.wait_for_timeout(1300)
-    check("PC arrows: quick taps rebuild from the rule and are one write", r3_line(fg, "one.md", "remind") == "[2026-12-27, 2026-12-31 12:00 due-2@12:00]" and r3_line(fg, "one.md", "due") == "2027-01-02" and puts() - n0 == 1, fg.files()["one.md"])
+    page.evaluate("() => { const t = __todo.get('t-one'); __todo.bumpDate(t, 1); __todo.bumpDate(t, 1); }"); page.wait_for_timeout(1300)
+    check("PC arrows move the main date (here the reminder on Dec 27): quick taps are one write", r3_line(fg, "one.md", "remind") == "[2026-12-29, 2026-12-29 12:00 due-2@12:00]" and r3_line(fg, "one.md", "due") == "2026-12-31" and puts() - n0 == 1, fg.files()["one.md"])
     r3_undo(page)
     check("…Undo", fg.files()["one.md"] == files["one.md"], fg.files()["one.md"])
     due("t-one", "2026-12-26")
@@ -4056,6 +4042,122 @@ def test_r33_picker(browser):
         ctx.close()
 
 
+
+R34_TABLE = [  # remind, due, on the phone (kind, date, colour class, red !), section — the spec's table, today = Dec 25
+    ("[2026-12-20, 2026-12-23]", "", ("remind", "12/23", "due-over", False), "Overdue"),
+    ("[2026-12-23, 2026-12-28]", "", ("remind", "12/23", "due-over", False), "Overdue"),
+    ("[2026-12-23, 2026-12-25, 2026-12-28]", "", ("remind", "12/25", "due-today", False), "Today"),
+    ("[2026-12-28, 2027-01-02]", "", ("remind", "12/28", "due-later", False), "Upcoming"),
+    ("2026-12-28", "2027-01-05", ("remind", "12/28", "due-later", False), "Upcoming"),
+    ("2026-12-28", "2026-12-26", ("due", "12/26", "due-later", False), "Upcoming"),
+    ("2026-12-23", "2026-12-25", ("due", "12/25", "due-today", True), "Today"),
+    ("2026-12-28", "2026-12-25", ("due", "12/25", "due-today", True), "Today"),
+    ("2026-12-25", "2026-12-23", ("due", "12/23", "due-over", False), "Overdue"),
+    ("2026-12-20", "2026-12-23", ("due", "12/23", "due-over", False), "Overdue"),
+    ("2026-12-28", "2026-12-28", ("due", "12/28", "due-later", False), "Upcoming"),      # a tie: the due date
+    ("2026-12-25 08:00", "", ("remind", "12/25", "due-today", False), "Today"),          # its time has passed: still today
+]
+
+
+def test_r34_dates(browser):
+    print("\n[34] R3-4: the main date, both dates on the PC, the date popup, conflict copies once, midnight")
+    dates = """id => [...document.querySelectorAll(`.row[data-id="${id}"] .row-date`)].map(b => [b.dataset.k, b.querySelector('.row-md')?.textContent || b.textContent.trim(),
+        [...b.classList].find(c => c.startsWith('due-')), !!b.querySelector('.row-duenow')])"""
+    section = """id => { let el = document.querySelector(`.row[data-id="${id}"]`); while (el && !el.classList.contains('group-head')) el = el.previousElementSibling; return el ? el.textContent.replace(/[▾▸]/, '').trim() : null; }"""
+    ids = "() => [...document.querySelectorAll('#rows .row[data-id]')].map(r => r.dataset.id)"
+    files = {f"t{n}.md": r3_fm(f"t-{n}", f"Row {n}", (f"due: {d}\n" if d else "") + f"remind: {r}\n", order=n) for n, (r, d, _, _) in enumerate(R34_TABLE)}
+    files["none.md"] = r3_fm("t-none", "Undated", order=50)
+    for phone in (True, False):
+        who = "phone" if phone else "PC"
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone, view="due")
+        page.evaluate("() => { __todo.TODAY_OPEN.up = __todo.TODAY_OPEN.later = __todo.TODAY_OPEN.over = true; __todo.render(); }")
+        for n, (r, d, shown, sec) in enumerate(R34_TABLE):
+            got, where = page.evaluate(dates, f"t-{n}"), page.evaluate(section, f"t-{n}") or ""
+            ok = (len(got) == 1 and tuple(got[0]) == shown) if phone else (len(got) == (2 if d else 1) and list(shown) in got and (not d or [g[0] for g in got] == ["remind", "due"]))
+            check(f"{who}: remind {r}, due {d or '–'} → {shown[1]} under {sec}", ok and where.lower().startswith(("upcoming", "later") if sec == "Upcoming" else sec.lower()), (got, where))
+        got = page.evaluate(ids)
+        check(f"{who}: every dated task once, the undated one not", sorted(got) == sorted(f"t-{n}" for n in range(len(R34_TABLE))), got)
+        check(f"{who}: the overdue badge counts them all", page.evaluate("__todo.overdueCount()") == 4)
+        check(f"{who}: the day backgrounds follow the main date", page.evaluate("""() => { const bg = i => getComputedStyle(document.querySelector(`.row[data-id="t-${i}"]`)).backgroundColor; return bg(2) === bg(6) && bg(3) === bg(4); }"""))
+        page.screenshot(path=str(SHOTS / f"51-{'phone' if phone else 'pc'}-r34-today.png"))
+        page.evaluate("() => { __todo.S.view = 'list'; localStorage.setItem('todo.sort|folder:', JSON.stringify('date')); __todo.render(); }")
+        page.locator('.lv-sw button', has_text="Date").click(); page.wait_for_timeout(150)
+        order = page.evaluate(ids)
+        md = [page.evaluate("id => __todo.mainDate(__todo.get(id), '2026-12-25').d", i) for i in order]
+        check(f"{who}: Date sort = main date, the undated one last", md[:-1] == sorted(md[:-1]) and order[-1] == "t-none", list(zip(order, md)))
+        check(f"{who}: opening and drawing wrote nothing", all(fg.files()[k] == v for k, v in files.items()))
+        page.screenshot(path=str(SHOTS / f"52-{'phone' if phone else 'pc'}-r34-list.png"))
+        check(f"{who}: no page errors", not errors, errors[:3]); ctx.close()
+
+    # --- the popup, arrows, undated rows (PC) ---
+    F = {"rel.md": r3_fm("t-rel", "Relative", "due: 2027-01-05\nremind: [2026-12-27 09:00, 2027-01-03 12:00 due-2@12:00]\n"),
+         "un.md": r3_fm("t-un", "Undated", order=2), "past.md": r3_fm("t-past", "Old ones", "remind: [2026-12-20, 2026-12-23, 2026-12-28]\n", order=3),
+         "same.md": r3_fm("t-same", "Two that day", "remind: [2026-12-27 09:00, 2026-12-27 17:00 silent]\n", order=4)}
+    ctx, page, errors, fg = r3_open(browser, F)
+    dbtn = lambda i, k: page.locator(f'.row[data-id="{i}"] .row-date[data-k={k}]')
+    dbtn("t-rel", "remind").click(); page.wait_for_selector("#modal .dp-list")
+    items = page.locator("#modal .dp-date").all_inner_texts()
+    check("the popup lists all the task's dates; the tapped one is picked", len(items) == 4 and "Dec 27" in items[0] and "2 days before due" in items[1] and "Jan 5" in items[3] and page.locator("#modal .dp-on").inner_text() == items[0], items)
+    page.screenshot(path=str(SHOTS / "53-pc-r34-date-popup.png"))
+    page.locator("#modal .dp-date").nth(1).click(); check("a relative one says it moves for this occurrence only", "this occurrence only" in page.inner_text("#modal"))
+    date_choice(page, "1 day later"); page.wait_for_timeout(500)
+    check("…its date moves, time and rule stay", r3_line(fg, "rel.md", "remind") == "[2026-12-27 09:00, 2027-01-04 12:00 due-2@12:00]", fg.files()["rel.md"])
+    check("the Undo message names the date", "Remind date → Jan 4" in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
+    r3_undo(page); check("…Undo: the same bytes", fg.files()["rel.md"] == F["rel.md"], fg.files()["rel.md"])
+    dbtn("t-rel", "due").click(); check("tapping the due date picks it", "Due" in page.locator("#modal .dp-on").inner_text())
+    date_choice(page, "1 day later"); page.wait_for_timeout(500)
+    check("…due moves and the relative one follows, the fixed one stays", r3_line(fg, "rel.md", "due") == "2027-01-06" and r3_line(fg, "rel.md", "remind") == "[2026-12-27 09:00, 2027-01-04 12:00 due-2@12:00]" and "Due date → Jan 6" in page.inner_text("#undo-msg"), fg.files()["rel.md"])
+    r3_undo(page)
+    dbtn("t-un", "remind").click(); date_choice(page, "Tomorrow"); page.wait_for_timeout(500)
+    check("an undated row's date sets a remind date, not a due date", r3_line(fg, "un.md", "remind") == "2026-12-26" and r3_line(fg, "un.md", "due") == "", fg.files()["un.md"])
+    r3_undo(page); check("…Undo removes the line again", fg.files()["un.md"] == F["un.md"])
+    page.evaluate("async () => { const t = __todo.get('t-past'); t.title = 'Old ones, renamed'; await __todo.saveTask(t); }"); page.wait_for_timeout(200)
+    check("any save tidies the older remind dates", r3_line(fg, "past.md", "remind") == "[2026-12-23, 2026-12-28]", fg.files()["past.md"])
+    arr = page.locator('.row[data-id="t-same"]')
+    arr.locator("[data-act=q-up]").click(); arr.locator("[data-act=q-up]").click(); page.wait_for_timeout(1300)
+    check("PC arrows move the main date: every reminder that day, times kept", r3_line(fg, "same.md", "remind") == "[2026-12-29 09:00, 2026-12-29 17:00 silent]", fg.files()["same.md"])
+    r3_undo(page); arr.locator("[data-act=q-dot]").click(); page.wait_for_timeout(500)
+    check("● moves it to today; a time already past becomes a date only", r3_line(fg, "same.md", "remind") == "[2026-12-25, 2026-12-25 17:00 silent]", fg.files()["same.md"])
+    r3_undo(page)
+    b = dbtn("t-rel", "due").bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 40, steps=4); bub = page.inner_text("#lv-bubble"); page.mouse.up(); page.wait_for_timeout(500)
+    check("dragging a date moves the date touched", bub.startswith("Due") and r3_line(fg, "rel.md", "due") == "2027-01-06", (bub, fg.files()["rel.md"]))
+    check("no page errors", not errors, errors[:3]); check("If-Match on every write", not fg.violations, fg.violations[:2]); ctx.close()
+
+    # --- two files, one id ---
+    G = {"gate.md": r3_fm("t-g", "Fix gate", "due: 2026-12-25\nremind: [2026-12-23, 2026-12-28]\n", "Mine\n"),
+         "gate-HOMEPC.md": r3_fm("t-g", "Fix gate latch", "due: 2026-12-27\n", "Theirs\n"), "sub.md": r3_fm("t-sub", "A subtask", "parent: t-g\n"),
+         "other.md": r3_fm("t-o", "Other", "remind: 2026-12-25\n", order=2)}
+    for phone in (True, False):
+        ctx, page, errors, fg = r3_open(browser, G, phone=phone); who = "phone" if phone else "PC"
+        page.evaluate("() => { __todo.S.expanded.add('t-g'); __todo.TODAY_OPEN.up = __todo.TODAY_OPEN.later = __todo.TODAY_OPEN.over = true; __todo.render(); }")
+        seen = {}
+        for name, js in {"folder": "S.view = 'list'", "today": "S.view = 'due'", "search": "S.q = 'latch'", "search 2": "S.q = 'gate'", "filter": "S.q = ''"}.items():
+            page.evaluate(f"() => {{ __todo.{js}; __todo.render(); }}"); seen[name] = page.evaluate(ids)
+        check(f"{who}: no id twice in any view, search included; a search for the hidden copy finds the row", all(len(v) == len(set(v)) and not any("~" in i for i in v) and "t-g" in v for v in seen.values()), seen)
+        page.evaluate("() => { __todo.S.view = 'list'; __todo.render(); }")
+        dup = page.locator('.row[data-id="t-g"] .row-dup')
+        check(f"{who}: one row with ⚠ 2 copies; nothing written", dup.count() == 1 and "2 copies" in dup.inner_text() and fg.files()["gate.md"] == G["gate.md"], page.inner_text("#rows"))
+        dup.click(); page.wait_for_selector("#modal .cf-diff"); txt = page.inner_text("#modal")
+        page.screenshot(path=str(SHOTS / f"54-{'phone' if phone else 'pc'}-r34-copies.png"))
+        check(f"{who}: tapping it compares the two", "gate.md" in txt and "gate-HOMEPC.md" in txt and "Fix gate latch" in txt and "Fix gate" in txt, txt)
+        page.click("#modal [data-a=b]" if phone else "#modal [data-a=a]"); page.wait_for_timeout(700)
+        keep, lose = ("gate-HOMEPC.md", "gate.md") if phone else ("gate.md", "gate-HOMEPC.md")
+        fs = fg.files()
+        check(f"{who}: the kept file is untouched, the other is in .trash", fs.get(keep) == G[keep] and lose not in fs and any(k.startswith(".trash/") and v == G[lose] for k, v in fs.items()), sorted(fs))
+        check(f"{who}: one row, no ⚠, the subtask still under it", page.locator(".row-dup").count() == 0 and page.evaluate("() => [__todo.get('t-g').file, __todo.all().filter(t => t.dupOf).length]") == [keep, 0] and "t-sub" in page.evaluate(ids), page.evaluate(ids))
+        check(f"{who}: no page errors", not errors, errors[:3]); ctx.close()
+
+    # --- midnight ---
+    M = {"a.md": r3_fm("t-a", "Tomorrow's", "remind: [2026-12-24, 2026-12-26]\n"), "b.md": r3_fm("t-b", "Due tomorrow", "due: 2026-12-26\nremind: 2026-12-25\n", order=2)}
+    ctx, page, errors, fg = r3_open(browser, M, now="2026-12-25T23:58:00", view="due")
+    seq = max(it["seq"] for it in fg.live()); before = page.evaluate(section, "t-b")
+    page.evaluate("() => { __shift(5 * 60000); __todo.newDayCheck(); }"); page.wait_for_timeout(300)
+    check("midnight: the list redraws with the new day", before.lower().startswith("today") and page.evaluate(section, "t-a").lower().startswith("today") and page.evaluate(dates, "t-b")[-1] == ["due", "12/26", "due-today", True], (before, page.evaluate(section, "t-a"), page.evaluate(dates, "t-b")))
+    check("…and writes nothing", max(it["seq"] for it in fg.live()) == seq and fg.files()["a.md"] == M["a.md"])
+    check("midnight: no page errors", not errors, errors[:3]); ctx.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -4065,7 +4167,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:
