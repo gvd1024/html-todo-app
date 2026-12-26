@@ -50,7 +50,8 @@ object Look {
     val BG = Color(0x161b22); val CARD = Color(0x222a34); val LINE = Color(0x39434f); val TEXT = Color(0xe6edf3); val MUTED = Color(0x8b97a6)
     val BLUE = Color(0x2f6fe4); val WARN = Color(0xf5b545); val RED = Color(0xff6b6b); val GREEN = Color(0x3ecf8e)
     private val family = if (Windows.isWindows) "Segoe UI" else Font.SANS_SERIF
-    fun font(size: Int, bold: Boolean = false) = Font(family, if (bold) Font.BOLD else Font.PLAIN, size)
+    /** Through StyleContext: this way Java falls back to other fonts for what Segoe UI lacks (symbols, emoji, other scripts in a title). */
+    fun font(size: Int, bold: Boolean = false): Font = javax.swing.text.StyleContext.getDefaultStyleContext().getFont(family, if (bold) Font.BOLD else Font.PLAIN, size)
 
     /** Wrapping text that isn't HTML: a task's title is shown exactly as it is. */
     fun text(s: String, size: Int = 14, color: Color = TEXT, bold: Boolean = false): JTextArea = object : JTextArea(s) {
@@ -129,14 +130,14 @@ class PopupWindow(private val app: App?) {
 
     private fun draw(q: List<Engine.Popup>) {
         col.removeAll()
-        col.add(Look.text("⏰ HTA reminder" + if (q.size > 1) "s (${q.size})" else "", 13, Look.MUTED))
+        col.add(Look.text("HTA reminder" + if (q.size > 1) "s (${q.size})" else "", 13, Look.MUTED))
         for (r in q) {
             col.add(Look.gap(10)); col.add(Look.text(r.text, 24, bold = true)); if (r.title != r.text) col.add(Look.text(r.title, 14, Look.MUTED))
             val sub = listOfNotNull(r.entry.ifEmpty { null }?.let { Look.nice(it) }, if (r.waiting.late) "late" else null, if (r.waiting.silent) "silent" else null).joinToString(" · ")
             if (sub.isNotEmpty()) col.add(Look.text(sub, 14, if (r.waiting.late) Look.WARN else Look.MUTED)); col.add(Look.gap(8))
             fun b(label: String, kind: String) = Look.button(label) { app?.answer(r.key, kind) }
             col.add(Look.grid(listOfNotNull(
-                Look.button("✓ Done", primary = true) { app?.done(r.key) }, b("Dismiss", "dismiss"), b("Snooze 10 min", "10m"), b("Snooze 1 hour", "1h"), b("Tomorrow", "tomorrow"),
+                Look.button("Done", primary = true) { app?.done(r.key) }, b("Dismiss", "dismiss"), b("Snooze 10 min", "10m"), b("Snooze 1 hour", "1h"), b("Tomorrow", "tomorrow"),
                 Look.button("Snooze until…") { Pick.time(frame)?.let { app?.answer(r.key, "at", it) } }, Look.button("Reschedule…") { Pick.dateTime(frame, r.entry)?.let { app?.answer(r.key, "at", it) } },
                 if (r.waiting.silent) null else Look.button(if (r.waiting.muted) "Muted" else "Mute", enabled = !r.waiting.muted) { app?.mute(listOf(r.key)) })))
         }
@@ -188,7 +189,7 @@ class StatusWindow(private val app: App?) {
         col.add(Look.text("HTA Alarms", 24, bold = true)); line("Pops up and speaks your HTA reminders on this PC, also when HTA is closed. ${version()}", Look.MUTED)
         head("Task folder"); line(s.folder.ifEmpty { "None yet" }); if (s.error.isNotEmpty()) line(s.error, Look.RED)
         if (s.format > io.github.gvd1024.htaalarms.core.Config.KNOWN_FORMAT) line("This folder was updated by a newer HTA (format ${s.format}). Reminders still ring, but the task files aren't changed. Update HTA Alarms.", Look.RED)
-        line("Last check: ${Look.nice(s.lastCheck)}" + if (s.ok) " ✓ (${s.tasks} tasks)" else "")
+        line("Last check: ${Look.nice(s.lastCheck)}" + if (s.ok) " (${s.tasks} tasks)" else "")
         if (voiceProblem.isNotEmpty()) line(voiceProblem, Look.RED)
         col.add(Look.gap(8)); col.add(Look.grid(listOf(Look.button("Check now") { app?.checkNow() }, Look.button("Test alarm in 1 min") { app?.testAlarm(); note("A test reminder pops up in about a minute.") }, Look.button("Settings…") { settings() }, Look.button("Unanswered popup", enabled = s.popups.isNotEmpty()) { app?.openPopups() })))
         if (s.unanswered.isNotEmpty()) { head("Not answered"); for (r in s.unanswered) row(r, Look.WARN) }
@@ -230,7 +231,7 @@ class StatusWindow(private val app: App?) {
 object Screenshots {
     fun make(out: Path) = SwingUtilities.invokeAndWait {
         Files.createDirectories(out); val now = System.currentTimeMillis()
-        val q = listOf(Engine.Popup("a", "Take the bread out of the oven", "Bake bread", Remind.format(LocalDateTime.now()), false, Waiting(now)), Engine.Popup("b", "Water plants", "Water plants", Remind.format(LocalDateTime.now().minusHours(3)), true, Waiting(now, late = true, muted = true)))
+        val q = listOf(Engine.Popup("a", "Take the bread out of the oven ✓ 🍞 日本", "Bake bread", Remind.format(LocalDateTime.now()), false, Waiting(now)), Engine.Popup("b", "Water plants", "Water plants", Remind.format(LocalDateTime.now().minusHours(3)), true, Waiting(now, late = true, muted = true)))
         val p = PopupWindow(null); p.show(q, false); p.frame.addNotify(); p.place(); save(p.frame, out.resolve("popup.png"))
         val s = StatusWindow(null); s.frame.addNotify()
         s.draw(Engine.Status("C:\\Users\\you\\Tasks", true, "", now, 6, 42, listOf(Engine.Upcoming("c", "Call the vet", "Dog's check-up", Remind.format(LocalDateTime.now().plusDays(1)), now + 86_400_000, false, false, false)), listOf(Engine.Upcoming("b", "Water plants", "Water plants", Remind.format(LocalDateTime.now()), now - 10_000_000, false, false, true)), q)); save(s.frame, out.resolve("status.png"))
