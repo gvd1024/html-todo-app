@@ -7,7 +7,7 @@ Discussed items are recorded in private/feedback-ledger.json (local, git-ignored
     python tools/feedback_check.py ack KEY ...   # record items as discussed (their current text)
     python tools/feedback_check.py ack-all       # record every current item (baseline)
 
-Options: --folder PATH (default: the OneDrive task folder), --list NAME (default: Feedback).
+Options: --folder PATH (default: the OneDrive task folder), --list NAME (default: HTA Feedback).
 """
 import difflib, hashlib, json, sys
 from pathlib import Path
@@ -72,7 +72,7 @@ def collect(folder, listname):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
-    folder, listname = FOLDER, "Feedback"
+    folder, listname = FOLDER, "HTA Feedback"
     if "--folder" in args:
         i = args.index("--folder"); folder = Path(args[i + 1]); del args[i:i + 2]
     if "--list" in args:

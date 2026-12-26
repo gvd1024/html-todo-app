@@ -32,7 +32,7 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
-| R2-39 | Survive a renamed or moved task folder (HTA and HTA Alarms) | **Open** (2026-12-22) | A: remember the folder by its id in both apps; C (folder picker) with onboarding later |
+| R2-39 | Survive a renamed or moved task folder (HTA and HTA Alarms) | **Decided: A** (2026-12-25; built as R3-8) | A: remember the folder by its id in both apps; C (folder picker) with onboarding later |
 | R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Order in `_todo.json` (`today`), Today section only, fresh each day |
 | R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Earliest first, no date last |
 | R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Drag right = subtask, left = out a level |
@@ -2451,7 +2451,7 @@ Today the only safe procedure is: change the setting on every device first, then
 
 **R2-23 impact:** no task file or `_todo.json` change, no data format change. The remote connector of the plan should also remember the task folder by id; add that note to the plan when it's unparked.
 
-**Status:** **Open** (2026-12-22).
+**Status:** **Decided: A** (2026-12-25), built in round 3 as R3-8 (`round-3-spec.md`). C stays for later.
 
 ---
 
@@ -2587,6 +2587,7 @@ An automated tester agent tests the app and writes a report; a designer agent fi
 | 2026-10-20 | — | Round 2 opened with R2-1 (recurring tasks) and R2-2 (Today view), at Geoff's request | Discussing |
 
 ## Change history of this spec
+- 2026-12-25 — v71: R2-39 decided (A), moved to round 3 as R3-8.
 - 2026-12-22 — v70: R2-39 (survive a renamed or moved task folder, HTA and HTA Alarms) added as Open, with options A–D.
 - 2026-12-22 — v69: last changes (Details hides the Add subtask line, number-slide first step, Details button) built as 2026-12-22c; R2-26–R2-32 and R2-35–R2-38 released to `main`.
 - 2026-12-21 — v68: R2-35 to R2-38 and the PC-test follow-ups built (2026-12-22b, branch); "As built" notes.
