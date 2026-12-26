@@ -3920,7 +3920,7 @@ def test_r31_rules(browser):
     check("Recycle: no page errors, no violations", not errors and not fg.violations, (errors[:3], fg.violations[:2]))
     ctx.close()
     ctx, page, errors, fg = r3_open(browser, fam("weekly, keep copies"))
-    page.evaluate("() => __todo.toggleDone(__todo.get('t-rent'))"); page.wait_for_selector("#modal [data-a=one]"); page.click("#modal [data-a=one]"); page.wait_for_timeout(900)
+    page.evaluate("() => { __todo.toggleDone(__todo.get('t-rent')); }"); page.wait_for_selector("#modal [data-a=one]"); page.click("#modal [data-a=one]"); page.wait_for_timeout(900)
     names = sorted(n for n in fg.files() if n.endswith(".md"))
     new = {re.sub(r"-\d{8}.*", "", n): n for n in names if re.search(r"-\d{8}", n)}
     check("Copy: the completed original keeps no reminders (remind_text stays)", r3_line(fg, "rent.md", "status") == "done" and r3_line(fg, "rent.md", "remind") == "" and r3_line(fg, "rent.md", "remind_text") == "Pay", fg.files()["rent.md"])
