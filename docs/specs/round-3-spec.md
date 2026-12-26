@@ -26,10 +26,10 @@ Same as rounds 1 and 2:
 | R3-5 | Status button, and one Done everywhere | **Built** (branch) | Tap = done, save, close; hold = Active; same in the list |
 | R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
 | R3-7 | HTA Alarms for Windows | **Approved for build** | New app on the same Kotlin `core`; starts at sign-in |
-| R3-8 | Survive a renamed task folder (R2-39, option A) | **Approved for build** | Remember the folder by its id, in HTA and HTA Alarms |
-| R3-9 | Collapsible fields in the editor | **Approved for build** | Collapsed by default, with a one-line summary |
-| R3-10 | Small editor fixes | **Approved for build** | Larger notes font, checkbox alignment, toolbar toggles off |
-| R3-11 | Bug: gestures stop working until a restart | **Approved for build** (cause not confirmed) | Reproduce, self-reset, log |
+| R3-8 | Survive a renamed task folder (R2-39, option A) | **Built** (branch) | Remember the folder by its id, in HTA and HTA Alarms |
+| R3-9 | Collapsible fields in the editor | **Built** (branch) | Collapsed by default, with a one-line summary |
+| R3-10 | Small editor fixes | **Built** (branch) | Larger notes font, checkbox alignment, toolbar toggles off |
+| R3-11 | Bug: gestures stop working until a restart | **Built** (branch) | Reproduce, self-reset, log |
 
 ---
 
@@ -329,6 +329,14 @@ Details filled in while building **(choices)**:
 ## R3-8 — Survive a renamed task folder (R2-39, option A)
 The full text, options and acceptance criteria are in `round-2-spec.md`, R2-39. Decided 2026-12-25: **option A** for HTA and HTA Alarms (Android), built along with R3-6. The folder picker (C) stays for later. HTA Alarms for Windows uses a local path: if the folder is gone it says so and never creates one.
 
+**HTA part built (2026-12-26, branch); the HTA Alarms part comes with R3-6.** `GraphStore` keeps `_rootId`; every call after the first goes to `items/{id}…`. `todo.folderId` holds `{user, folder, id}` and only counts for that account and that folder name. This one lives in the OneDrive connector on purpose (rule 13): a local folder's handle already survives a rename, and the demo has no folder. Test group `r38`; the fake OneDrive records any create by path as a violation.
+
+**(choices)**
+- A rename or move is noticed at the start, by the change feed, or after a "not found"; without a change feed (work OneDrive) within 5 minutes. The note stays 9 seconds and is in Diagnostics.
+- Deleted folder: the list stays on screen, saving is refused with the message, and nothing is created. Another folder with the same name is used only after "Use the other folder".
+- The device copy, unsaved-edit drafts and "already shown" reminders move from the folder's name to its id once. The first start lists the folder again but downloads nothing it already has.
+- Typing another folder name in Settings looks that one up by name, as before.
+
 ---
 
 ## R3-9 — Collapsible fields in the editor
@@ -342,6 +350,14 @@ The full text, options and acceptance criteria are in `round-2-spec.md`, R2-39. 
 
 **Acceptance:** collapsing never loses an edit or marks the task as changed; a field with an error can always be reached.
 
+**Built (2026-12-26, branch).** `setFieldsOpen`, `sumRender` (the summary, from what's in the fields right now, saved or not), class `fld-min` on the drawer. Test group `r39`.
+
+**(choices)**
+- The status bar (R3-5) and the attached reminders popup aren't fields, so they always show. A new task's summary shows its folder, a subtask's its parent.
+- Values the app can't read show ⚠ in the summary too.
+- An empty summary says "Dates, repeat, folder, tags".
+- The fields stay as you left them while you save; they fold again the next time the editor opens.
+
 ---
 
 ## R3-10 — Small editor fixes
@@ -349,6 +365,13 @@ From the "Edit task screen" feedback:
 - **Larger default font** in the notes box. Default: the same size as the list's titles; today 14 px × text size **(default)**.
 - **Checkboxes sit a little higher than their text.** Fix the alignment at every text size.
 - **Tapping the checklist or bullet button on a line that already has it** turns the line back into plain text.
+
+**Built (2026-12-26, branch).** Checked at text sizes 85 % to 175 %, phone and PC: the box is within 1 px of its text's middle. `plainLine`. Test group `r39`.
+
+**(choices)**
+- The checkbox now grows with the text size (it was always 18 px).
+- Turning a nested line into plain text takes it out of its list completely, and lines nested under it become top-level lines of their own; otherwise Markdown would glue them onto its text.
+- A checklist line and a bullet are still two kinds: the bullet button on a checklist line works as before.
 
 ---
 
@@ -364,6 +387,12 @@ From the "Edit task screen" feedback:
 4. Write each reset to the Diagnostics log, so a remaining cause can be found.
 
 **Acceptance:** the tests from step 1 fail before the fix and pass after; no gesture survives a redraw, a switch to another app or a screen lock.
+
+**Built (2026-12-26, branch). Cause confirmed:** a touch belongs to the element it started on. When that row was removed or redrawn during a drag, the lift-off went to the old element and never reached the list, so `S.dragging` stayed on and froze the list. The test `r311` reproduced it before the fix (list no longer redraws) and passes after.
+
+- `followTouch` listens on the touched element itself. This differs from step 2 above: the *document* doesn't get touch events of a removed element either. Mouse and pointer gestures (date and tags, the checkbox hold, the Undo swipe) end on the document as planned.
+- `gestureReset` runs on every new press and when the app leaves or comes back. It changes nothing in the data and logs "gesture reset (…)" to Diagnostics.
+- Also fixed on the way: a row that disappears during a long press no longer opens the task that moved up under the finger, and the Undo bar can't stay off to the side when it's replaced mid-swipe.
 
 ---
 

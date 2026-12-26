@@ -360,6 +360,15 @@ html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-si
 .d-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px}   /* minmax(0,…): a field can never widen the editor past the screen */
 .d-fields label{display:flex;flex-direction:column;font-size:calc(11px*var(--z));color:var(--muted);gap:3px;min-width:0}
 .d-fields .wide{grid-column:span 4}
+/* R3-9: everything but the title folds into one line; warnings and banners are outside the fields and always show */
+.fld-sum{display:flex;align-items:center;gap:4px 12px;width:100%;min-width:0;text-align:left;padding:4px 10px;min-height:max(36px,calc(32px*min(var(--z),1.4)));font-size:calc(13px*var(--z));color:var(--muted);background:var(--col);-webkit-tap-highlight-color:transparent}
+.fld-sum .sum-items{flex:1;min-width:0;display:flex;gap:4px 12px;overflow:hidden;white-space:nowrap}
+.fld-sum .sum-it{display:inline-flex;align-items:center;gap:4px;color:var(--text);flex:0 0 auto}
+.fld-sum .sum-it:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block}
+.fld-sum .sum-warn{color:var(--warn)}
+.fld-sum svg{width:calc(14px*var(--z));height:calc(14px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-2px}
+.fld-sum .sum-chev{flex:none}
+#drawer.fld-min .d-fields > :not(.fld-keep),#drawer.fld-min #d-parent{display:none!important}
 #f-title{font-size:calc(17px*var(--z));font-weight:600}
 .d-note{font-size:calc(12px*var(--z));color:var(--muted);padding:0 12px 6px}
 .d-note.warn{color:var(--warn)}
@@ -463,7 +472,11 @@ body:has(#undo.on) #toast{bottom:calc(136px*var(--z))}   /* a message shows abov
 .toastui-editor-dark .toastui-editor-contents,.toastui-editor-dark .toastui-editor-contents p{color:var(--text)}
 .toastui-editor-dark .toastui-editor-contents a{color:var(--accent)}
 .toastui-editor-dark .toastui-editor-contents .task-list-item.checked::before{background-color:var(--accent-strong);border-color:var(--accent-strong)}
-.toastui-editor-contents,.toastui-editor-contents p,.toastui-editor-md-container .ProseMirror{font-size:calc(14px*var(--z))!important;line-height:1.55!important}
+.toastui-editor-contents,.toastui-editor-contents p,.toastui-editor-md-container .ProseMirror{font-size:calc(16px*var(--z))!important;line-height:1.55!important}   /* R3-10: as large as the list's titles */
+/* R3-10: the checkbox (and the bullet's dot) sit in the middle of their first line at every text size; the box grows with the text */
+#editor .toastui-editor-contents .task-list-item{padding-left:calc(1.125em + 7px)}
+#editor .toastui-editor-contents .task-list-item::before{width:1.125em;height:1.125em;top:.2125em;margin-top:0;background-size:100% 100%}
+#editor .toastui-editor-contents ul > li:not(.task-list-item)::before{margin-top:calc(.775em - 2.5px)}
 /* phone toolbar: the six buttons spread evenly across the width; no group dividers */
 html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-group{display:flex;flex:1;justify-content:space-evenly}
 html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-divider{display:none}
@@ -520,7 +533,8 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
     <button id="d-saveclose" class="btn-green" title="Save and close the editor">Save &amp; close</button>
   </div>
   <div class="d-fields">
-    <label class="wide">Title<input type="text" id="f-title"></label>
+    <label class="wide fld-keep">Title<input type="text" id="f-title"></label>
+    <button type="button" id="d-sum" class="wide fld-keep fld-sum" aria-expanded="true"></button>
     <label>Prefix<select id="f-prefix">
       <option value="checkbox">☐ checkbox</option><option value="bullet">• bullet</option><option value="none">none</option></select></label>
     <label>Folder<select id="f-list"></select></label>
@@ -2519,6 +2533,28 @@ document.addEventListener('click', e => { if (!$('#lv-tip').hidden && !e.target.
    in the day), a short buzz per step; let go to save, back at the start = no change. The list doesn't scroll while
    holding. PC (a mouse): press and drag up/down, starting after a 6 px dead zone; a plain click opens the popup.
    After a slide, the click that follows the lift-off is swallowed. */
+/* R3-11: a gesture must always end. A touch belongs to the element it started on: when that row is redrawn or removed, its
+   touchmove/touchend no longer reach the list or the document, only the old element. So the element itself is followed
+   (followTouch). And whatever is still going on when a new press starts, or when the app goes to the background or comes
+   back, is stuck: gestureReset ends it, changes nothing, and writes a line to the Diagnostics log. */
+function followTouch(e, move, end){
+  const n = e.target, off = () => { n.removeEventListener('touchmove', move); n.removeEventListener('touchend', up); n.removeEventListener('touchcancel', up); };
+  const up = ev => { off(); end(ev); };
+  n.addEventListener('touchmove', move, { passive:false }); n.addEventListener('touchend', up); n.addEventListener('touchcancel', up);
+  return off;
+}
+const gestureResets = [];                       // each: () => what was stuck ('' = nothing)
+function gestureReset(why){
+  const stuck = gestureResets.map(f => { try { return f(); } catch (e){ console.warn('gesture reset', e); return 'error'; } }).filter(Boolean);
+  if (S.dragging || S.gesture){ stuck.push('leftover flag'); S.dragging = false; S.moving = false; S.gesture = null; }
+  if (!stuck.length) return;
+  logNote(`gesture reset (${why}): ${stuck.join(', ')}`);
+  if (S.renderLater){ S.renderLater = false; render(); }
+}
+document.addEventListener('pointerdown', e => { if (e.isPrimary) gestureReset('new press'); }, true);
+document.addEventListener('visibilitychange', () => gestureReset(document.visibilityState === 'visible' ? 'app back' : 'app left'));
+window.addEventListener('pagehide', () => gestureReset('app left'));
+window.addEventListener('blur', () => gestureReset('window left'));
 const HOLD_MS = 450, STEP = 26, DEAD = 6, G_SLOP = 10;
 let noClickUntil = 0;
 /* the tasks a row is sorted with: the same due date (Today view), or the same folder and parent (a folder view) */
@@ -2602,8 +2638,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
   }
   document.addEventListener('pointerup', e => end(e, true));
   document.addEventListener('pointercancel', e => end(e, false));
-  window.addEventListener('blur', () => end(null, false));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') end(null, false); });
+  gestureResets.push(() => { if (!G) return ''; const held = G.held, k = G.kind; end(null, false); return held ? k + ' slide' : ''; });
   window.__lvGesture = () => G;      // tests
 })();
 
@@ -2618,17 +2653,18 @@ async function refreshAll(){
   let y0 = null, x0 = 0, pull = 0, busyRefresh = false;
   const set = h => { ptr.style.height = h + 'px'; };
   sc.addEventListener('touchstart', e => { if (busyRefresh || S.moving || sc.scrollTop > 0 || e.touches.length !== 1) { y0 = null; return; }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; pull = 0; }, { passive:true });
-  sc.addEventListener('touchmove', e => { if (y0 == null) return; if (S.moving || S.gesture?.held){ y0 = null; pull = 0; ptr.classList.remove('pulling','ready'); set(0); return; }   // R2-29: not during a date/number slide
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; pull = 0; followTouch(e, onMove, end); }, { passive:true });
+  const onMove = e => { if (y0 == null) return; if (S.moving || S.gesture?.held){ y0 = null; pull = 0; ptr.classList.remove('pulling','ready'); set(0); return; }   // R2-29: not during a date/number slide
     const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
     if (dy <= 0 || dx > dy || sc.scrollTop > 0){ if (pull){ pull = 0; ptr.classList.remove('pulling','ready'); set(0); } return; }
     pull = Math.min(MAX, dy * 0.5); ptr.classList.add('pulling'); set(pull);
     const ready = pull >= READY; ptr.classList.toggle('ready', ready); txt.textContent = ready ? 'Release to refresh' : 'Pull to refresh';
-    if (e.cancelable) e.preventDefault(); }, { passive:false });
+    if (e.cancelable) e.preventDefault(); };
+  sc.addEventListener('touchmove', () => {}, { passive:false });          // (keeps preventDefault possible for the followed element)
   const end = async () => { if (y0 == null) return; y0 = null; ptr.classList.remove('pulling');
     if (pull >= READY && S.store){ busyRefresh = true; txt.textContent = 'Refreshing…'; set(44); await refreshAll(); busyRefresh = false; }
     pull = 0; ptr.classList.remove('ready'); set(0); txt.textContent = 'Pull to refresh'; };
-  sc.addEventListener('touchend', end); sc.addEventListener('touchcancel', end);
+  gestureResets.push(() => { if (y0 == null) return ''; const was = pull; y0 = null; pull = 0; ptr.classList.remove('pulling', 'ready'); set(0); return was ? 'pull to refresh' : ''; });
 })();
 
 /* ---------------- long-press move (Phase 5, R1-12 #13; R2-36 gap preview; R2-38 Today order) ----------------
@@ -2641,7 +2677,7 @@ async function refreshAll(){
 (() => {
   const LONG_MS = 400, SLOP = 16, MOUSE_START = 6, INDENT = 40, EDGE = 56;   // touch: hold still ~0.4 s; mouse: press and drag
   const sc = $('#scroller'), rowsEl = $('#rows'), hint = $('#drag-hint');
-  let timer = null, start = null, drag = null, suppressClick = false, raf = null;
+  let timer = null, start = null, drag = null, suppressClick = false, raf = null, onLift = null, unfollow = null, mouseRow = null;
   const pt = e => e.touches ? e.touches[0] : e;
   const shown = n => n && n.style.display !== 'none';
   const isRow = n => n && n.classList.contains('row') && shown(n) && !(drag && n === drag.ph);
@@ -2649,7 +2685,7 @@ async function refreshAll(){
   function told(msg){
     if (!S.dragTold){ S.dragTold = true; toast(msg); setTimeout(() => { S.dragTold = false; }, 1500); }
     suppressClick = true; const clear = () => setTimeout(() => { suppressClick = false; }, 350);
-    rowsEl.addEventListener('touchend', clear, { once:true }); document.addEventListener('mouseup', clear, { once:true });
+    onLift = clear;
   }
   /* the rows the gap can move between: every shown task row (folder) or the Today section's rows (Today) */
   const cands = () => [...rowsEl.children].filter(n => isRow(n) && (!drag.today || n.dataset.sec === 'tod'));
@@ -2671,6 +2707,11 @@ async function refreshAll(){
     els.forEach((n, i) => { if (Math.abs(dys[i]) > 0.5){ n.style.transition = 'transform .14s ease-out'; n.style.transform = ''; } });
   }
   function begin(rowEl, p){
+    if (!rowEl.isConnected) rowEl = rowsEl.querySelector(`.row[data-id="${CSS.escape(rowEl.dataset.id)}"]`);       // redrawn since the touch
+    if (!rowEl || !get(rowEl.dataset.id)){ suppressClick = true; onLift = () => setTimeout(() => { suppressClick = false; }, 350); return; }   // its task is gone: lifting the finger must not open the one that moved up
+    try { lift(rowEl, p); } catch (e){ logNote('gesture: drag failed to start: ' + e.message); abort(); }
+  }
+  function lift(rowEl, p){
     const t = get(rowEl.dataset.id); if (!t || t.isNew) return;
     const today = S.view === 'due';
     if (today && rowEl.dataset.sec !== 'tod') return;                                  // Upcoming / Overdue don't drag
@@ -2754,21 +2795,27 @@ async function refreshAll(){
     raf = requestAnimationFrame(step);
   }
   async function end(){
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); timer = null; onLift?.(); onLift = null;
     if (!drag) return;
-    const d = drag; cancelAnimationFrame(raf);
-    let act = null;
-    if (d.today){ const A = prevRow(d.ph), B = nextRow(d.ph); act = () => moveToday(d.t, A ? A.dataset.id : null, B ? B.dataset.id : null); }
-    else { const plan = folderPlan(); act = () => placeAt(d.t, plan); }
-    drag = null;
+    const d = drag; let act = null;
+    try {
+      if (d.today){ const A = prevRow(d.ph), B = nextRow(d.ph); act = () => moveToday(d.t, A ? A.dataset.id : null, B ? B.dataset.id : null); }
+      else if (d.ph.isConnected){ const plan = folderPlan(); act = () => placeAt(d.t, plan); }
+      if (!d.rowEl.isConnected || !get(d.t.id)) act = null;                                // the task or its row went away meanwhile: nothing to place
+    } catch (e){ console.warn('drag end', e); act = null; }
+    drop();
+    suppressClick = true; setTimeout(() => { suppressClick = false; S.moving = false; }, 350);
+    try { await act?.(); } finally { if (S.renderLater || !act){ S.renderLater = false; render(); } }
+  }
+  /* put the screen back as it was (end, or a drag that's given up) */
+  function drop(){
+    const d = drag; drag = null; cancelAnimationFrame(raf); S.dragging = false; if (!d) return;
     d.ph.remove(); d.hidden.forEach(n => { n.style.display = ''; });
     for (const n of rowsEl.children){ n.style.transform = ''; n.style.transition = ''; }
     rowsEl.classList.remove('dragging'); hint.classList.remove('on');
-    S.dragging = false;
-    suppressClick = true; setTimeout(() => { suppressClick = false; S.moving = false; }, 350);
-    await act();
-    if (S.renderLater){ S.renderLater = false; render(); }
   }
+  function abort(){ cancel(); mouseRow = null; unfollow?.(); unfollow = null; onLift = null; suppressClick = false; const was = !!drag || S.dragging; drop(); if (was){ S.moving = false; S.renderLater = true; } return was; }
+  gestureResets.push(() => abort() ? 'drag' : '');
   function cancel(){ clearTimeout(timer); timer = null; }
 
   // touch
@@ -2776,16 +2823,16 @@ async function refreshAll(){
     if (e.touches.length !== 1) return cancel();
     const row = e.target.closest('.row'); if (!row || e.target.closest('button')) return;
     const p = pt(e); start = { x:p.clientX, y:p.clientY };
+    unfollow?.(); unfollow = followTouch(e, touchMove, () => { unfollow = null; end(); });
     timer = setTimeout(() => { timer = null; begin(row, { clientX:start.x, clientY:start.y }); }, LONG_MS);
   }, { passive:true });
-  rowsEl.addEventListener('touchmove', e => {
+  const touchMove = e => {
     const p = pt(e);
     if (timer && start && Math.hypot(p.clientX - start.x, p.clientY - start.y) > SLOP) return cancel();   // it's a scroll
     if (drag){ if (e.cancelable) e.preventDefault(); move(p); }
-  }, { passive:false });
-  rowsEl.addEventListener('touchend', end); rowsEl.addEventListener('touchcancel', end);
+  };
+  rowsEl.addEventListener('touchmove', () => {}, { passive:false });      // (keeps preventDefault possible for the followed element)
   // mouse (PC): press and drag starts at once; a press held still also lifts it
-  let mouseRow = null;
   rowsEl.addEventListener('mousedown', e => {
     if (e.button !== 0) return; const row = e.target.closest('.row'); if (!row || e.target.closest('button')) return;
     start = { x:e.clientX, y:e.clientY }; mouseRow = row;
@@ -3375,11 +3422,52 @@ function expandButton(){
   b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setNotesBig(!$('#drawer').classList.contains('notes-big')); });
   return b;
 }
+/* R3-9: the fields' summary line. Folding only hides them: nothing is saved, lost or marked as changed */
+function setFieldsOpen(on){ $('#drawer').classList.toggle('fld-min', !on); sumRender(); }
+$('#d-sum').onclick = () => setFieldsOpen($('#drawer').classList.contains('fld-min'));
+function sumRender(){
+  const t = get(S.editing); if (!t) return;
+  const open = !$('#drawer').classList.contains('fld-min'), it = [], add = (html, warn) => it.push(`<span class="sum-it${warn ? ' sum-warn' : ''}">${html}</span>`);
+  if (hasParent(t)) add('↳ ' + esc(get(t.parent).title)); else if (t.isNew) add(esc(fname($('#f-list').value === '__new' ? t.list : $('#f-list').value)));
+  const list = rmdDrawerList(), r = remindCount(list, today()), due = $('#f-due').value, n = list.filter(isRemind).length;
+  if (list.some(e => !isRemind(e))) add('⚠ reminder', true);
+  if (r) add(`${BELL_SVG} ${esc(mdText(r))}${n > 1 ? ` +${n - 1}` : ''}`);
+  if (due) add(`${CAL_SVG} ${esc(mdText(due))}`); else if (t.due && !isYmd(t.due) && !S.dueTouched) add(`⚠ due “${esc(t.due)}”`, true);
+  const phrase = !$('#f-rep').value ? '' : repControlsKey() === S.repKey ? t.repeat : repPhrase();
+  if (phrase) add(`↻ ${esc(phrase)}${due ? '' : ' (needs a due date)'}`, !parseRepeat(phrase) || !due);
+  const tags = cleanTags(asArr($('#f-coll').value)); if (tags.length) add(esc(tags.join(', ')));
+  const b = $('#d-sum'); b.setAttribute('aria-expanded', String(open)); b.title = open ? 'Show less' : 'Show all fields';
+  b.innerHTML = `<span class="sum-items">${it.join('') || 'Dates, repeat, folder, tags'}</span><span class="sum-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>`;
+}
 function setNotesBig(on){
   $('#drawer').classList.toggle('notes-big', on);
   const b = document.querySelector('#editor .app-expand'); if (b) b.setAttribute('aria-label', on ? 'Show the fields again' : 'Bigger notes');
   if (on) $('#drawer').scrollTop = 0;
 }
+/* R3-10: Checklist or Bullet on a line that already is one turns it back into plain text (the library would swap the two,
+   or do nothing). Formatted: the line is lifted out of its list(s); Raw: its marker goes. → true when it did that. */
+function plainLine(kind){
+  const ed = S.editor; if (!ed) return false;
+  if (ed.isMarkdownMode()){
+    const [[l1], [l2]] = ed.getSelection(), a = Math.min(l1, l2), b = Math.max(l1, l2), lines = ed.getMarkdown().split('\n');
+    const RE = kind === 'task' ? /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\](?:\s+|$)/ : /^\s*[-*+](?:\s+|$)(?!\[[ xX]\](?:\s|$))/;
+    if (!RE.test(lines[a - 1] ?? '')) return false;
+    for (let i = a - 1; i < b; i++) lines[i] = lines[i].replace(RE, '');
+    let e = b; while (/^\s+\S/.test(lines[e] ?? '')) e++;                                        // its nested lines come out with it, or they'd become part of its text
+    const ind = l => l.match(/^\s*/)[0].length, cut = ind(lines[b] ?? ''); for (let i = b; i < e; i++) lines[i] = lines[i].slice(Math.min(cut, ind(lines[i])));
+    const gap = a > 1 && lines[a - 2].trim() ? 1 : 0; if (gap) lines.splice(a - 1, 0, '');         // else it would run on from the line above
+    ed.setMarkdown(lines.join('\n'), false); const at = [b + gap, lines[b - 1 + gap].length + 1]; ed.setSelection(at, at);
+    return true;
+  }
+  const item = () => { const f = ed.wwEditor.view.state.selection.$from; for (let d = f.depth; d > 0; d--) if (f.node(d).type.name === 'listItem') return { task: !!f.node(d).attrs.task, bullet: f.node(d - 1).type.name === 'bulletList' }; return null; };
+  const it = item(); if (!it || !(kind === 'task' ? it.task : it.bullet && !it.task)) return false;
+  for (let i = 0; i < 12 && item(); i++) ed.exec('outdent');
+  return true;
+}
+$('#editor').addEventListener('click', e => {
+  const b = e.target.closest?.('.toastui-editor-toolbar-icons.task-list, .toastui-editor-toolbar-icons.bullet-list'); if (!b || b.disabled) return;
+  if (plainLine(b.classList.contains('task-list') ? 'task' : 'bullet')){ e.preventDefault(); e.stopPropagation(); S.editor.focus(); onDirtyCheck(); }
+}, true);
 function edExec(cmd, payload){ const ed = S.editor; if (!ed) return; ed.focus(); ed.exec(cmd, payload); }
 /* Toolbar (R1-12 #17, #18): always Checklist, Bullet, Outdent, Indent, Inline code … More. On a PC, as many of the
    EXTRAS as fit go between them (in this order); whatever doesn't fit is listed under More, grouped by type. */
@@ -3463,7 +3551,7 @@ function isDirty(){ if (!S.editing || !S.snapshot || !S.editor) return false; co
   return fieldState() !== S.snapshot.fields || S.editor.getMarkdown() !== S.snapshot.md; }
 function onDirtyCheck(){ const d = isDirty(); $('#d-dirty').classList.toggle('on', d); $('#d-save').disabled = !d; $('#d-saveclose').classList.toggle('sc-idle', !d);
   if (d){ const t = get(S.editing); if (t) t.editedAt = Date.now(); }      // R2-8 Overwritten A: "yours, edited …"
-  if (S.editing) scheduleAutoDraft(); }
+  if (S.editing){ scheduleAutoDraft(); sumRender(); } }
 function updateSnapshotField(k, v){ if (!S.snapshot) return; const f = JSON.parse(S.snapshot.fields); f[k] = v; S.snapshot.fields = JSON.stringify(f); onDirtyCheck(); }
 ['#f-title','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
 ['#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-due'].forEach(s => $(s).addEventListener('input', repUI));
@@ -3855,13 +3943,12 @@ function onHold(root, sel, fn){
   let h = null, swallow = false;
   const stop = () => { if (h){ clearTimeout(h.timer); h = null; } };
   root.addEventListener('pointerdown', e => {
-    stop(); swallow = false;
     const b = e.target.closest(sel); if (!b || b.disabled || (e.pointerType === 'mouse' && e.button !== 0) || e.isPrimary === false) return;
     h = { x:e.clientX, y:e.clientY, pid:e.pointerId, timer:setTimeout(() => { h = null; swallow = true; navigator.vibrate?.(30); fn(b); }, HOLD_MS) };
   });
   document.addEventListener('pointermove', e => { if (h && e.pointerId === h.pid && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stop(); });
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { stop(); if (swallow) setTimeout(() => { swallow = false; }, 400); });
-  window.addEventListener('blur', stop);
+  gestureResets.push(() => { stop(); swallow = false; return ''; });
   root.addEventListener('click', e => { if (swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   root.addEventListener('contextmenu', e => { if ((h || swallow) && e.target.closest(sel)) e.preventDefault(); });
 }
@@ -3886,8 +3973,10 @@ function openDrawer(id){
   }
   if (S.editing && S.editing !== id) discardNew();      // R2-12: a blank new task isn't "dirty" any more, but mustn't linger
   const t = get(id); if (!t) return;
-  if (S.editing !== id) setNotesBig(false);          // another task opens with its fields showing
+  const fresh = S.editing !== id || !$('#drawer').classList.contains('open');
+  if (S.editing !== id) setNotesBig(false);          // another task opens with ⤢ off
   S.editing = id; ensureEditor(); fillDrawer(t);
+  if (fresh) setFieldsOpen(false);                   // R3-9: the fields start folded, every time
   $('#drawer').classList.add('open');
 }
 function fillDrawer(t){
@@ -4322,14 +4411,15 @@ function swipeAway(el, hide){
   let s = null, swallow = false;
   const reset = (anim) => { el.style.transition = anim ? 'translate .15s, opacity .15s' : ''; el.style.translate = ''; el.style.opacity = ''; };
   el.addEventListener('pointerdown', e => { s = { x: e.clientX, id: e.pointerId, dx: 0 }; });
-  el.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.dx = e.clientX - s.x;
+  document.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.dx = e.clientX - s.x;
     if (Math.abs(s.dx) > 8){ try { el.setPointerCapture(s.id); } catch {} el.style.transition = 'none'; el.style.translate = s.dx + 'px 0'; el.style.opacity = String(Math.max(.2, 1 - Math.abs(s.dx) / 220)); } });
-  const up = () => { if (!s) return; const dx = s.dx; s = null;
-    if (Math.abs(dx) <= 40){ reset(true); return; }
+  const up = e => { if (!s || e.pointerId !== s.id) return; const dx = s.dx; s = null;
+    if (Math.abs(dx) <= 40 || e.type === 'pointercancel'){ reset(true); return; }
     swallow = true; setTimeout(() => { swallow = false; }, 400);
     el.style.transition = 'translate .15s ease-out, opacity .15s'; el.style.translate = (dx > 0 ? 420 : -420) + 'px 0'; el.style.opacity = '0';
     setTimeout(() => { hide(); reset(false); }, 160); };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);       // R3-11: on the document, so hiding or redrawing the bar mid-swipe can't leave it off to the side
+  gestureResets.push(() => { swallow = false; if (!s) return ''; const was = Math.abs(s.dx) > 8; s = null; reset(false); return was ? 'swipe' : ''; });
   el.addEventListener('click', e => { if (swallow){ e.stopPropagation(); e.preventDefault(); } }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => e.stopPropagation(), { passive:true });   // never reaches the list's gestures
 }
@@ -4771,7 +4861,7 @@ function sampleFiles(){
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, FolderGone, ReadOnlyError, oneDriveStore,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, toggleDone, toggleActive, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, toggleDone, toggleActive, statusTap, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, toggleDone, toggleActive, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, hideUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, toggleDone, toggleActive, statusTap, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));

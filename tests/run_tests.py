@@ -76,12 +76,21 @@ def midday_zone():
     return f"Etc/GMT{'-' if n >= 0 else '+'}{abs(n)}"
 
 
-def new_page(browser, *, phone=False, init="", midday=False, tz=None):
+# R3-9: the editor's fields start folded. Most tests work with the fields, so they unfold them as soon as the editor opens
+# (one click on the summary line, as a person would); fields=False leaves them folded.
+FIELDS_JS = """document.addEventListener('DOMContentLoaded', () => { const d = document.querySelector('#drawer'); if (!d) return; let was = false;
+  new MutationObserver(() => { const on = d.classList.contains('open'); if (d.classList.contains('fld-min') && (on !== was || on) && !window.__folded) document.querySelector('#d-sum').click(); was = on; }).observe(d, { attributes:true, attributeFilter:['class'] }); });
+"""
+
+
+def new_page(browser, *, phone=False, init="", midday=False, tz=None, fields=True):
     ctx = browser.new_context(**({"timezone_id": tz or midday_zone()} if midday or tz else {}), **({"viewport": {"width": 412, "height": 860}, "is_mobile": True, "has_touch": True,
                                    "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36"}
                                 if phone else {"viewport": {"width": 1280, "height": 860}}))
     page = ctx.new_page()
     page.add_init_script(FGET_JS)
+    if fields:
+        page.add_init_script(FIELDS_JS)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     # expected HTTP failures (412/409/404 in conflict tests) are logged by Chrome as "Failed to load resource" — not app errors
@@ -1898,7 +1907,7 @@ def test_r26_signin_editor(browser):
     for name, (vp, ua) in modes.items():
         ctx = browser.new_context(viewport=vp, screen={"width": 339, "height": 727}, has_touch=True, user_agent=ua)
         page = ctx.new_page(); errs = []; page.on("pageerror", lambda e: errs.append(str(e)))
-        page.add_init_script(media + ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
+        page.add_init_script(FIELDS_JS + media + ls_init(**{"todo.source": "demo", "todo.list": "Home"}))
         page.goto(APP); page.wait_for_selector(".row")
         page.locator(".row .ttl", has_text="Fix gate latch").first.click(); page.wait_for_selector("#drawer.open"); page.wait_for_timeout(400)
         r = page.evaluate("""() => { const W = innerWidth, d = document.querySelector('#drawer').getBoundingClientRect();
@@ -2835,7 +2844,7 @@ def test_r211_fast_entry(browser):
     row(page, "Fix gate latch").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
     check("R2-13: Change due date… offers 'No date' when there is one", page.locator('#modal [data-a="set:"]').is_enabled())
     page.locator('#modal [data-a="set:"]').click(); page.wait_for_timeout(300)
-    check("…which clears it in the file, with Undo", "\ndue:" not in files(page)["fix-gate-latch.md"] and "no date" in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
+    check("…which clears it in the file, with Undo", "\ndue:" not in files(page)["fix-gate-latch.md"] and "Due date removed" in page.inner_text("#undo-msg"), page.inner_text("#undo-msg"))
     page.click("#undo-btn"); page.wait_for_timeout(300)
     check("…Undo puts the date back", f"due: {D(-1)}" in files(page)["fix-gate-latch.md"])
     row(page, "A deliberately long").locator(".row-more").click(); page.locator("#pop button", has_text="Change due date").click(); page.wait_for_selector("#modal .sh-opt")
@@ -3818,11 +3827,11 @@ def r3_fm(i, title, extra="", body="", status="open", order=1):
     return f"---\nid: {i}\ntitle: {title}\nstatus: {status}\norder: {order}\n{extra}---\n{body}"
 
 
-def r3_open(browser, files, *, phone=False, now="2026-12-25T10:00:00", fmt=6, folders=(), view="list", **kv):
+def r3_open(browser, files, *, phone=False, fields=True, now="2026-12-25T10:00:00", fmt=6, folders=(), view="list", **kv):
     """The app on a fake OneDrive with these files, at a set date and time (the context runs in UTC)."""
     fg = FakeGraph(FOLDER, {**files, "_todo.json": json.dumps({"format": fmt, "folders": list(folders)}, indent=2) + "\n"}, raw=True)
     init = CLOCK_JS % now + TEST_AUTH + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 60000, "todo.everSignedIn": True, "todo.list": "", "todo.view2": view, **kv})
-    ctx, page, errors = new_page(browser, phone=phone, init=init, tz="UTC")
+    ctx, page, errors = new_page(browser, phone=phone, init=init, tz="UTC", fields=fields)
     fg.install(page); page.goto(APP); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true && !__todo.S.firstFill")
     page.wait_for_timeout(200)
     return ctx, page, errors, fg
@@ -4336,6 +4345,134 @@ def test_r38_folder_id(browser):
     check("a folder name that doesn't exist: not found, nothing created", "wasn't found" in pa.inner_text(".start") and not fg.stray and len(fg.files()) == 3, pa.inner_text(".start")); a.close()
 
 
+
+def test_r39_editor(browser):
+    print("\n[39] R3-9, R3-10: folded fields, notes font, checkbox alignment, list buttons back to plain text")
+    files = {"a.md": r3_fm("t-a", "Everything", "collections: [errands]\ndue: 2027-01-05\nremind: [2026-12-28 09:00, 2027-01-04]\nrepeat: weekly\nmystery: 1\n", "Notes\n"),
+             "bad.md": r3_fm("t-bad", "Broken", "due: someday\nremind: whenever\nrepeat: sometimes\n", order=2), "p.md": r3_fm("t-p", "Plain", order=3), "s.md": r3_fm("t-s", "Child", "parent: t-p\n", order=4)}
+    for phone in (True, False):
+        who = "phone" if phone else "PC"
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone, fields=False)
+        opn = lambda i: (page.evaluate(f"() => __todo.openDrawer('{i}')"), page.wait_for_timeout(400))
+        vis = lambda: [x for x in ("#f-title", "#d-sum", "#f-due", "#f-list", "#f-coll", "#f-rep", "#rmd-picks", "#f-prefix") if page.is_visible(x)]
+        h = lambda: page.evaluate("document.querySelector('#editor-wrap').getBoundingClientRect().height")
+        opn("t-a"); s = page.inner_text("#d-sum")
+        check(f"{who}: opens folded: the title and one summary line", vis() == ["#f-title", "#d-sum"] and all(x in s for x in ("Dec 28 +1", "Jan 5, 2027", "↻ weekly", "errands")), (vis(), s))
+        check(f"{who}: the unknown-key warning still shows", "mystery" in page.inner_text("#d-unknown") and page.is_visible("#d-unknown"))
+        folded = h(); page.screenshot(path=str(SHOTS / f"57-{'phone' if phone else 'pc'}-r39-folded.png"))
+        page.click("#d-sum"); check(f"{who}: a tap unfolds everything, nothing changed", len(vis()) == 8 and not page.is_enabled("#d-save") and folded >= h(), (vis(), folded, h()))
+        page.fill("#f-coll", "errands, 2"); page.click("#d-sum"); page.wait_for_timeout(100)
+        check(f"{who}: folding keeps the edit and shows it", "errands, 2" in page.inner_text("#d-sum") and page.is_enabled("#d-save") and vis() == ["#f-title", "#d-sum"], page.inner_text("#d-sum"))
+        page.click("#d-save"); page.wait_for_timeout(500)
+        check(f"{who}: saving while folded writes only that", "collections: [errands, 2]" in fg.files()["a.md"].replace("'", "").replace('"', "") and "repeat: weekly" in fg.files()["a.md"] and "[2026-12-28 09:00, 2027-01-04]" in fg.files()["a.md"], fg.files()["a.md"])
+        page.click("#d-sum"); page.evaluate("() => __todo.closeDrawer(true)"); opn("t-a")
+        check(f"{who}: folded again the next time it opens", vis() == ["#f-title", "#d-sum"])
+        page.evaluate("() => __todo.S.editor.isMarkdownMode() || 0"); opn("t-bad"); s = page.inner_text("#d-sum")
+        check(f"{who}: unreadable values show ⚠ in the summary, and in the warning line", s.count("⚠") >= 2 and "someday" in s and "↻ sometimes" in s, s)
+        page.click("#d-sum"); check(f"{who}: …and can be reached", page.is_visible("#f-due") and page.is_visible(".rmd-bad-val"))
+        page.evaluate("() => { __todo.get('t-bad').diskChanged = true; document.querySelector('#d-banner').classList.add('on'); document.querySelector('#d-sum').click(); }")
+        check(f"{who}: the 'changed elsewhere' banner shows while folded", page.is_visible("#d-banner")); page.evaluate("() => __todo.closeDrawer(true)")
+        opn("t-s"); check(f"{who}: a subtask's summary names its parent", "↳ Plain" in page.inner_text("#d-sum"), page.inner_text("#d-sum"))
+        # R3-10: font and alignment at several text sizes
+        for z in (0.85, 1, 1.25, 1.75):
+            page.evaluate("z => document.documentElement.style.setProperty('--z', z)", z)
+            page.evaluate("() => { __todo.S.editor.changeMode('wysiwyg', true); __todo.S.editor.setMarkdown('- [ ] first\\n- [x] second\\n\\n* dot', false); }"); page.wait_for_timeout(80)
+            m = page.evaluate("""() => { const c = document.querySelector('#editor .toastui-editor-ww-container .toastui-editor-contents'); const li = c.querySelector('.task-list-item'), p = li.querySelector('p'), b = getComputedStyle(li, '::before'), r = li.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(p); const x = t.getBoundingClientRect();
+                const row = document.querySelector('.row .ttl'); return { notes: parseFloat(getComputedStyle(p).fontSize), list: parseFloat(getComputedStyle(row).fontSize), box: r.top + parseFloat(b.top) + parseFloat(b.height) / 2, text: x.top + x.height / 2, right: r.left + parseFloat(b.width), left: x.left }; }""")
+            check(f"{who}, text {z}: notes as large as the list's titles, the box level with its text and beside it", abs(m["notes"] - m["list"]) < 0.1 and abs(m["box"] - m["text"]) <= 1 and m["left"] >= m["right"] + 2, m)
+        page.screenshot(path=str(SHOTS / f"58-{'phone' if phone else 'pc'}-r310-notes.png"))
+        page.evaluate("() => { document.documentElement.style.setProperty('--z', '1'); }")
+        box = page.locator("#editor .toastui-editor-ww-container .task-list-item").first.bounding_box(); page.mouse.click(box["x"] + 9, box["y"] + 12); page.wait_for_timeout(100)
+        check(f"{who}: tapping the box still ticks it", "[x] first" in page.evaluate("__todo.S.editor.getMarkdown()"), page.evaluate("__todo.S.editor.getMarkdown()"))
+        # R3-10: the list buttons
+        flat = lambda x: re.sub(r"\n\s*\n+", "\n", x.replace("* ", "- ")).strip()
+        for mode in ("wysiwyg", "markdown"):
+            page.evaluate("m => __todo.S.editor.changeMode(m, true)", mode)
+            for md, btn, want in (("- [ ] aaa\n- [ ] bbb\n- [x] ccc", "task", "- [ ] aaa\nbbb\n- [x] ccc"), ("- aaa\n- bbb\n- ccc", "bullet", "- aaa\nbbb\n- ccc"),
+                                  ("- [ ] aaa\n    - [x] bbb", "task", "- [ ] aaa\nbbb"), ("- [ ] aaa\n    - [ ] bbb\n        - [ ] ddd\n    - [ ] eee", "task", "- [ ] aaa\nbbb\n- [ ] ddd\n- [ ] eee"), ("- aaa\n- bbb", "task", "- aaa\n- [ ] bbb"), ("- [ ] bbb", "task", "bbb"), ("bbb", "bullet", "- bbb"), ("bbb", "task", "- [ ] bbb")):
+                page.evaluate("m => __todo.S.editor.setMarkdown(m, false)", md); page.wait_for_timeout(60)
+                page.locator("#editor .ProseMirror:visible").get_by_text("bbb").last.click(); page.wait_for_timeout(80)
+                page.locator(f"#editor .toastui-editor-toolbar-icons.{btn}-list").click(); page.wait_for_timeout(80)
+                got = page.evaluate("__todo.S.editor.getMarkdown()")
+                check(f"{who}, {mode}: {btn} button on bbb in {md!r}", flat(got) == flat(want), got)
+        page.evaluate("() => __todo.closeDrawer(true)")
+        page.evaluate("() => { __todo.S.editor.changeMode('wysiwyg', true); }")
+        check(f"{who}: no page errors, nothing else written", not errors and fg.files()["p.md"] == files["p.md"] and fg.files()["bad.md"] == files["bad.md"], errors[:3]); ctx.close()
+
+
+
+def test_r311_gestures(browser):
+    print("\n[311] R3-11: no gesture gets stuck: rows redrawn or removed under the finger, app switches, lost touches")
+    files = {f"t{i}.md": r3_fm(f"t-{i}", f"Task {i}", "due: 2026-12-30\ncollections: ['5']\n", order=i) for i in range(1, 9)}
+    ctx, page, errors, fg = r3_open(browser, files, phone=True)
+    page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = ''; __todo.render(); }"); page.wait_for_timeout(200)
+    cdp = ctx.new_cdp_session(page)
+    ev = lambda kind, x=0, y=0: cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if kind in ("touchEnd", "touchCancel") else [{"x": x, "y": y}]})
+    mid = lambda sel: page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }", sel)
+    row_sel = lambda i, sub: f'.row[data-id="t-{i}"] {sub}'
+    state = lambda: page.evaluate("() => ({ dragging: !!__todo.S.dragging, moving: !!__todo.S.moving, gesture: !!__todo.S.gesture, g: !!window.__lvGesture(), ph: document.querySelectorAll('.drag-ph').length, cls: document.querySelector('#rows').classList.contains('dragging'), bubble: !document.querySelector('#lv-bubble').hidden, hint: !!document.querySelector('.on.drag-hint, #drag-hint.on') })")
+    log = lambda: page.evaluate("localStorage.getItem('todo.deviceLog') || ''")
+    def works(what):
+        """the list redraws, a tap opens, the date slides: nothing left over"""
+        page.wait_for_timeout(450); st = state()
+        page.evaluate("() => { __todo.get('t-8').title = 'Redrawn'; __todo.render(); }"); drawn = "Redrawn" in page.inner_text("#rows")
+        page.evaluate("() => { __todo.get('t-8').title = 'Task 8'; __todo.render(); }")
+        due0 = page.evaluate("__todo.get('t-5').due"); x, y = mid(row_sel(5, "[data-g=date]"))
+        ev("touchStart", x, y); page.wait_for_timeout(560); ev("touchMove", x, y - 30); ev("touchMove", x, y - 32); ev("touchEnd"); page.wait_for_timeout(450)
+        slid = page.evaluate("__todo.get('t-5').due") != due0
+        x, y = mid(row_sel(5, ".ttl")); page.touchscreen.tap(x, y); page.wait_for_timeout(350); opened = page.evaluate("__todo.S.editing") == "t-5"
+        page.evaluate("() => { __todo.closeDrawer(true); }"); page.wait_for_timeout(200)
+        check(what, not any(st.values()) and drawn and slid and opened, (st, dict(drawn=drawn, slid=slid, opened=opened)))
+    redraw = "() => { __todo.S.n = (__todo.S.n || 0) + 1; __todo.get('t-8').title = 'Redraw ' + __todo.S.n; __todo.render(); }"
+    def fresh():
+        page.reload(); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true && !__todo.S.firstFill"); page.evaluate("() => { __todo.S.view = 'list'; __todo.S.list = ''; __todo.render(); }"); page.wait_for_timeout(200)
+
+    x, y = mid(row_sel(2, ".ttl")); ev("touchStart", x, y); page.wait_for_timeout(120); page.evaluate(redraw); page.wait_for_timeout(700); ev("touchEnd")
+    works("the list is redrawn between the touch and the long press, then the finger lifts"); fresh()
+    x, y = mid(row_sel(2, ".ttl")); ev("touchStart", x, y); page.wait_for_timeout(120); page.evaluate("() => { __todo.S.tasks.delete('t-2'); __todo.render(); }"); page.wait_for_timeout(700); ev("touchEnd")
+    works("the row disappears before the long press"); fresh()
+    x, y = mid(row_sel(2, ".ttl")); ev("touchStart", x, y); page.wait_for_timeout(750); check("a long press lifts the task", state()["dragging"])
+    page.evaluate("() => { document.querySelector('.row[data-id=\"t-2\"]').remove(); }"); ev("touchMove", x, y + 70); ev("touchEnd")
+    works("the row is removed during a drag"); fresh()
+    x, y = mid(row_sel(3, "[data-g=date]")); ev("touchStart", x, y); page.wait_for_timeout(120); page.evaluate(redraw); page.wait_for_timeout(500); ev("touchMove", x, y - 40); ev("touchEnd")
+    works("the row is redrawn during a hold on the date"); fresh()
+    x, y = mid(row_sel(3, "[data-g=date]")); ev("touchStart", x, y); page.wait_for_timeout(560); page.evaluate("() => { document.querySelector('.row[data-id=\"t-3\"]').remove(); }"); ev("touchMove", x, y - 40); ev("touchEnd")
+    works("the row is removed during a date slide"); fresh()
+    # Undo bar
+    page.evaluate("() => { __todo.showUndo('First', () => {}); }"); page.wait_for_timeout(300); x, y = mid("#undo")
+    ev("touchStart", x, y); ev("touchMove", x + 25, y); page.evaluate("() => { __todo.hideUndo(); __todo.render(); }"); ev("touchMove", x + 30, y); ev("touchEnd"); page.wait_for_timeout(300)
+    page.evaluate("() => { __todo.showUndo('Second', () => {}); }"); page.wait_for_timeout(300)
+    r = page.evaluate("() => { const u = document.querySelector('#undo'), c = getComputedStyle(u); return [c.translate, c.opacity, u.style.translate]; }")
+    check("the Undo bar goes away during its swipe: the next one sits in its place", r[0] in ("none", "0px", "0px 0px") and r[1] == "1", r)
+    x, y = mid("#undo"); ev("touchStart", x, y)
+    for i in range(1, 8): ev("touchMove", x + i * 12, y)
+    ev("touchEnd"); page.wait_for_timeout(450)
+    check("…and swipes away", not page.evaluate("document.querySelector('#undo').classList.contains('on')"))
+    works("the list still works after the Undo swipes"); fresh()
+    # switching away without a lift-off
+    for what, js in (("another app or a screen lock", "() => { Object.defineProperty(document, 'visibilityState', { value:'hidden', configurable:true }); Object.defineProperty(document, 'hidden', { value:true, configurable:true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }"),):
+        x, y = mid(row_sel(2, ".ttl")); f0 = dict(fg.files()); ev("touchStart", x, y); page.wait_for_timeout(750); ev("touchMove", x, y + 100); page.evaluate(js); st = state()
+        check(f"a drag ends when switching to {what}; nothing is moved", not st["dragging"] and st["ph"] == 0 and fg.files() == f0, st); ev("touchCancel")
+        check("…written to the Diagnostics log", "gesture" in log(), log()[-300:]); works("…and everything works after coming back"); fresh()
+        x, y = mid(row_sel(2, "[data-g=date]")); ev("touchStart", x, y); page.wait_for_timeout(560); ev("touchMove", x, y - 60); page.evaluate(js); st = state()
+        check(f"a date slide ends when switching to {what}; the date stays", not st["gesture"] and not st["bubble"] and page.evaluate("__todo.get('t-2').due") == "2026-12-30", st); ev("touchCancel"); works("…and everything works after coming back (date)"); fresh()
+    # the end never arrives at all
+    page.evaluate("""() => { const n = document.querySelector('.row[data-id="t-2"] .ttl'), r = n.getBoundingClientRect(), t = new Touch({ identifier:1, target:n, clientX:r.left + 5, clientY:r.top + 5 });
+        n.dispatchEvent(new TouchEvent('touchstart', { bubbles:true, touches:[t], targetTouches:[t], changedTouches:[t] })); }"""); page.wait_for_timeout(750)
+    check("(a touch whose end never arrives: the drag is on)", state()["dragging"])
+    x, y = mid(row_sel(6, ".ttl")); ev("touchStart", x, y); st = state(); ev("touchEnd"); page.wait_for_timeout(300)
+    check("the next touch resets it", not st["dragging"] and st["ph"] == 0, st); page.evaluate("() => { __todo.closeDrawer(true); }"); check("…logged too", "gesture" in log(), log()[-300:])
+    works("…and everything works again")
+    # a normal drag and a pull still work
+    fresh(); x, y = mid(row_sel(1, ".ttl")); h = page.evaluate("document.querySelector('.row').getBoundingClientRect().height"); ev("touchStart", x, y); page.wait_for_timeout(700)
+    for i in range(1, 11): ev("touchMove", x, y + h * 2.4 * i / 10); page.wait_for_timeout(40)
+    ev("touchEnd"); page.wait_for_timeout(700); order = page.evaluate("[...document.querySelectorAll('.row')].map(r => r.dataset.id)")
+    check("a normal drag still moves the task", order.index("t-1") == 2, order)
+    x, y = mid(row_sel(3, ".ttl")); ev("touchStart", x, y); ev("touchMove", x, y + 40); ev("touchMove", x, y + 60); page.evaluate(redraw); ev("touchMove", x, y + 80); ev("touchEnd"); page.wait_for_timeout(300)
+    check("a pull whose row is redrawn doesn't stay open", page.evaluate("document.querySelector('#ptr').getBoundingClientRect().height") < 1)
+    check("no page errors", not errors, errors[:3]); ctx.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -4345,7 +4482,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:
