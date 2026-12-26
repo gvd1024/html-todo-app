@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`), HTA Alarms (`android/`), HTA Alarms for Windows (new) |
 | **Baseline** | v0.2.0-dev, build 2026-12-22c, data format 5 |
 | **Theme** | Due date = deadline, remind date = when to start; finishing a task in one tap, everywhere; reminders on the PC |
-| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26b), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
+| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26c), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
 | **Last updated** | 2026-12-26 |
 
 ## Ground rules
@@ -309,6 +309,7 @@ Details filled in while building **(choices)**:
 - **A folder without a readable `_todo.json`** is never written to.
 - If a reminder was answered elsewhere right before a new round, the popup can flash and close.
 - **In a format 5 folder** (today's HTA next to the new HTA Alarms) the format 5 rules count, and the folder is never raised: Dismiss takes the reminder out of the file; on a repeating task Dismiss and Snooze stay on the device, because today's HTA moves those reminders itself at check-off. The new rules start once HTA has raised the folder to 6.
+- **Fixed after Geoff's first phone test (2026-12-26):** Done, Dismiss and Snooze couldn't write on any phone, because the search for `_todo.json`'s format used `\G`, which never matches on Android. Fixed, and `core`'s tests now also run on an Android emulator in Actions.
 - **Samsung line:** now says that HTA Alarms missing from the + list means it's already Unrestricted (approved 2026-12-21).
 
 **R2-23 impact:** none beyond R3-1 and R3-2 (same writes, with `If-Match`).

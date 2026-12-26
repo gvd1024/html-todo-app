@@ -30,7 +30,8 @@ object Config {
                     val s = i; i++
                     while (i < text.length && text[i] != '"') { if (text[i] == '\\') i++; i++ }
                     if (depth == 1 && i < text.length && text.substring(s, i + 1) == "\"format\"") {
-                        val m = Regex("\\G\\s*:\\s*(\\d{1,9})(?=\\s*[,}])").find(text, i + 1)
+                        // cut the text and anchor with ^: \G with a start index never matches in Android's regex engine
+                        val m = Regex("^\\s*:\\s*([0-9]{1,9})\\s*[,}]").find(text.substring(i + 1))
                         if (m != null) { if (hit != null) return null; hit = m.groupValues[1].toInt() }
                     }
                 }

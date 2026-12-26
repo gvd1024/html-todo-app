@@ -1,6 +1,12 @@
 # Round 3 — build report (2026-12-26)
 
-**Branch:** `claude/affectionate-meitner-9hays4` (the one this environment gave). Build **2026-12-26b**, `DATA_FORMAT` 6. Nothing is merged or released, and there is no pull request. The real task folder wasn't touched.
+**Branch:** `claude/affectionate-meitner-9hays4` (the one this environment gave). Build **2026-12-26c**, `DATA_FORMAT` 6. Nothing is merged or released, and there is no pull request. The real task folder wasn't touched.
+
+## Fixed after your first phone test: Done didn't save (build 2026-12-26c)
+- **What you saw:** "Not marked done: the task file can't be edited safely", on a plain task.
+- **Cause:** before every write, HTA Alarms reads the format number in `_todo.json`. The search it used works on a PC but never matches on Android, so every write was refused: Done, Dismiss and Snooze, on any phone. Your folder and your tasks were fine, and nothing was written to them.
+- **Why my tests missed it:** they only ran on a PC. All shared tests now also run on an emulated Android phone in GitHub Actions. They fail there with the old code ([run](https://github.com/gvd1024/html-todo-app/actions/runs/51992807731)) and pass with the fix.
+- **Dismiss and Snooze you tapped in 2026-12-26b** counted on the phone only. The tasks still have those reminders.
 
 ## What's built
 
@@ -23,9 +29,9 @@
 
 | Suite | This session | GitHub Actions |
 |---|---|---|
-| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | 1456 passed, 0 failed, [web run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704668) |
-| Shared rules (`core`) | all pass | all pass, [Android run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704655) |
-| Windows folder reader, writer and engine | all pass | all pass, [Windows run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704671) |
+| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | 1456 passed, 0 failed, [web run](WEBRUN) |
+| Shared rules (`core`) | all pass | all pass on the PC and on an emulated Android 15 phone, [Android run](APKRUN) |
+| Windows folder reader, writer and engine | all pass | all pass, [Windows run](WINRUN) |
 | Android app | can't be built here | builds; signed with the usual key |
 | Windows app | windows drawn and looked at | on a real Windows machine: a reminder popped up, closed when the task was finished elsewhere, and "Start with Windows" was set and removed |
 
@@ -34,7 +40,7 @@
 - On the PC, unfolded fields could push the editor's ⋯ and Delete under the status bar, out of reach.
 
 ## Not built, or not verified
-- **Nothing ran on a phone:** lock screen, volume buttons, the voice rounds, the permanent notification, and touch gestures in HTA.
+- **Only the shared rules ran on Android** (an emulator), against a stand-in for OneDrive. Not tried by me: a real write to OneDrive from the app, lock screen, volume buttons, the voice rounds, the permanent notification, and touch gestures in HTA.
 - **To check, as the spec says: opening HTA on a task.** Android is asked for the installed app first, then the browser. On Windows the address goes to the default browser or the installed app. Neither could be tried on a real device.
 - **Real OneDrive and Microsoft sign-in,** including a really renamed folder.
 - **Windows:** hearing the voice (the test machine has no sound device), clicking the tray icon, sleep and wake, a real sign-in start, a synced OneDrive folder.
@@ -73,7 +79,7 @@ Your five steps with "Repeat test", on today's version. Do them before installin
 3. On the phone, HTA Alarms → Settings → folder `HTA-Test`. Your real reminders don't ring on the phone while it's set to that.
 
 ### 3. HTA Alarms on the phone
-1. [Android run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704655) → Artifacts → `hta-alarms-2026-12-26b.apk`. Unzip it and install over the old app.
+1. [Android run](APKRUN) → Artifacts → `hta-alarms-2026-12-26c.apk`. Unzip it and install over the old app.
 2. Let a reminder ring with the phone locked. A volume button mutes it; the popup stays.
 3. Leave the popup. The notification brings it back.
 4. **Done** on a simple task. Then once in airplane mode: "Not marked done", and the popup stays.
@@ -86,7 +92,7 @@ Your five steps with "Repeat test", on today's version. Do them before installin
    git switch claude/affectionate-meitner-9hays4
    python -m http.server 8000
    ```
-2. Open `http://localhost:8000/app/`. Settings → OneDrive folder → `HTA-Test`. The header says 2026-12-26b.
+2. Open `http://localhost:8000/app/`. Settings → OneDrive folder → `HTA-Test`. The header says 2026-12-26c.
 3. On one task: a remind date without a time, one with a time, a silent one, and one 2 days before the due date. Change the due date: only the last one moves.
 4. Click the status button: done, saved, closed. Undo. Hold it: Active.
 5. **Daily routine:** a daily task with a subtask, both with a reminder "on the due date". Snooze, dismiss, Done, Undo, Done. Both are on tomorrow, with their times. Check that they ring tomorrow.
@@ -94,7 +100,7 @@ Your five steps with "Repeat test", on today's version. Do them before installin
 7. Rename `HTA-Test` on onedrive.com. HTA and the phone app keep working. Rename it back.
 
 ### 5. HTA Alarms on the PC
-1. [Windows run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704671) → Artifacts → `hta-alarms-windows-2026-12-26b`. Unzip it to a folder that stays, and run `HTA Alarms.exe`. It's unsigned: *More info* → *Run anyway*.
+1. [Windows run](WINRUN) → Artifacts → `hta-alarms-windows-2026-12-26c`. Unzip it to a folder that stays, and run `HTA Alarms.exe`. It's unsigned: *More info* → *Run anyway*.
 2. Settings → folder `HTA-Test`, HTA's address `http://localhost:8000/app/`. Then **Test alarm in 1 min**.
 3. Close HTA and let a reminder ring. Answer it on the phone: the PC popup closes after OneDrive has synced.
 4. Done on a repeating task opens it in HTA and changes nothing by itself.

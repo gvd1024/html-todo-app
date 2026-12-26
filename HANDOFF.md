@@ -8,8 +8,8 @@
 5. Optional background: `private/` (only on Geoff's home PC; local and git-ignored).
 
 ## Current state
-**Latest (2026-12-26): round 3 is built on the branch `claude/affectionate-meitner-9hays4`, not merged, not released.** Build **2026-12-26b**, data format 6. All 11 items of `docs/specs/round-3-spec.md` plus the Samsung line; each section has a **Built** note with Claude's choices. `main` is unchanged (2026-12-22c, format 5).
-- **Waiting for Geoff's tests.** Results, downloads, what couldn't be checked and the test steps: `docs/briefs/r3-report.md`.
+**Latest (2026-12-26): round 3 is built on the branch `claude/affectionate-meitner-9hays4`, not merged, not released.** Build **2026-12-26c**, data format 6. All 11 items of `docs/specs/round-3-spec.md` plus the Samsung line; each section has a **Built** note with Claude's choices. `main` is unchanged (2026-12-22c, format 5).
+- **Waiting for Geoff's tests.** Build b couldn't save Done, Dismiss or Snooze on a phone (found by Geoff); fixed in build c. Results, downloads, what couldn't be checked and the test steps: `docs/briefs/r3-report.md`.
 - **Test the new HTA on a copy folder, never on `HTA-Data`:** it raises a folder to format 6, and the live HTA then opens it read-only. The new HTA Alarms never raises a folder, so it can go on the phone first.
 - **Release order, only after Geoff's go-ahead:**
     1. The step 13 test on the live build (before the new APK).

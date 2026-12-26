@@ -29,8 +29,8 @@ data class Entry(val date: LocalDate, val time: LocalTime?, val silent: Boolean,
  * tests/fixtures/frontmatter.
  */
 object Remind {
-    private val RE = Regex("^(\\d{4}-\\d{2}-\\d{2})(?: (\\d{2}):(\\d{2}))?( silent)?(?: due([+-])(\\d{1,3})(?:@(\\d{2}):(\\d{2}))?)?$")
-    private val YMD = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
+    private val RE = Regex("^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}):([0-9]{2}))?( silent)?(?: due([+-])([0-9]{1,3})(?:@([0-9]{2}):([0-9]{2}))?)?$")
+    private val YMD = Regex("^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
 
     /** null = doesn't fit the grammar: ⚠ in HTA, kept as it is, never rings. */
     fun entry(s: String): Entry? {
