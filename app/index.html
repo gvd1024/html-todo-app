@@ -596,7 +596,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-22c';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-26a';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 6;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22); 6 = date-only, silent and relative reminders (R3-1)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -1663,7 +1663,7 @@ async function loadAll(){
     keepOpenEdit(prev);
     S.offline = false;
     syncLists(); render();
-    setTimeout(() => { rmdPrune(); remindTick().catch(() => {}); }, 300);   // R2-22: reminders due while the app was closed
+    setTimeout(() => { rmdPrune(); remindTick().catch(() => {}); openLinked(); }, 300);   // R2-22: reminders due while the app was closed
   } finally { busy(-1); }
 }
 /* T1-1: a full load replaces every task object. The open drawer must not end up holding a newer version than the text
@@ -3733,6 +3733,27 @@ window.addEventListener('hashchange', () => { if (location.hash !== '#no-hta-ala
   toast('HTA Alarms isn’t installed on this phone (or Android blocked the link).'); });
 if (location.hash === '#no-hta-alarms') history.replaceState(null, '', location.href.split('#')[0]);
 
+/* ---------------- R3-6 / R3-7: open one task from a link (…/app/#task=<id>) ----------------
+   HTA Alarms uses it for a Done it can't do itself (repeating, or with open subtasks or checklist lines). It only opens
+   the task: any web page could contain such a link, so nothing is ever completed or changed by it. The link waits until
+   the tasks are loaded (sign-in, Reconnect). */
+let linkedTask = null;
+function readTaskLink(url){ const m = /#task=([A-Za-z0-9_-]{1,80})$/.exec(url || location.href); if (!m) return false;
+  linkedTask = m[1]; if (/^#task=/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]); return true; }
+async function openLinked(){
+  const id = linkedTask; if (!id || !S.store || S.store.ready !== true || S.firstFill) return;
+  linkedTask = null;
+  if (S.editing === id) return;
+  if (S.editing && isDirty()) return toast('Save or close the open task first, then tap the reminder again.', 5000);
+  if (!get(id)) await poll(true);
+  const t = get(id); if (!t) return toast('The task from the reminder isn’t in this folder.', 5000);
+  if (S.editing) closeDrawer(true);
+  openDrawer(id);
+}
+readTaskLink();
+window.addEventListener('hashchange', () => { if (readTaskLink()) openLinked(); });
+try { window.launchQueue?.setConsumer(p => { if (p?.targetURL && readTaskLink(p.targetURL)) openLinked(); }); } catch {}     // the installed app, already open: no reload (manifest: launch_handler)
+
 /* ---------------- R2-22: the in-app reminder popup (any device, while HTA is open) ----------------
    Every 10 s: entries whose time has come, on open/active tasks, not yet shown on this device. localStorage
    todo.remindSeen = { "<scope>|<task id>|<entry>": { at, tab } } keeps another tab (or a reload) from showing it again;
@@ -3751,7 +3772,7 @@ function rmdPrune(){
 }
 S.rmdQueue = [];
 async function remindTick(){
-  if (!S.store || S.firstFill || S.tooNew) return;
+  if (!S.store || S.firstFill || S.tooNew || !ls.get('todo.remindPopups', true)) return;      // R3-7: off where HTA Alarms for Windows does the popups
   const now = Date.now(), seen = ls.get(RMD_SEEN, {});
   for (const t of all()){
     if (!rmdRingable(t)) continue;
@@ -4592,9 +4613,11 @@ function settingsDialog(){
     <fieldset><legend>Network lock</legend>
       <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-netlock" ${window.__NETLOCK__?'checked':''}> <span><b>Block all network access</b> — the browser stops this page from connecting anywhere (OneDrive sign-in is off; use a local folder). Applies on reload.</span></label>
     </fieldset>
-    ${IS_ANDROID ? `<fieldset><legend>Reminders on this phone (R2-22)</legend>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-alarmspoke" ${ls.get('todo.alarmsPoke', false)?'checked':''}> <span><b>Tell HTA Alarms right away</b> after a reminder is set, changed or removed here (turn on once HTA Alarms is installed). Without it, HTA Alarms picks changes up by the next quarter hour.</span></label>
-    </fieldset>` : ''}
+    <fieldset><legend>Reminders on this device</legend>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-rmdpop" ${ls.get('todo.remindPopups', true)?'checked':''}> <span><b>Reminder popups in HTA</b> while it's open. Turn this off where HTA Alarms runs, or you get two popups.</span></label>
+    ${IS_ANDROID ? `
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-alarmspoke" ${ls.get('todo.alarmsPoke', false)?'checked':''}> <span><b>Tell HTA Alarms right away</b> after a reminder is set, changed or removed here (turn on once HTA Alarms is installed). Without it, HTA Alarms picks changes up by the next quarter hour.</span></label>` : ''}
+    </fieldset>
     <fieldset><legend>Where your task files are</legend>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="src" value="onedrive" ${src==='onedrive'?'checked':''} ${window.__NETLOCK__?'disabled':''}> OneDrive (phone + PC)${window.__NETLOCK__?' — off while the network lock is on':''}</label>
       <label style="display:block;font-size:12px;color:var(--muted);margin:4px 0 8px 24px">Folder (from the top of your OneDrive)<input type="text" id="m-folder" value="${esc(ls.get('todo.folder', DEFAULT_FOLDER))}"></label>
@@ -4608,6 +4631,7 @@ function settingsDialog(){
       if (a !== 'ok'){ applyTextSize(textSize()); return closeModal(); }          // cancel: undo the size preview
       const size = +document.querySelector('input[name=tsz]:checked').value;
       ls.set('todo.textSize', size); applyTextSize(size);
+      ls.set('todo.remindPopups', $('#m-rmdpop').checked); if (!$('#m-rmdpop').checked) S.rmdQueue = [];
       if ($('#m-alarmspoke')) ls.set('todo.alarmsPoke', $('#m-alarmspoke').checked);
       const nsrc = document.querySelector('input[name=src]:checked').value; const folder = $('#m-folder').value.trim().replace(/^\/+|\/+$/g, '') || DEFAULT_FOLDER;
       const lock = $('#m-netlock').checked; const lockChanged = lock !== !!window.__NETLOCK__;

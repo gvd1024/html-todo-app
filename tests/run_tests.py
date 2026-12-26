@@ -4473,6 +4473,31 @@ def test_r311_gestures(browser):
     check("no page errors", not errors, errors[:3]); ctx.close()
 
 
+
+def test_tasklink(browser):
+    print("\n[link] R3-6, R3-7: a link opens a task and changes nothing; reminder popups off on this device")
+    files = {"a.md": r3_fm("t-a", "Water plants", "due: 2026-12-27\nremind: 2026-12-26 08:00\nrepeat: weekly\n"), "b.md": r3_fm("t-b", "Other", order=2)}
+    ctx, page, errors, fg = r3_open(browser, files, fields=False)
+    f0 = dict(fg.files()); page.evaluate("() => { document.querySelector('#modal-bg').classList.contains('on') && __todo.closeModal?.(); }")
+    page.goto(APP + "#task=t-a"); page.wait_for_timeout(900)
+    check("open already: the link opens the task, the address is clean again", page.evaluate("__todo.S.editing") == "t-a" and "#" not in page.url, (page.evaluate("__todo.S.editing"), page.url))
+    page.goto(APP + "?x=1#task=t-b"); page.wait_for_function("__todo.S.editing === 't-b'", timeout=8000)
+    check("a fresh start with the link opens the task once loaded", True)
+    page.fill("#f-title", "Other edited"); page.goto(APP + "#task=t-a"); page.wait_for_timeout(300)
+    check("unsaved changes: the open task stays", page.evaluate("__todo.S.editing") == "t-b" and page.input_value("#f-title") == "Other edited" and "first" in page.inner_text("#toast"), page.inner_text("#toast"))
+    page.evaluate("() => __todo.closeDrawer(true)")
+    page.goto(APP + "#task=t-nope"); page.wait_for_timeout(700); check("an unknown id: says so", "isn’t in this folder" in page.inner_text("#toast"), page.inner_text("#toast"))
+    page.goto(APP + "#task=%3Cimg%20src=x%3E"); page.wait_for_timeout(200); check("odd ids are ignored; nothing was written by any link", page.evaluate("__todo.S.editing") is None and fg.files() == f0)
+    page.evaluate("() => { localStorage.setItem('todo.remindPopups', 'false'); __todo.S.rmdQueue = []; }"); page.reload(); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true && !__todo.S.firstFill")
+    fg.ext_edit("b.md", files["b.md"].replace("order:", "remind: %s\norder:" % page.evaluate("(() => { const d = new Date(Date.now() - 60000), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; })()")))
+    page.evaluate("() => __todo.poll(true)"); page.wait_for_timeout(11000)
+    pop = lambda: page.locator("#modal-bg.on").count()
+    check("popups off on this device: none appear", pop() == 0)
+    page.click("#app-menu"); page.locator("#pop button", has_text="Settings").click(); check("…the setting shows it", not page.is_checked("#m-rmdpop")); page.check("#m-rmdpop"); page.click("#modal [data-a=ok]"); page.wait_for_timeout(11500)
+    check("turned on again: the popup comes", pop() == 1 and "Other" in page.inner_text("#modal"), page.inner_text("#modal") if pop() else "")
+    check("no page errors", not errors, errors[:3]); ctx.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -4482,7 +4507,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("tasklink", test_tasklink), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:
