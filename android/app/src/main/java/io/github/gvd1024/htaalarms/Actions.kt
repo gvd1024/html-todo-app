@@ -9,7 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * The answers (R2-22, R3-1, R3-6): Done, Dismiss, Snooze, Reschedule. They go to the task file, for repeating tasks too:
+ * The answers (R2-22, R3-1, R3-6): Done, Dismiss, Snooze, Reschedule. They go to the task file (for repeating tasks only
+ * once the folder is at data format 6; before that they stay on this phone, see [WriteBack.edit]):
  * a line-level edit with If-Match, once more after a 412; gone elsewhere → just stop. When the file can't be written
  * (offline, signed out, a newer data format), Dismiss and Snooze are kept on this phone and the message says so; Done
  * says "Not marked done" and the popup stays.
@@ -26,10 +27,11 @@ object Actions {
         val r = Planner.find(st.index.values, key) ?: run { Scheduler.replan(ctx); return "That reminder is gone (changed elsewhere)." }
         val zone = ZoneId.systemDefault()
         val to = when (kind) { "dismiss" -> null; "at" -> to0; else -> Remind.snooze(kind, r.entry, Instant.now(), zone) }
-        val local = { why: String ->
+        val device = { why: String ->
             State.edit(ctx) { s -> s.rung[key] = System.currentTimeMillis(); if (to != null) s.snoozed[key] = Remind.epochMillis(to, zone)!! else s.snoozed.remove(key) }
-            Scheduler.replan(ctx); why + " On this phone only: the task file still has the old reminder."
+            Scheduler.replan(ctx); why
         }
+        val local = { why: String -> device("$why On this phone only: the task file still has the old reminder.") }
         val res = try { WriteBack.edit(Graph { Auth.token(ctx) }, r.itemId, r.path, r.entry, to, st.configId) }
             catch (e: Auth.SignInNeeded) { return local("Sign-in needed.") }
             catch (e: Exception) { return local("No connection.") }
@@ -37,6 +39,7 @@ object Actions {
             WriteBack.Result.WRITTEN -> { State.edit(ctx) { it.rung[key] = System.currentTimeMillis(); it.snoozed.remove(key) }; Checker.check(ctx, "after $kind"); if (to == null) "Dismissed" else "Moved to $to" }
             WriteBack.Result.GONE -> { Checker.check(ctx, "gone"); "It was already changed elsewhere." }
             WriteBack.Result.NEWER -> local("This folder is from a newer HTA: update HTA Alarms.")
+            WriteBack.Result.DEVICE -> device(if (to == null) "Dismissed: it comes back with the next repeat." else "Snoozed on this phone.")
             WriteBack.Result.CONFLICT -> local("The task keeps changing elsewhere.")
             else -> local("The task file can't be edited safely (check it in HTA).")
         }
@@ -58,7 +61,7 @@ object Actions {
             WriteBack.Result.HANDOFF -> { Scheduler.armFollowUp(ctx); (if (r.repeats) "It repeats: finish it in HTA." else "It has open items: finish it in HTA.") to r.taskId }
             WriteBack.Result.NEWER -> "Not marked done: this folder is from a newer HTA. Update HTA Alarms." to null
             WriteBack.Result.CONFLICT -> "Not marked done: the task keeps changing elsewhere. Try again." to null
-            WriteBack.Result.REFUSED -> "Not marked done: the task file can't be edited safely (check it in HTA)." to null
+            WriteBack.Result.REFUSED, WriteBack.Result.DEVICE -> "Not marked done: the task file can't be edited safely (check it in HTA)." to null
         }
     }
 }

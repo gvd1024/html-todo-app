@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         line(am.getStreamVolume(AudioManager.STREAM_ALARM) > 0, "Alarm volume above zero (${am.getStreamVolume(AudioManager.STREAM_ALARM)}/${am.getStreamMaxVolume(AudioManager.STREAM_ALARM)})", "Open") {
             open(Intent(AndroidSettings.ACTION_SOUND_SETTINGS)) }
         val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        line(null, if (samsung) "Samsung: add HTA Alarms to “Never sleeping apps” (can't be checked from here): Settings → Battery → Background usage limits → Never sleeping apps → +"
+        line(null, if (samsung) "Samsung: add HTA Alarms to “Never sleeping apps” (can't be checked from here): Settings → Battery → Background usage limits → Never sleeping apps → +. If HTA Alarms isn't in that + list, it's already Unrestricted: nothing to do."
                    else "Some phone makers stop background apps: allow HTA Alarms to run in the background (can't be checked from here)", "Open") {
             open(*(if (samsung) arrayOf(Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
                     Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"))) else emptyArray()),

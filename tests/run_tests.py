@@ -2857,6 +2857,7 @@ def test_r211_fast_entry(browser):
 
     # ---- R2-15 Delete all colour ----
     row(page, "Solar panel cleaning").locator(".row-more").click(); page.locator("#pop button", has_text="Delete").click(); page.wait_for_selector("#modal [data-a=ok]")
+    page.mouse.move(2, 2); page.wait_for_timeout(300)      # the resting colour, not the hover one
     st = page.eval_on_selector("#modal [data-a=ok]", "b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color, b.textContent]")
     check("R2-15: Delete all is white text on a deep red (readable), not red on blue", st[0] == "rgb(201, 48, 44)" and st[1] == "rgb(255, 255, 255)" and st[2] == "Delete all", st)
     page.screenshot(path=str(SHOTS / "49-phone-delete-all.png"))
@@ -3975,6 +3976,65 @@ def test_r31_rules(browser):
               "WARN" in part("stale.md") and "WARN" in part("nodue.md") and "info" in part("snz.md") and "WARN" not in part("snz.md") and "ERROR" in part("bad.md"), out)
 
 
+def test_r3_days(browser):
+    """R3-2: the daily routine over four days, in both repeat modes, with a subtask: snooze, ring again, dismiss, Done, Undo, Done."""
+    print("\n[days] the daily routine over several days")
+    ctx, page, errors, fg = r3_open(browser, {"a.md": r3_fm("t-a", "A")}); fx = ROOT / "tests" / "fixtures" / "frontmatter"
+    odd = "\ufeff---\r\nstatus: open   # mine\r\nweird: \"kept\"\r\ntitle: 'Quoted: title'\r\nid: t-odd\r\nremind: [\"2026-12-28 17:00\", junk]\r\ndue: 2026-12-30\r\ntags_x: [a,  b]\r\n---\r\nLine 1\nLine 2\r\n"
+    texts = {f.name: f.read_bytes().decode("utf-8") for f in sorted(fx.glob("*.md"))} | {"odd": odd}
+    r = page.evaluate("""texts => { const T = __todo, bad = []; let n = 0;
+      for (const [name, text] of Object.entries(texts)){ const mk = () => T.parseTask('x.md', text, 'v1'), t = mk(); if (t.readonly || t.noId) continue; n++;
+        if (T.taskText(t) !== text) bad.push([name, 'unchanged', T.taskText(t)]);
+        const want = T.donePatch(text, '2026-12-25'), d = mk(); d.status = 'done'; d.completed = d.completed || '2026-12-25'; d.remind = T.remindDone(d.remind);
+        if (want != null && T.taskText(d) !== want) bad.push([name, 'done', T.taskText(d), want]);
+        const lines = x => x.split(/(?<=\\n)/), o = mk(); o.order = 7.5; const ol = lines(text), nl = lines(T.taskText(o)).filter(l => !/^order: 7\\.5\\r?\\n$/.test(l));
+        if (!T.taskText(o).includes('order: 7.5') || nl.join('') !== ol.filter(l => !/^order:/.test(l)).join('')) bad.push([name, 'order', T.taskText(o)]);
+        const b = mk(); b.body = 'New\\nbody\\n'; const bt = T.taskText(b); if (T.parseTask('x.md', bt, '').body !== b.body || !text.startsWith(bt.slice(0, bt.indexOf('New')).trimEnd())) bad.push([name, 'body', bt]); }
+      return [n, bad]; }""", texts)
+    check("saving changes only the lines it needs (every fixture: nothing, Done = HTA Alarms' bytes, order, body)", r[0] >= 12 and not r[1], (r[0], r[1][:3])); ctx.close()
+    for mode, rep in (("Recycle", "daily"), ("Copy", "daily, keep copies")):
+        files = {"pills.md": r3_fm("t-pills", "Pills", "due: 2026-12-25\nremind: [2026-12-25 09:30 due+0@09:30, 2026-12-25 09:35 silent]\nodd: \"kept\"\nrepeat: %s\n" % rep),
+                 "water.md": r3_fm("t-water", "Water", "parent: t-pills\ndue: 2026-12-25\nremind: 2026-12-25 09:40 due+0@09:40\n", order=2)}
+        ctx, page, errors, fg = r3_open(browser, files)
+        mds = lambda: {n: t for n, t in fg.files().items() if n.endswith(".md") and not n.startswith(".trash")}
+        cur = lambda title: next((n for n, t in mds().items() if f"title: {title}\n" in t and "status: open" in t), None)
+        text = lambda: page.inner_text("#modal .rmd-pop-text") if page.locator("#modal .rmd-pop-text").count() else ""
+
+        def ring(answers):
+            """Answer every popup that is due now ({text: button}). → what popped up"""
+            seen = []
+            for _ in range(6):
+                page.evaluate("() => __todo.remindTick()"); page.wait_for_timeout(350); t = text()
+                if not t: break
+                seen.append(t); page.click(f"#modal [data-a='{answers.get(t, 'dismiss')}']"); page.wait_for_timeout(450)
+            return sorted(seen)
+
+        def done():
+            page.evaluate("id => { __todo.toggleDone(__todo.get(id)); }", r3_line(fg, cur("Pills"), "id")); page.wait_for_timeout(500)
+            if page.locator("#modal [data-a=all]").count():
+                page.click("#modal [data-a=all]"); page.wait_for_timeout(300)
+                if page.locator("#modal [data-a=all]").count(): page.click("#modal [data-a=all]")      # "Check all" asks for a second tap
+            page.wait_for_timeout(700)
+
+        for day in (25, 26, 27, 28):
+            d, n = f"2026-12-{day}", f"2026-12-{day + 1}"
+            first = ring({"Pills": "s:10m"})
+            check(f"{mode}, Dec {day}: both ring{' (the two due together at once)' if day == 25 else ''}", set(first) == {"Pills", "Water"}, (first, mds()))
+            page.evaluate("() => __shift(11 * 60000)"); again = ring({})
+            check(f"{mode}, Dec {day}: snoozed rings again, dismissed doesn't", again and set(again) == {"Pills"}, again)
+            page.evaluate("() => __shift(60 * 60000)"); quiet = ring({}); before = mds()
+            check(f"{mode}, Dec {day}: after Dismiss it stays quiet; the dates and rules are still in the files", quiet == [] and f"{d} due+0@09:30" in r3_line(fg, cur("Pills"), "remind") and r3_line(fg, cur("Water"), "remind") == f"{d} due+0@09:40", (quiet, before))
+            done(); after = mds(); r3_undo(page); page.wait_for_timeout(700)
+            check(f"{mode}, Dec {day}: Done, then Undo: the same bytes, no file more or less", mds() == before and after != before, (before, mds()))
+            done(); p, w = cur("Pills"), cur("Water")
+            check(f"{mode}, Dec {day}: Done moves both to the next day, with their times; the fixed reminder goes",
+                  bool(p and w) and [r3_line(fg, p, "due"), r3_line(fg, p, "remind"), r3_line(fg, w, "due"), r3_line(fg, w, "remind")] == [n, f"{n} 09:30 due+0@09:30", n, f"{n} 09:40 due+0@09:40"]
+                  and r3_line(fg, w, "parent") == r3_line(fg, p, "id") and ('odd: "kept"' if mode == "Recycle" else "odd: kept") in fg.files()[p] and 'odd: "kept"' in fg.files()["pills.md"], mds())
+            check(f"{mode}, Dec {day}: exactly one open Pills and one open Water", sum("status: open" in t for t in mds().values()) == 2 and len(mds()) == (2 if mode == "Recycle" else 2 * (day - 23)), sorted(mds()))
+            page.evaluate("() => { __shift((24 * 60 - 71) * 60000); __todo.newDayCheck(); }"); page.wait_for_timeout(300)
+        check(f"{mode}: no page errors, If-Match on every write", not errors and not fg.violations, (errors[:3], fg.violations[:2])); ctx.close()
+
+
 def test_r33_picker(browser):
     print("\n[29] R3-3: setting reminders in the editor (date only, spoken, silent, relative)")
     F = r3_fm
@@ -4509,7 +4569,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("tasklink", test_tasklink), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r3days", test_r3_days), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("tasklink", test_tasklink), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:

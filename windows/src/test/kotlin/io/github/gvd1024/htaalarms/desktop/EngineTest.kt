@@ -32,7 +32,7 @@ class EngineTest {
     private fun engine() = Engine(Memory(data.resolve("state.json")), data.resolve("tmp"), { zone }, { now })
     private fun started(): Engine { val e = engine(); assertEquals(null, e.configure(root.toString(), "")); return e }
 
-    @Before fun setUp() { root = tmp.newFolder("tasks").toPath(); data = tmp.newFolder("data").toPath(); put("_todo.json", "{\n  \"format\": 5,\n  \"folders\": []\n}\n") }
+    @Before fun setUp() { root = tmp.newFolder("tasks").toPath(); data = tmp.newFolder("data").toPath(); put("_todo.json", "{\n  \"format\": 6,\n  \"folders\": []\n}\n") }
 
     @Test fun ringsWaitsAndIsAnswered() {
         put("Home/a.md", task("t-a", "remind: 2026-12-28 17:00\r\n")); val e = started()
@@ -45,7 +45,7 @@ class EngineTest {
         val a = e2.answer(k, "10m"); assertTrue(a.message, a.answered)
         assertEquals(task("t-a", "remind: 2026-12-28 17:30\r\n"), get("Home/a.md")); assertEquals(0, e2.popups().size)
         now = ms("2026-12-28T17:30"); assertTrue(e2.tick()); e2.answer(e2.popups()[0].key, "dismiss")
-        assertEquals("Dismiss leaves the date", task("t-a", "remind: 2026-12-28\r\n"), get("Home/a.md")); assertTrue("the folder says format 6", get("_todo.json").contains("\"format\": 6,\n"))
+        assertEquals("Dismiss leaves the date", task("t-a", "remind: 2026-12-28\r\n"), get("Home/a.md"))
         assertEquals("nothing else in the folder", listOf("Home/a.md", "_todo.json"), files())
     }
 
@@ -71,6 +71,20 @@ class EngineTest {
         assertTrue(e.done(by["Task é t-a"]!!.key).answered); assertEquals(task("t-a", "completed: 2026-12-28\r\n").replace("status: open", "status: done"), get("a.md"))
         for (id in listOf("t-r", "t-p", "t-l")) { val r = e.done(by["Task é $id"]!!.key); assertEquals("$id: HTA finishes it", id, r.openTask); assertFalse(r.answered) }
         for (f in listOf("r.md", "p.md", "c.md", "l.md", "_todo.json")) assertEquals(all[f], get(f)); assertEquals("those popups stay", 3, e.popups().size); assertEquals("…without the voice", 0, e.speaking().size)
+    }
+
+    /** The way a day goes in a format 5 folder next to today's HTA, which moves the reminders itself when the task is checked off. */
+    @Test fun dailyRoutineInFormat5() {
+        put("_todo.json", "{\"format\": 5}"); 
+        fun pills(d: Int) = task("t-a", "due: 2026-12-$d\r\nremind: 2026-12-$d 17:00\r\nrepeat: daily\r\n")
+        put("a.md", pills(28)); val e = started()
+        for (d in 28..31) {
+            now = ms("2026-12-${d}T17:00"); assertTrue("rings on Dec $d", e.tick()); val k = e.popups().single().key
+            assertEquals("Snoozed on this PC.", e.answer(k, "10m").message); now += 9 * m; assertFalse(e.tick()); now += m; assertTrue("…again after the snooze", e.tick())
+            assertTrue(e.answer(k, "dismiss").message.startsWith("Dismissed")); now += 60 * m; assertFalse("dismissed = quiet", e.tick())
+            assertEquals("the file is left alone", pills(d), get("a.md")); assertEquals("{\"format\": 5}", get("_todo.json"))
+            if (d < 31) { put("a.md", pills(d + 1)); e.check() }          // checked off in HTA
+        }
     }
 
     @Test fun newerFolder() {

@@ -597,7 +597,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-26a';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2026-12-26b';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 6;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22); 6 = date-only, silent and relative reminders (R3-1)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
@@ -1547,7 +1547,7 @@ function fmSetKey(text, key, value){
   const old = ks.length ? rpValue(ks[0].rest, lines.slice(ks[0].start + 1, ks[0].end).map(l => l[0])) : [];
   if (!old) return null;
   const rawOf = new Map(old.map(x => [x.value, x.raw]));
-  const dump = v => jsyaml.dump(String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
+  const dump = v => jsyaml.dump(typeof v === 'number' ? v : String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
   const flowOk = x => /^['"]/.test(x) || !/[,\[\]{}]/.test(x);          // inside [ … ] a bare , [ ] { } would split or break the list
   const tok = v => { const x = rawOf.get(v) ?? dump(v); return !Array.isArray(value) || flowOk(x) ? x : rpQuote(v); };
   const empty = value == null || value === '' || (Array.isArray(value) && !value.length);
@@ -1561,6 +1561,28 @@ function fmSetKey(text, key, value){
     at = prev ? prev.end : close; }
   lines.splice(at, del, ...out);
   return bom + lines.map(l => l[0] + l[1]).join('');
+}
+/* The text to save for a task that has a file (pure): only the lines whose value changed are touched, in the front matter
+   (fmSetKey, remindPatch) and the body, so key order, comments, quoting and unknown keys stay as they are. A state that is
+   exactly the one before the last save (Undo) gives that file's own bytes back. The result is read again and must say what
+   the task says; if it doesn't, or a line can't be edited safely, the whole file is written new (serializeTask). */
+const TASK_FIELDS = ['title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'remind', 'remind_text', 'repeat', 'series', 'completed', 'demoted_into'];
+const remindSame = (a, b) => { const v = x => (x.remind || []).length ? remindValue(x) : null; return JSON.stringify(v(a)) === JSON.stringify(v(b)); };      // [] = no key
+function sameTask(a, b){ return a.id === b.id && a.body === b.body && !a.readonly && !a.noId && remindSame(a, b) && [...TASK_FIELDS, 'extra'].every(k => k === 'remind' || JSON.stringify(a[k]) === JSON.stringify(b[k])); }
+function taskText(t){
+  if (t.isNew || t.raw == null) return serializeTask(t);
+  const was = parseTask(t.file || 'x.md', t.raw, ''); if (sameTask(was, t)) return t.raw;
+  if (t.before != null && sameTask(parseTask(t.file || 'x.md', t.before, ''), t)) return t.before;
+  if (was.readonly || was.noId) return serializeTask(t);
+  let out = t.raw;
+  for (const k of TASK_FIELDS){
+    const clear = k === 'remind' && t.status === 'done' && was.status !== 'done' && !(t.remind || []).length;      // Done also takes an empty `remind: []` out, like donePatch
+    if (!clear && (k === 'remind' ? remindSame(was, t) : JSON.stringify(was[k]) === JSON.stringify(t[k]))) continue;
+    out = k === 'remind' ? remindPatch(out, t.remind) : fmSetKey(out, k, t[k]); if (out == null) return serializeTask(t); }
+  if (was.body !== t.body){
+    const head = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(out); if (!head) return serializeTask(t);
+    out = head[0] + (/\n$/.test(head[0]) || !t.body ? '' : t.eol) + (t.eol === '\r\n' ? (t.body || '').replace(/\r?\n/g, '\r\n') : t.body || ''); }
+  return sameTask(parseTask(t.file || 'x.md', out, ''), t) ? out : serializeTask(t);
 }
 /* Done on one plain task, line by line (HTA Alarms' donePatch, the same bytes): status, completed, and the reminders go
    (⚠ entries stay). null when it can't be done safely. */
@@ -1815,7 +1837,7 @@ async function saveTask(t, { force = false, text: given = null, conflict = 'ask'
   if (t.readonly){ toast(`"${t.title}" has unreadable frontmatter — fix the file by hand first.`); return false; }
   const kept = remindTidy(t.remind, today(), remindRepeats(t));      // R3-4: the one place that tidies old remind dates
   if (kept.length !== (t.remind || []).length){ t.remind = kept; if (given != null) given = remindPatch(given, kept) ?? given; }
-  const text = given ?? serializeTask(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
+  const text = given ?? taskText(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
   busy(1);
   try {
     const nf = needsFormat(t); if (nf && !S.tooNew && !(await ensureFormat(nf))){ toast(`Could not update the folder to data format ${nf} — the reminder was not saved.`); return false; }
@@ -1833,6 +1855,7 @@ async function saveTask(t, { force = false, text: given = null, conflict = 'ask'
       if (expected !== undefined && (force || text !== t.raw)) t.version = await S.store.write(t.file, text, expected);   // a pure move writes nothing
       if (dirOf(t.file) !== dir) await moveFile(t, dir);
     }
+    if (text !== t.raw) t.before = t.raw;
     t.raw = text; t.isNew = false; t.diskChanged = false; t.unknown = unknownBits(t);
     S.offline = false; return true;
   } catch (e){
@@ -4884,7 +4907,7 @@ function sampleFiles(){
 
 /* ---------------- boot ---------------- */
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, FolderGone, ReadOnlyError, oneDriveStore,
-  useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
+  useStore, parseTask, serializeTask, taskText, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
   openDrawer, saveDrawer, closeDrawer, toggleDone, toggleActive, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, hideUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, toggleDone, toggleActive, statusTap, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */

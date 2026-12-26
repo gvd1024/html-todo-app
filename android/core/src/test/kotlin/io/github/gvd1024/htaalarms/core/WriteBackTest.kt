@@ -49,18 +49,20 @@ class WriteBackTest {
         assertEquals("two remind keys: never written", WriteBack.Result.REFUSED, WriteBack.edit(r, "I", "gate.md", "2026-11-14 09:00", null, "CFG"))
     }
 
-    @Test fun formatFirst() {
-        val f = Fake(file.replace("[2026-11-14 09:00, 2026-11-14 17:00]", "2026-11-14 17:00"))
-        assertEquals(WriteBack.Result.WRITTEN, WriteBack.edit(f, "I", "gate.md", "2026-11-14 17:00", null, "CFG"))
-        assertEquals("the folder says 6 before the task does", "CT", f.order)
-        assertEquals("{\n  \"folders\": [\"format\"],\n  \"x\": {\"format\": 3},\n  \"format\": 6\n}\n", f.config)
-        assertEquals(file.replace("[2026-11-14 09:00, 2026-11-14 17:00]", "2026-11-14"), f.text)
-        val s = Fake(file); WriteBack.edit(s, "I", "gate.md", "2026-11-14 17:00", "2026-11-14 17:10", "CFG")
-        assertEquals("a plain entry needs no bump", "T", s.order)
+    @Test fun format5And6() {
+        val one = file.replace("[2026-11-14 09:00, 2026-11-14 17:00]", "2026-11-14 17:00")
+        fun six(t: String) = Fake(t).also { it.config = it.config.replace("5", "6") }
+        val f = six(one); val c = f.config; assertEquals(WriteBack.Result.WRITTEN, WriteBack.edit(f, "I", "gate.md", "2026-11-14 17:00", null, "CFG"))
+        assertEquals("format 6: Dismiss leaves the date", one.replace("2026-11-14 17:00", "2026-11-14"), f.text); assertEquals(c, f.config)
+        val g = Fake(one); assertEquals(WriteBack.Result.WRITTEN, WriteBack.edit(g, "I", "gate.md", "2026-11-14 17:00", null, "CFG"))
+        assertEquals("format 5: Dismiss takes the entry out, as today's HTA does", one.replace("remind: 2026-11-14 17:00\r\n", ""), g.text); assertEquals("the folder's format is never raised", "T", g.order)
+        val rep = one.replace("weird:", "repeat: daily\r\nweird:")
+        for (to in listOf(null, "2026-11-14 17:10")) { val r = Fake(rep); assertEquals(WriteBack.Result.DEVICE, WriteBack.edit(r, "I", "gate.md", "2026-11-14 17:00", to, "CFG")); assertEquals("format 5: a repeating task keeps its schedule", rep, r.text) }
+        val h = six(rep); assertEquals(WriteBack.Result.WRITTEN, WriteBack.edit(h, "I", "gate.md", "2026-11-14 17:00", "2026-11-14 17:10", "CFG")); assertEquals(rep.replace("17:00", "17:10"), h.text)
         val n = Fake(file).also { it.config = "{\"format\": 7}" }
         assertEquals(WriteBack.Result.NEWER, WriteBack.edit(n, "I", "gate.md", "2026-11-14 17:00", null, "CFG"))
         assertEquals(WriteBack.Result.NEWER, WriteBack.done(n, "I", "gate.md", false, "2026-11-14", "CFG")); assertEquals("", n.order)
-        for (bad in listOf("", "[]", "{", "{\"format\": \"5\"}", "{\"format\": 5, \"format\": 6}")) assertEquals(bad, null, Config.bump(bad, 6))
+        for (bad in listOf("", "[]", "{", "{\"format\": \"5\"}", "{\"format\": 5, \"format\": 6}")) assertEquals(bad, null, Config.format(bad))
         assertEquals(WriteBack.Result.REFUSED, WriteBack.edit(Fake(file), "I", "gate.md", "2026-11-14 17:00", null, null))
     }
 

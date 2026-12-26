@@ -130,15 +130,17 @@ class Engine(private val memory: Memory, private val tempDir: Path, private val 
         if (kind == "at" && (to0 == null || Remind.parse(to0) == null)) return Answer("Not a valid time.", false)
         val r = Planner.find(index.values, key) ?: return gone(key, "That reminder is gone (changed elsewhere).")
         val to = when (kind) { "dismiss" -> null; "at" -> to0; else -> Remind.snooze(kind, r.entry, Instant.ofEpochMilli(clock()), zone()) ?: return Answer("Not a valid time.", false) }
-        fun local(why: String): Answer {
+        fun device(why: String): Answer {
             memory.waiting.remove(key); memory.rung[key] = clock(); if (to != null) memory.snoozed[key] = Remind.epochMillis(to, zone())!! else memory.snoozed.remove(key)
-            memory.save(); return Answer("$why On this PC only: the task file still has the old reminder.", true)
+            memory.save(); return Answer(why, true)
         }
+        fun local(why: String) = device("$why On this PC only: the task file still has the old reminder.")
         val res = try { WriteBack.edit(store(), r.itemId, r.path, r.entry, to, config()) } catch (e: Exception) { return local("The task file couldn't be written (${e.message}).") }
         return when (res) {
             WriteBack.Result.WRITTEN -> { memory.waiting.remove(key); memory.rung[key] = clock(); memory.snoozed.remove(key); memory.save(); check(); Answer(if (to == null) "Dismissed" else "Moved to $to", true) }
             WriteBack.Result.GONE -> gone(key, "It was already changed elsewhere.")
             WriteBack.Result.NEWER -> local("This folder is from a newer HTA: update HTA Alarms.")
+            WriteBack.Result.DEVICE -> device(if (to == null) "Dismissed: it comes back with the next repeat." else "Snoozed on this PC.")
             WriteBack.Result.CONFLICT -> local("The task keeps changing elsewhere.")
             else -> local("The task file can't be edited safely (check it in HTA).")
         }
@@ -157,7 +159,7 @@ class Engine(private val memory: Memory, private val tempDir: Path, private val 
             WriteBack.Result.HANDOFF -> Answer(if (r.repeats) "It repeats: finish it in HTA." else "It has open items: finish it in HTA.", false, r.taskId)
             WriteBack.Result.NEWER -> Answer("Not marked done: this folder is from a newer HTA. Update HTA Alarms.", false)
             WriteBack.Result.CONFLICT -> Answer("Not marked done: the task keeps changing elsewhere. Try again.", false)
-            WriteBack.Result.REFUSED -> Answer("Not marked done: the task file can't be edited safely (check it in HTA).", false)
+            WriteBack.Result.REFUSED, WriteBack.Result.DEVICE -> Answer("Not marked done: the task file can't be edited safely (check it in HTA).", false)
         }
     }
 

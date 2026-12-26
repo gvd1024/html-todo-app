@@ -11,14 +11,17 @@ interface FileApi {
     class NotFound : Exception("404: not found")
 }
 
-/** `_todo.json`, as text: read its format, and raise it without touching anything else in the file (R3-1). */
+/**
+ * `_todo.json`, as text: only its format is read. The alarm apps never raise it, HTA does: a new HTA Alarms can be there
+ * before the new HTA, and an HTA that only knows format 5 opens a format 6 folder read-only.
+ */
 object Config {
     /** The newest data format this code understands. A folder from a newer HTA is never written to. */
     const val KNOWN_FORMAT = 6
 
-    /** Where the top-level "format" number is: (value, start, end), or null (no such number, or not a JSON object). */
-    private fun find(text: String): Triple<Int, Int, Int>? {
-        var depth = 0; var i = 0; var hit: Triple<Int, Int, Int>? = null
+    /** The top-level "format" number, or null (none, twice, not a number, or not a JSON object). */
+    fun format(text: String): Int? {
+        var depth = 0; var i = 0; var hit: Int? = null
         while (i < text.length) {
             when (text[i]) {
                 '{', '[' -> depth++
@@ -28,7 +31,7 @@ object Config {
                     while (i < text.length && text[i] != '"') { if (text[i] == '\\') i++; i++ }
                     if (depth == 1 && i < text.length && text.substring(s, i + 1) == "\"format\"") {
                         val m = Regex("\\G\\s*:\\s*(\\d{1,9})(?=\\s*[,}])").find(text, i + 1)
-                        if (m != null) { if (hit != null) return null; hit = Triple(m.groupValues[1].toInt(), m.groups[1]!!.range.first, m.groups[1]!!.range.last + 1) }
+                        if (m != null) { if (hit != null) return null; hit = m.groupValues[1].toInt() }
                     }
                 }
             }
@@ -36,33 +39,31 @@ object Config {
         }
         return if (depth == 0) hit else null
     }
-
-    fun format(text: String): Int? = find(text)?.first
-
-    /** The text with "format" raised to [to] (never lowered); null when it can't be done safely. */
-    fun bump(text: String, to: Int): String? { val (v, a, b) = find(text) ?: return null; return if (v >= to) text else text.substring(0, a) + to + text.substring(b) }
-
-    /** Format 6 = anything that isn't a plain `YYYY-MM-DD HH:MM`. */
-    fun formatFor(entries: List<String>) = if (entries.any { Remind.isValid(it) && (Remind.parse(it) == null || it != Remind.minute(it)) }) 6 else 5
 }
 
 /**
  * Answers written to the task file: re-read it, change only the lines that must change, write only if nobody changed it
- * meanwhile (once more after a conflict). [configId] = the folder's `_todo.json`; its format is checked before every
- * write and raised first when the entry needs it.
+ * meanwhile (once more after a conflict). [configId] = the folder's `_todo.json`; its format is checked before every write.
  */
 object WriteBack {
-    enum class Result { WRITTEN, GONE, REFUSED, CONFLICT, NEWER, HANDOFF }
+    enum class Result { WRITTEN, GONE, REFUSED, CONFLICT, NEWER, HANDOFF, DEVICE }
 
-    /** Dismiss ([to] = null) or move ([to] = `YYYY-MM-DD HH:MM`) one reminder ([Remind.answer]). */
+    /**
+     * Dismiss ([to] = null) or move ([to] = `YYYY-MM-DD HH:MM`) one reminder ([Remind.answer]).
+     * In a folder below format 6 the rules of format 5 count, since the HTA next to it may be an older one: Dismiss takes
+     * the entry out (there are no date-only ones), and a repeating task's reminders are a schedule that HTA moves along
+     * with the due date, so they're never changed here: [Result.DEVICE] = keep the answer on this device.
+     */
     fun edit(api: FileApi, itemId: String, path: String, entry: String, to: String?, configId: String?): Result =
-        attempt(api, itemId, configId) { text ->
+        attempt(api, itemId, configId) { text, format ->
             val task = Frontmatter.readTask(path, text) ?: return@attempt Step(Result.REFUSED)
             val cur = task.remind ?: return@attempt Step(Result.REFUSED)
             if (!Remind.ringable(task.status)) return@attempt Step(Result.GONE)
             val hit = cur.firstOrNull { Remind.parse(it) != null && Remind.minute(it) == Remind.minute(entry) } ?: return@attempt Step(Result.GONE)
-            val next = Remind.answer(cur, hit, to) ?: return@attempt Step(Result.GONE)
-            Step(Result.WRITTEN, Frontmatter.remindPatch(text, next), Config.formatFor(next))
+            if (format < 6 && Remind.repeats(task.repeat, task.due)) return@attempt Step(Result.DEVICE)
+            val next = (if (format < 6 && to == null) cur.filter { Remind.parse(it) == null || Remind.minute(it) != Remind.minute(entry) } else Remind.answer(cur, hit, to))
+                ?: return@attempt Step(Result.GONE)
+            Step(Result.WRITTEN, Frontmatter.remindPatch(text, next))
         }
 
     /**
@@ -71,11 +72,11 @@ object WriteBack {
      */
     fun done(api: FileApi, itemId: String, path: String, openSubtasks: Boolean, today: String, configId: String?): Result {
         if (openSubtasks) return Result.HANDOFF
-        return attempt(api, itemId, configId) { text ->
+        return attempt(api, itemId, configId) { text, _ ->
             val task = Frontmatter.readTask(path, text) ?: return@attempt Step(Result.REFUSED)
             if (!Remind.ringable(task.status)) return@attempt Step(Result.GONE)
             if (!task.plain) return@attempt Step(Result.HANDOFF)
-            Step(Result.WRITTEN, Frontmatter.donePatch(text, today), 0)
+            Step(Result.WRITTEN, Frontmatter.donePatch(text, today))
         }
     }
 
@@ -93,34 +94,20 @@ object WriteBack {
         return false
     }
 
-    private class Step(val result: Result, val text: String? = null, val format: Int = 0)
+    private class Step(val result: Result, val text: String? = null)
 
-    private fun attempt(api: FileApi, itemId: String, configId: String?, change: (String) -> Step): Result {
+    private fun attempt(api: FileApi, itemId: String, configId: String?, change: (String, Int) -> Step): Result {
         repeat(2) {
+            val format = try { Config.format(api.download(configId ?: return Result.REFUSED).first) } catch (e: FileApi.NotFound) { null } ?: return Result.REFUSED
+            if (format > Config.KNOWN_FORMAT) return Result.NEWER
             val (text, version) = try { api.download(itemId) } catch (e: FileApi.NotFound) { return Result.GONE }
-            val s = change(text)
+            val s = change(text, format)
             if (s.result != Result.WRITTEN) return s.result
             if (s.text == null) return Result.REFUSED
-            ensureFormat(api, configId, s.format)?.let { return it }
             if (s.text == text) return Result.WRITTEN
             try { api.upload(itemId, s.text, version); return Result.WRITTEN }
             catch (e: FileApi.PreconditionFailed) { /* changed elsewhere: read again */ }
             catch (e: FileApi.NotFound) { return Result.GONE }
-        }
-        return Result.CONFLICT
-    }
-
-    /** null = go ahead. The folder says the format first, then the task file is written (rule 15). */
-    private fun ensureFormat(api: FileApi, configId: String?, need: Int): Result? {
-        if (configId == null) return Result.REFUSED
-        repeat(2) {
-            val (text, version) = try { api.download(configId) } catch (e: FileApi.NotFound) { return Result.REFUSED }
-            val f = Config.format(text) ?: return Result.REFUSED
-            if (f > Config.KNOWN_FORMAT) return Result.NEWER
-            if (f >= need) return null
-            try { api.upload(configId, Config.bump(text, need) ?: return Result.REFUSED, version); return null }
-            catch (e: FileApi.PreconditionFailed) { }
-            catch (e: FileApi.NotFound) { return Result.REFUSED }
         }
         return Result.CONFLICT
     }
