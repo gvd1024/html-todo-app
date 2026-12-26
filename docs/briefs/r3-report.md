@@ -23,7 +23,7 @@
 
 | Suite | This session | GitHub Actions |
 |---|---|---|
-| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | WEBRESULT |
+| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | 1456 passed, 0 failed, [web run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704668) |
 | Shared rules (`core`) | all pass | all pass, [Android run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704655) |
 | Windows folder reader, writer and engine | all pass | all pass, [Windows run](https://github.com/gvd1024/html-todo-app/actions/runs/51887704671) |
 | Android app | can't be built here | builds; signed with the usual key |
