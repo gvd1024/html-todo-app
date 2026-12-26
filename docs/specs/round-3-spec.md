@@ -21,7 +21,7 @@ Same as rounds 1 and 2:
 |---|---|---|---|
 | R3-1 | Reminder model and data format 6 | **Built** (branch) | Date-only, spoken, silent; fixed or relative to the due date; any number |
 | R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
-| R3-3 | Setting reminders in the editor | **Approved for build** | One picker: date, optional time, spoken/silent, or days before/after due |
+| R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
 | R3-4 | Dates in the list and Today view | **Approved for build** | One main date per task; old remind dates tidied up; one row per task |
 | R3-5 | Status button, and one Done everywhere | **Approved for build** | Tap = done, save, close; hold = Active; same in the list |
 | R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
@@ -150,6 +150,15 @@ Background: today, when the parent rolls forward, subtasks' reminders move with 
 - Quick picks stay.
 
 **Acceptance:** every combination can be set, changed and removed by touch, mouse and keyboard; Cancel changes nothing; an untouched value is written back byte for byte.
+
+**Built (2026-12-26, branch).** `pickReminder` (the editor) and `pickWhen` (the popup's Reschedule) share one picker, `rpkOpen`.
+
+Details filled in while building **(choices)**:
+- The date step has "On a date / Relative to due" on top and three ways on: Cancel, **No time**, **Set a time**. "No time" is also on the time step.
+- Relative: a number with − and +, and Before / On the due date / After. Typing a number means "before" unless After is on.
+- The quick pick "On the due date 9:00 AM" makes a relative reminder on every task; the other quick picks make fixed ones.
+- OK without changing anything keeps the value as it is, also for a snoozed one.
+- A relative reminder whose time differs from its rule (dismissed, snoozed) says both: "Tue, Dec 29, 12:10 PM · 2 days before due at 12:00 PM".
 
 ---
 

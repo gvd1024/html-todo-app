@@ -3594,7 +3594,7 @@ def test_r222_reminders(browser):
     check("quick-pick labels use 12-hour times", "9:00 AM" in page.inner_text("#rmd-picks") and "6:00 PM" in page.inner_text("#rmd-picks"), page.inner_text("#rmd-picks"))
     # + Add reminder… opens HTA's picker; Cancel adds nothing
     page.click("#rmd-picks [data-rq=add]"); page.wait_for_selector("#rpk-bg.on", timeout=3000)
-    check("+ Add reminder… opens the picker: a calendar with Cancel / Next", page.locator("#rpk .rpk-day").count() >= 28 and page.is_visible("#rpk [data-p=cancel]") and page.is_visible("#rpk [data-p=next]"))
+    check("+ Reminder opens the picker: a calendar with Cancel / Set a time", page.locator("#rpk .rpk-day").count() >= 28 and page.is_visible("#rpk [data-p=cancel]") and page.is_visible("#rpk [data-p=next]"))
     page.click("#rpk [data-p=next]")
     check("…then a 12-hour clock: 12 hours on the dial, AM / PM, Back / Cancel / OK", page.locator("#rpk .rpk-dial [data-p^='h:']").count() == 12 and page.is_visible("#rpk [data-p='ap:AM']") and page.is_visible("#rpk [data-p=ok]"))
     page.screenshot(path=str(SHOTS / "44-phone-time-picker.png"))
@@ -3982,6 +3982,80 @@ def test_r31_rules(browser):
               "WARN" in part("stale.md") and "WARN" in part("nodue.md") and "info" in part("snz.md") and "WARN" not in part("snz.md") and "ERROR" in part("bad.md"), out)
 
 
+def test_r33_picker(browser):
+    print("\n[29] R3-3: setting reminders in the editor (date only, spoken, silent, relative)")
+    F = r3_fm
+    KEEP = "[2026-12-30 08:00, 2026-12-27, 2026-12-29 12:10 due-2@12:00, 2026-12-28 due-3@07:00]"      # unsorted on purpose, one snoozed, one dismissed
+    files = {"a.md": F("t-a", "Alpha", f"due: 2026-12-31\nremind: {KEEP}\nflavor: mint\n"), "b.md": F("t-b", "Beta", "due: 2027-01-10\n", order=2),
+             "c.md": F("t-c", "Gamma", order=3), "d.md": F("t-d", "Delta", "due: 2027-01-08\nrepeat: weekly\n", order=4)}
+    vals = lambda page: page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.dataset.v)")
+    words = lambda page: page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.textContent)")
+    P = lambda page, k: page.click(f"#rpk [data-p='{k}']")
+    for phone in (True, False):
+        w = "phone" if phone else "PC"
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone)
+        def opn(i): page.evaluate("i => { __todo.closeDrawer(true); __todo.openDrawer(i); }", i); page.wait_for_selector("#drawer.open")
+        opn("t-a")
+        check(f"{w}: each reminder says its kind in words", words(page) == ["Wed, Dec 30, 8:00 AM", "Sun, Dec 27", "Tue, Dec 29, 12:10 PM · 2 days before due at 12:00 PM", "Mon, Dec 28 · 3 days before due at 7:00 AM"], words(page))
+        for i in range(4):
+            page.locator("#rmd-list .rmd-in").nth(i).click(); page.wait_for_selector("#rpk-bg.on"); P(page, "next"); P(page, "cancel")
+        check(f"{w}: Cancel changes nothing (also from the time step)", page.is_disabled("#d-save"))
+        for i in (0, 2):
+            page.locator("#rmd-list .rmd-in").nth(i).click(); page.wait_for_selector("#rpk-bg.on"); P(page, "next"); P(page, "back"); P(page, "next"); P(page, "ok")
+        check(f"{w}: OK without a change keeps the value, a snoozed one too", page.is_disabled("#d-save"), vals(page))
+        opn("t-a"); page.fill("#f-title", "Alpha 2"); page.evaluate("() => __todo.saveDrawer()"); page.wait_for_timeout(400)
+        check(f"{w}: untouched reminders are written back byte for byte", f"\nremind: {KEEP}\n" in fg.files()["a.md"] and "title: Alpha 2" in fg.files()["a.md"], fg.files()["a.md"])
+        # every kind, on a task with a due date
+        opn("t-b")
+        page.click("[data-rq=add]"); page.wait_for_selector("#rpk-bg.on")
+        check(f"{w}: a new reminder starts as “On a date”, with No time and Set a time", page.get_attribute("#rpk [data-p='on:date']", "aria-pressed") == "true" and page.is_visible("#rpk [data-p=notime]") and page.is_enabled("#rpk [data-p='on:rel']"))
+        P(page, "d:2026-12-28"); P(page, "notime")
+        check(f"{w}: No time → a date only", vals(page) == ["2026-12-28"] and words(page) == ["Mon, Dec 28"], vals(page))
+        page.click("[data-rq=add]"); P(page, "d:2026-12-29"); P(page, "next")
+        check(f"{w}: the sound is Spoken by default", page.get_attribute("#rpk [data-p='snd:on']", "aria-pressed") == "true")
+        P(page, "h:5"); P(page, "mi:0"); P(page, "ap:PM"); P(page, "snd:off"); page.screenshot(path=str(SHOTS / f"50-{w.lower()}-reminder-time-silent.png")); P(page, "ok")
+        check(f"{w}: a silent one", vals(page)[1] == "2026-12-29 17:00 silent" and words(page)[1] == "Tue, Dec 29, 5:00 PM · silent", vals(page))
+        page.click("[data-rq=add]"); P(page, "on:rel")
+        check(f"{w}: relative starts at “on the due date”", "on the due date" in page.inner_text("#rpk-relwords"))
+        page.fill("#rpk-n", "14"); page.screenshot(path=str(SHOTS / f"51-{w.lower()}-reminder-relative.png"))
+        check(f"{w}: typing a number means days before", page.inner_text("#rpk-relwords") == "14 days before due" and "Dec 27" in page.inner_text("#rpk .rpk-big"), page.inner_text("#rpk"))
+        P(page, "n+1"); P(page, "side:+"); P(page, "side:-"); P(page, "next"); P(page, "h:12"); P(page, "mi:30"); P(page, "ap:PM"); P(page, "ok")
+        check(f"{w}: relative with a time", vals(page)[2] == "2026-12-28 12:30 due-13@12:30" and words(page)[2] == "Mon, Dec 28, 12:30 PM · 13 days before due", vals(page))
+        page.click("[data-rq=add]"); P(page, "on:rel"); P(page, "side:+"); P(page, "n+1"); P(page, "notime")
+        check(f"{w}: relative without a time, after the due date", vals(page)[3] == "2027-01-12 due+2", vals(page))
+        page.click("[data-rq=due]")
+        check(f"{w}: the quick pick “On the due date” is relative", vals(page)[4] == "2027-01-10 09:00 due+0@09:00", vals(page))
+        # change a kind: relative → a date; silent → spoken; remove one
+        page.locator("#rmd-list .rmd-in").nth(3).click(); page.wait_for_selector("#rpk-bg.on"); P(page, "on:date"); P(page, "notime")
+        page.locator("#rmd-list .rmd-in").nth(1).click(); page.wait_for_selector("#rpk-bg.on"); P(page, "next"); P(page, "snd:on"); P(page, "ok")
+        check(f"{w}: changing a kind: relative → fixed, silent → spoken", vals(page)[3] == "2027-01-12" and vals(page)[1] == "2026-12-29 17:00", vals(page))
+        page.locator("#rmd-list .rmd-x").nth(0).click()
+        page.evaluate("() => __todo.saveDrawer()"); page.wait_for_timeout(500)
+        check(f"{w}: saved as one sorted list", r3_line(fg, "b.md", "remind") == "[2026-12-28 12:30 due-13@12:30, 2026-12-29 17:00, 2027-01-10 09:00 due+0@09:00, 2027-01-12]", fg.files()["b.md"])
+        opn("t-c"); page.click("[data-rq=add]"); page.wait_for_selector("#rpk-bg.on")
+        check(f"{w}: without a due date “Relative to due” is greyed out, and says why", page.is_disabled("#rpk [data-p='on:rel']") and "needs a due date" in page.inner_text("#rpk"))
+        P(page, "cancel")
+        opn("t-d"); page.click("[data-rq=add]"); page.wait_for_selector("#rpk-bg.on")
+        check(f"{w}: on a repeating task a new reminder is relative by default, on the due date", page.get_attribute("#rpk [data-p='on:rel']", "aria-pressed") == "true" and "on the due date" in page.inner_text("#rpk-relwords"))
+        P(page, "next"); P(page, "ok")
+        check(f"{w}: …saved with its rule", vals(page) == ["2027-01-08 09:00 due+0@09:00"], vals(page))
+        if not phone:                                   # the keyboard alone
+            opn("t-c"); page.focus("[data-rq=add]"); page.keyboard.press("Enter"); page.wait_for_selector("#rpk-bg.on")
+            def tab_to(k):
+                for _ in range(60):
+                    if page.evaluate("() => document.activeElement?.dataset?.p || ''") == k: return True
+                    page.keyboard.press("Tab")
+                return False
+            ok = tab_to("d:2026-12-30") and (page.keyboard.press("Enter") or True) and page.evaluate("() => document.activeElement.dataset.p") == "d:2026-12-30"
+            ok = ok and tab_to("next") and (page.keyboard.press("Enter") or True) and tab_to("snd:off") and (page.keyboard.press("Space") or True) and tab_to("ok") and (page.keyboard.press("Enter") or True)
+            check("PC: the keyboard alone sets a silent reminder (the focus stays in the picker and survives each step)", ok and vals(page) and vals(page)[0].startswith("2026-12-30 ") and vals(page)[0].endswith(" silent"), vals(page))
+            page.focus("[data-rq=add]"); page.keyboard.press("Enter"); page.wait_for_selector("#rpk-bg.on"); page.keyboard.press("Escape")
+            check("PC: Esc cancels", page.is_hidden("#rpk-bg") and len(vals(page)) == 1)
+        page.evaluate("() => __todo.closeDrawer(true)")
+        check(f"{w}: no page errors, no violations", not errors and not fg.violations, (errors[:3], fg.violations[:2]))
+        ctx.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -3991,7 +4065,7 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r33", test_r33_picker), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:
