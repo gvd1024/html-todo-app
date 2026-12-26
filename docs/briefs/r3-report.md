@@ -29,9 +29,9 @@
 
 | Suite | This session | GitHub Actions |
 |---|---|---|
-| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | 1456 passed, 0 failed, [web run](WEBRUN) |
-| Shared rules (`core`) | all pass | all pass on the PC and on an emulated Android 15 phone, [Android run](APKRUN) |
-| Windows folder reader, writer and engine | all pass | all pass, [Windows run](WINRUN) |
+| HTA (`tests/run_tests.py`) | 1456 passed, 0 failed (1021 before round 3) | 1456 passed, 0 failed, [web run](https://github.com/gvd1024/html-todo-app/actions/runs/51993338047) |
+| Shared rules (`core`) | all pass | all pass on the PC and on an emulated Android 15 phone, [Android run](https://github.com/gvd1024/html-todo-app/actions/runs/51993338070) |
+| Windows folder reader, writer and engine | all pass | all pass, [Windows run](https://github.com/gvd1024/html-todo-app/actions/runs/51993338068) |
 | Android app | can't be built here | builds; signed with the usual key |
 | Windows app | windows drawn and looked at | on a real Windows machine: a reminder popped up, closed when the task was finished elsewhere, and "Start with Windows" was set and removed |
 
@@ -79,7 +79,7 @@ Your five steps with "Repeat test", on today's version. Do them before installin
 3. On the phone, HTA Alarms → Settings → folder `HTA-Test`. Your real reminders don't ring on the phone while it's set to that.
 
 ### 3. HTA Alarms on the phone
-1. [Android run](APKRUN) → Artifacts → `hta-alarms-2026-12-26c.apk`. Unzip it and install over the old app.
+1. [Android run](https://github.com/gvd1024/html-todo-app/actions/runs/51993338070) → Artifacts → `hta-alarms-2026-12-26c.apk`. Unzip it and install over the old app.
 2. Let a reminder ring with the phone locked. A volume button mutes it; the popup stays.
 3. Leave the popup. The notification brings it back.
 4. **Done** on a simple task. Then once in airplane mode: "Not marked done", and the popup stays.
@@ -100,7 +100,7 @@ Your five steps with "Repeat test", on today's version. Do them before installin
 7. Rename `HTA-Test` on onedrive.com. HTA and the phone app keep working. Rename it back.
 
 ### 5. HTA Alarms on the PC
-1. [Windows run](WINRUN) → Artifacts → `hta-alarms-windows-2026-12-26c`. Unzip it to a folder that stays, and run `HTA Alarms.exe`. It's unsigned: *More info* → *Run anyway*.
+1. [Windows run](https://github.com/gvd1024/html-todo-app/actions/runs/51993338068) → Artifacts → `hta-alarms-windows-2026-12-26c`. Unzip it to a folder that stays, and run `HTA Alarms.exe`. It's unsigned: *More info* → *Run anyway*.
 2. Settings → folder `HTA-Test`, HTA's address `http://localhost:8000/app/`. Then **Test alarm in 1 min**.
 3. Close HTA and let a reminder ring. Answer it on the phone: the PC popup closes after OneDrive has synced.
 4. Done on a repeating task opens it in HTA and changes nothing by itself.
