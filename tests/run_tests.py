@@ -4218,6 +4218,7 @@ def test_r35_status(browser):
         check(f"{who}: hold = Active (unsaved, the editor stays)", look() == ["Active", True] and page.evaluate("!!__todo.S.editing") and fg.files()["one.md"] == files["one.md"] and page.is_enabled("#d-save"), look())
         page.fill("#f-title", "One-off, edited"); page.click("#d-save"); page.wait_for_timeout(400)
         check(f"{who}: …saved with the other edits", "title: One-off, edited\nstatus: active\n" in fg.files()["one.md"], fg.files()["one.md"])
+        page.evaluate("document.querySelector('#d-more').scrollIntoView({block: 'end'})")      # the unfolded fields make the editor taller than the window; Playwright doesn't scroll for a pinned bar
         page.click("#d-more"); page.locator("#pop button", has_text="Not active any more").click(); check(f"{who}: ⋯ has it too", look() == ["", False])
         page.fill("#f-title", "Edited again"); page.click("#d-status"); page.wait_for_timeout(700)
         check(f"{who}: tap with unsaved edits: they are saved, then done", "title: Edited again\nstatus: done\n" in fg.files()["one.md"] and "completed: 2026-12-25" in fg.files()["one.md"] and "mystery: x" in fg.files()["one.md"] and not page.evaluate("!!__todo.S.editing"), fg.files()["one.md"])
@@ -4483,7 +4484,7 @@ def test_tasklink(browser):
     check("open already: the link opens the task, the address is clean again", page.evaluate("__todo.S.editing") == "t-a" and "#" not in page.url, (page.evaluate("__todo.S.editing"), page.url))
     page.goto(APP + "?x=1#task=t-b"); page.wait_for_function("__todo.S.editing === 't-b'", timeout=8000)
     check("a fresh start with the link opens the task once loaded", True)
-    page.fill("#f-title", "Other edited"); page.goto(APP + "#task=t-a"); page.wait_for_timeout(300)
+    page.fill("#f-title", "Other edited"); page.goto(APP + "?x=1#task=t-a"); page.wait_for_timeout(300)
     check("unsaved changes: the open task stays", page.evaluate("__todo.S.editing") == "t-b" and page.input_value("#f-title") == "Other edited" and "first" in page.inner_text("#toast"), page.inner_text("#toast"))
     page.evaluate("() => __todo.closeDrawer(true)")
     page.goto(APP + "#task=t-nope"); page.wait_for_timeout(700); check("an unknown id: says so", "isn’t in this folder" in page.inner_text("#toast"), page.inner_text("#toast"))

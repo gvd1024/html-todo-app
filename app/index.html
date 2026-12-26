@@ -383,6 +383,7 @@ html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-si
 .ck-item.checked span{text-decoration:line-through;color:var(--muted)}
 .ck-item button{font-size:calc(12px*var(--z));padding:2px 8px}
 /* R3-5: the status button, in a slim bar pinned to the bottom of the editor (hidden while a phone's keyboard is up) */
+#drawer{scroll-padding-bottom:64px}   /* R3-5: tabbing or scrolling to a field never leaves it under the pinned status bar */
 .sts-bar{position:sticky;bottom:0;z-index:15;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel);min-width:0}
 html.kb-up .sts-bar{display:none}
 .sts-btn{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;min-height:max(40px,calc(38px*min(var(--z),1.4)));min-width:52px;padding:2px 14px;font-size:calc(15px*min(var(--z),1.4));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
