@@ -5,8 +5,8 @@
 | **App** | HTML-ToDo-App (`app/index.html`), HTA Alarms (`android/`), HTA Alarms for Windows (new) |
 | **Baseline** | v0.2.0-dev, build 2026-12-22c, data format 5 |
 | **Theme** | Due date = deadline, remind date = when to start; finishing a task in one tap, everywhere; reminders on the PC |
-| **Spec status** | **R3-1 to R3-11 are approved for build, on a branch** (Geoff, 2026-12-25). **No merge or release until Geoff has tested.** Nothing is built yet. |
-| **Last updated** | 2026-12-25 |
+| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26a), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
+| **Last updated** | 2026-12-26 |
 
 ## Ground rules
 Same as rounds 1 and 2:
@@ -24,8 +24,8 @@ Same as rounds 1 and 2:
 | R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
 | R3-4 | Dates in the list and Today view | **Built** (branch) | One main date per task; old remind dates tidied up; one row per task |
 | R3-5 | Status button, and one Done everywhere | **Built** (branch) | Tap = done, save, close; hold = Active; same in the list |
-| R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
-| R3-7 | HTA Alarms for Windows | **Approved for build** | New app on the same Kotlin `core`; starts at sign-in |
+| R3-6 | HTA Alarms (Android) | **Built** (branch) | Done, Mute, silent popups, popup waits until answered |
+| R3-7 | HTA Alarms for Windows | **Built** (branch) | New app on the same Kotlin `core`; starts at sign-in |
 | R3-8 | Survive a renamed task folder (R2-39, option A) | **Built** (branch) | Remember the folder by its id, in HTA and HTA Alarms |
 | R3-9 | Collapsible fields in the editor | **Built** (branch) | Collapsed by default, with a one-line summary |
 | R3-10 | Small editor fixes | **Built** (branch) | Larger notes font, checkbox alignment, toolbar toggles off |
@@ -297,6 +297,19 @@ Details filled in while building **(choices)**:
 
 **Acceptance:** `core` tests for the grammar, `donePatch` and the ring schedule; on Geoff's phone: locked, in use, silent, muted, unanswered for over an hour, answered on the PC meanwhile.
 
+**Built (2026-12-26, branch).** `core`: `Planner`, `Waiting` (the voice schedule), `WriteBack` (`edit`, `done`), `Config`; app: `RingService`, `RingActivity`, `Actions`, `Notify`, `Checker`. The APK builds in GitHub Actions. **Not tried on a phone yet.** Choices made while building **(choices)**:
+- **Voice:** 3 minutes at 0, 10, 20, 30, 40 and 50 minutes, then silent waiting. Two reminders of one task at the same minute are one popup.
+- **Mute:** the volume buttons mute only while the popup is on the screen. Done mutes too.
+- **Offline:** Dismiss and Snooze are kept on this phone only, and it says so. Done says "Not marked done" and the popup stays.
+- **Done from the notification** opens the popup screen first.
+- **Silent popups:** a normal notification for about 45 seconds, then the quiet permanent one.
+- **Opening HTA for a repeating task:** a link `#task=<id>` that only opens the task. Android is asked for an installed app first, else the browser. HTA's address is a setting. A check follows a minute later.
+- **A folder without a readable `_todo.json`** is never written to.
+- If a reminder was answered elsewhere right before a new round, the popup can flash and close.
+- **Rollout warning:** as R3-1 decides, the first Dismiss that leaves a date raises the folder to format 6. In the time between the new APK and the merge of HTA, that makes the live HTA (format 5) open the folder read-only. So merge HTA right after the APK, and test the APK on a copy folder only.
+
+**R2-23 impact:** none beyond R3-1 and R3-2 (same writes, with `If-Match`).
+
 ---
 
 ## R3-7 — HTA Alarms for Windows
@@ -323,6 +336,18 @@ Details filled in while building **(choices)**:
 - **Build:** GitHub Actions, like the APK. Reaches the work PC through the GitHub release (rule 14). Whether an unsigned app may run there is IT's decision; don't work around it.
 
 **Acceptance:** `core` tests plus tests of the folder reader and writer on a temporary folder; on the home PC: HTA closed, start at sign-in, sleep and wake, two reminders at once, an answer on the phone closing the PC popup.
+
+**Built (2026-12-26, branch).** `windows/` (Kotlin, Swing) on `android/core`: `FolderStore` (reads and writes the folder), `Engine` (everything without a window), `Ui`, `Voice`, `Windows`, `Main`. GitHub Actions makes a zip with its own Java runtime. **Not tried on Geoff's PC yet.** Choices made while building **(choices)**:
+- **The popup never takes the keyboard** when it appears, so typing can't press a button. Its ✕ hides it until the next round or a click on the tray icon; the reminder stays unanswered.
+- **Mute** is a button only (no volume keys on the PC).
+- **Voice:** Windows' own (System.Speech, through PowerShell). The text is passed as data, never as a command.
+- **Its own files** (settings, what already rang, a small log) are in `%LOCALAPPDATA%\HTA Alarms`, never in the task folder. The temporary file is there too; only when the task folder is on another drive is it made next to the task, with a name HTA ignores.
+- **If a file can't be written,** Dismiss and Snooze count on this PC only and it says so; Done says "Not marked done".
+- **Files that aren't UTF-8** are skipped and never written.
+- **Opening a task in HTA:** a web address goes to Windows. For an HTA opened from disk (`file:///…`) Chrome or Edge is started directly, because Windows drops the part of the link that names the task.
+- **A second start** shows the window of the one already running.
+
+**R2-23 impact:** none (same writes; a local folder).
 
 ---
 
@@ -428,6 +453,7 @@ None. The **(default)** lines stand unless Geoff objects.
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-26 | R3-1 to R3-11 | Built on the branch; small details chosen by Claude are marked **(choices)** in each section | Geoff hasn't reviewed the choices yet |
 | 2026-12-25 | R3-1 to R3-11 | **Approved for build, on a branch.** No merge or release until Geoff has tested | Building can start now, in a separate cloud session |
 | 2026-12-25 | R3-2 | Option A: subtask due dates move with the repeating parent by the same number of days | |
 | 2026-12-25 | Build order | The R2-22 step 13 test happens before the release instead of before step 2 | |
@@ -443,5 +469,6 @@ None. The **(default)** lines stand unless Geoff objects.
 | 2026-12-25 | R3-8 | R2-39 option A, along with the HTA Alarms work | |
 
 ## Change history of this spec
+- 2026-12-26 — v3: all items built on the branch; each section has a **Built** note, with the choices made while building marked **(choices)**.
 - 2026-12-25 — v2: R3-1 to R3-11 approved for build on a branch; R3-2 subtasks decided (A); step 13 test moved to before the release.
 - 2026-12-25 — v1: written from the discussion of 2026-12-25 and the HTA Feedback files.
