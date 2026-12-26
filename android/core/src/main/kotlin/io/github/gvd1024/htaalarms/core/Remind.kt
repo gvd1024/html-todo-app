@@ -50,6 +50,9 @@ object Remind {
 
     fun isValid(s: String) = entry(s) != null
 
+    /** The part that rings: `YYYY-MM-DD HH:MM` (just the date for a date-only entry, the entry itself when it isn't valid). */
+    fun minute(s: String): String = entry(s)?.copy(silent = false, rule = null)?.toString() ?: s
+
     /** The voice stays off for a silent one. */
     fun isSilent(s: String) = entry(s)?.silent == true
 

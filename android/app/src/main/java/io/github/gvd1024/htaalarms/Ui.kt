@@ -75,17 +75,18 @@ object Ui {
         }, n.hour, n.minute, true).show()
     }
 
-    /** Dismiss / Snooze (10 min, 1 hour, tomorrow, custom) / Reschedule for one reminder; runs the answer off the UI thread. */
+    /** Done / Dismiss / Snooze (10 min, 1 hour, tomorrow, custom) / Reschedule for one reminder; runs the answer off the UI thread. */
     fun answerDialog(a: Activity, key: String, label: String, entry: String, after: () -> Unit) {
-        val items = arrayOf("Dismiss", "Snooze 10 min", "Snooze 1 hour", "Snooze until tomorrow, same time", "Snooze until… (pick a time)", "Reschedule… (date and time)")
+        val items = arrayOf("Done", "Dismiss", "Snooze 10 min", "Snooze 1 hour", "Snooze until tomorrow, same time", "Snooze until… (pick a time)", "Reschedule… (date and time)")
         AlertDialog.Builder(a).setTitle(label).setItems(items) { _, which ->
             when (which) {
-                0 -> run(a, key, "dismiss", null, after)
-                1 -> run(a, key, "10m", null, after)
-                2 -> run(a, key, "1h", null, after)
-                3 -> run(a, key, "tomorrow", null, after)
-                4 -> pickTime(a) { run(a, key, "at", it, after) }
-                5 -> pickDateTime(a, entry) { run(a, key, "at", it, after) }
+                0 -> RingActivity.done(a, key, after)
+                1 -> run(a, key, "dismiss", null, after)
+                2 -> run(a, key, "10m", null, after)
+                3 -> run(a, key, "1h", null, after)
+                4 -> run(a, key, "tomorrow", null, after)
+                5 -> pickTime(a) { run(a, key, "at", it, after) }
+                6 -> pickDateTime(a, entry) { run(a, key, "at", it, after) }
             }
         }.setNegativeButton("Cancel", null).show()
     }

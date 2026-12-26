@@ -16,26 +16,29 @@ import android.os.Looper
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import io.github.gvd1024.htaalarms.core.Remind
-import java.time.ZoneId
+import io.github.gvd1024.htaalarms.core.Planner
+import io.github.gvd1024.htaalarms.core.Waiting
+import io.github.gvd1024.htaalarms.core.WriteBack
+import java.util.concurrent.TimeUnit
 
 /**
- * The ringing (R2-22): a foreground service that speaks the reminder text (or the title) with Android's
- * text-to-speech on the ALARM stream (it plays in silent mode, at the alarm volume), pauses about 4 s, and repeats
- * for 3 minutes. Several due at once are spoken one after another, and the ringing screen lists them all. After 3
- * minutes without an answer it stops and leaves a persistent "Missed: …" notification for each.
+ * The voice (R2-22, R3-6). A reminder that rings becomes a popup that waits (State.waiting) until it's answered. This
+ * foreground service runs only while there is something to say: it speaks the reminder text (or the title) with Android's
+ * text-to-speech on the ALARM stream (it plays in silent mode, at the alarm volume), pauses about 4 s, and repeats, for 3
+ * minutes. Then it stops; a permanent notification keeps the popup within reach, and an alarm starts the next round
+ * ([Waiting]: every 10 minutes during the first hour). A silent or muted reminder shows the same popup without the voice.
  *
- * Foreground-service type: mediaPlayback — the service's whole job is audible playback that the user expects
- * (Android 14+ needs a declared type; shortService has a 3-minute timeout, which is the ringing time itself, and
- * specialUse is meant for the Play Store's review). An exact alarm (setAlarmClock) lets it start from the background.
+ * Foreground-service type: mediaPlayback — the service's whole job is audible playback that the user expects. An exact
+ * alarm (setAlarmClock) lets it start from the background.
  */
 class RingService : Service() {
-    data class Ringing(val key: String, val text: String, val title: String, val entry: String, val late: Boolean)
-
     private val handler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var started = 0L
+    private var ttsFailed = false
+    private var talking = false
+    private var lastStart = 0
+    private var speakers = setOf<String>()
     private var wake: PowerManager.WakeLock? = null
     private var focus: AudioFocusRequest? = null
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
@@ -43,128 +46,170 @@ class RingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_RING -> {
-                // started with startForegroundService: go foreground at once, whatever happens next
-                startForeground(Notify.RING_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                val key = intent.getStringExtra("key")
-                val r = key?.let { describe(it, intent.getBooleanExtra("late", false)) }
-                if (r == null) { if (queue.isEmpty()) finishAll(false); return START_NOT_STICKY }
-                if (queue.none { it.key == key }) queue.add(r)
-                State.edit(this) {                                                     // never rings twice for the same entry
-                    val now = System.currentTimeMillis()
-                    it.rung[r.key] = now
-                    if ((it.snoozed[r.key] ?: Long.MAX_VALUE) <= now + 60_000L) it.snoozed.remove(r.key)   // a phone-only snooze is used up
-                    it.tests.remove(r.key)                                                 // a test alarm rings once
-                }
-                if (started == 0L) begin()
-                showScreen()
-            }
-            ACTION_STOP_KEY -> { val key = intent.getStringExtra("key"); queue.removeAll { it.key == key }; if (queue.isEmpty()) finishAll(false) else refresh() }
-            else -> if (queue.isEmpty()) stopSelf()
+        val key = intent?.getStringExtra("key")
+        if (key != null) addWaiting(this, key, intent.getBooleanExtra("late", false))
+        list = shown(this); active = this; lastStart = startId
+        // started with startForegroundService: go foreground at once. The notification carries the full-screen intent, so the
+        // popup must be known before it is posted.
+        startForeground(Notify.RING_ID, notification(alert = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        if (wake == null) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HTAAlarms:ring").apply { setReferenceCounted(false) }
+        wake?.acquire(Waiting.ROUND_MS + 60_000)
+        if (list.isNotEmpty()) showScreen()
+        worker.execute {
+            if (key == null) recheck(applicationContext)
+            Scheduler.replan(applicationContext)                                  // also arms the next round; then waitingChanged → update()
         }
         return START_NOT_STICKY
     }
 
-    private fun describe(key: String, late: Boolean): Ringing? {
-        if (key.startsWith("test|")) return Ringing(key, "This is a test reminder from HTA Alarms.", "Test reminder", "now", false)
-        val st = State.load(this)
-        val r = Actions.find(st, key) ?: return null                         // answered, changed or deleted meanwhile
-        return Ringing(key, r.speak, r.title, r.entry, late)
+    /** The voice says what has to be said now, or the service ends. Called after every change and after each spoken round. */
+    private fun update() {
+        val now = System.currentTimeMillis()
+        val q = list
+        val speak = q.filter { it.waiting.speaks(now) }
+        val quiet = q.any { it.waiting.silent && !it.waiting.muted && now - it.waiting.since < QUIET_MS }     // a silent one: long enough for its popup to open over the lock screen
+        handler.removeCallbacks(tick)
+        val who = speak.map { it.key }.toSet()
+        if (talking && who != speakers) { tts?.stop(); talking = false }                   // one was answered or muted, or one came along: start the round again
+        speakers = who
+        if (speak.isEmpty() || ttsFailed) { tts?.stop(); talking = false }
+        if (speak.isEmpty() && !quiet) { end(); return }
+        getSystemService(android.app.NotificationManager::class.java).notify(Notify.RING_ID, notification(alert = false))
+        if (speak.isNotEmpty() && !talking) say(speak)
+        handler.postDelayed(tick, 5_000)
     }
+    private val tick = Runnable { update() }
 
-    private fun begin() {
-        started = System.currentTimeMillis()
-        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HTAAlarms:ring").apply { acquire(RING_MS + 30_000) }
-        val am = getSystemService(AudioManager::class.java)
-        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).build().also { am.requestAudioFocus(it) }
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                tts?.setAudioAttributes(attrs)
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { if (id == LAST) handler.postDelayed({ speakRound() }, PAUSE_MS) }
-                    @Deprecated("old API") override fun onError(id: String?) { if (id == LAST) handler.postDelayed({ speakRound() }, PAUSE_MS) }
-                })
-                speakRound()
-            }                                                                // no voice engine: the screen and notification still show until the timer below
+    private fun say(q: List<Popup>) {
+        if (ttsFailed) return
+        val t = tts
+        if (t == null) {
+            val am = getSystemService(AudioManager::class.java)
+            focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).build().also { am.requestAudioFocus(it) }
+            tts = TextToSpeech(this) { status ->
+                handler.post {
+                    ttsReady = status == TextToSpeech.SUCCESS; ttsFailed = !ttsReady     // no voice engine: the popup and the notification still show
+                    tts?.setAudioAttributes(attrs)
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) {}
+                        override fun onDone(id: String?) { if (id == LAST) handler.postDelayed({ talking = false; if (active === this@RingService) update() }, PAUSE_MS) }
+                        @Deprecated("old API") override fun onError(id: String?) { if (id == LAST) handler.postDelayed({ talking = false; if (active === this@RingService) update() }, PAUSE_MS) }
+                    })
+                    update()
+                }
+            }
+            return
         }
-        handler.postDelayed({ finishAll(true) }, RING_MS)
-    }
-
-    private fun speakRound() {
-        if (queue.isEmpty() || System.currentTimeMillis() - started >= RING_MS) return
-        val t = tts ?: return
-        queue.forEachIndexed { i, r ->
+        if (!ttsReady) return
+        talking = true
+        q.forEachIndexed { i, r ->
             val p = Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM) }
-            t.speak(r.text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, p, if (i == queue.size - 1) LAST else "r$i")
+            t.speak(r.text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, p, if (i == q.size - 1) LAST else "r$i")
         }
     }
 
-    private fun notification(): Notification {
-        val first = queue.firstOrNull()
-        val screen = PendingIntent.getActivity(this, 0, Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun notification(alert: Boolean): Notification {
+        val q = list; val first = q.firstOrNull()
+        val screen = screenIntent(this)
         val b = Notification.Builder(this, Notify.CH_RING).setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle(first?.text ?: "Reminder").setContentText(if (queue.size > 1) "+${queue.size - 1} more" else first?.title ?: "")
-            .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setFullScreenIntent(screen, true).setContentIntent(screen)
+            .setContentTitle(first?.text ?: "Reminder").setContentText(if (q.size > 1) "+${q.size - 1} more" else first?.title ?: "")
+            .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setOnlyAlertOnce(!alert).setFullScreenIntent(screen, true).setContentIntent(screen)
         if (first != null) {
-            b.addAction(Notify.action(this, first.key, "dismiss", "Dismiss", 11))
+            b.addAction(Notify.action(this, first.key, "done", "Done", 13))
+            b.addAction(Notify.action(this, first.key, "mute", "Mute", 11))
             b.addAction(Notify.action(this, first.key, "10m", "Snooze 10 min", 12))
         }
         return b.build()
     }
 
-    private fun refresh() {
-        getSystemService(android.app.NotificationManager::class.java).notify(Notify.RING_ID, notification())
-        RingActivity.refresh?.invoke()
-    }
-
     private fun showScreen() {
-        refresh()
         // the full-screen intent opens it over the lock screen; when the phone is in use Android shows a heads-up
         // notification instead, so also try to open it directly (allowed while an alarm is ringing)
         try { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
     }
 
-    /** missed = true: 3 minutes passed without an answer → "Missed: …" for each, then stop. */
-    private fun finishAll(missed: Boolean) {
-        if (missed) for (r in queue) if (!r.key.startsWith("test|")) Notify.missed(this, r.key, r.text, r.title, r.entry)
-        queue.clear()
-        handler.removeCallbacksAndMessages(null)
-        tts?.stop(); tts?.shutdown(); tts = null
-        focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
-        wake?.let { if (it.isHeld) it.release() }
-        started = 0L
-        RingActivity.refresh?.invoke()
+    private fun end() {
+        if (active !== this) return
+        active = null; stopVoice()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        Notify.syncWaiting(this, list)
+        stopSelf(lastStart)                                   // not when another reminder has just started it again
     }
 
-    /** Stopped by Android before an answer (memory, limits): what was ringing is left as "Missed", never lost. */
-    override fun onDestroy() { if (started != 0L) finishAll(true); super.onDestroy() }
+    private fun stopVoice() {
+        handler.removeCallbacksAndMessages(null)
+        tts?.stop(); tts?.shutdown(); tts = null; ttsReady = false; talking = false
+        focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; focus = null
+        wake?.let { if (it.isHeld) it.release() }; wake = null
+    }
+
+    /** Stopped by Android (memory, limits): what's waiting is in the state file and in its notification, never lost. */
+    override fun onDestroy() { if (active === this) { active = null; stopVoice(); Notify.syncWaiting(this, list) }; super.onDestroy() }
+
+    /** One reminder on the ringing screen. */
+    data class Popup(val key: String, val text: String, val title: String, val entry: String, val waiting: Waiting)
 
     companion object {
-        const val ACTION_RING = "ring"
-        const val ACTION_STOP_KEY = "stopKey"
-        const val RING_MS = 3 * 60_000L
         const val PAUSE_MS = 4_000L
+        private const val QUIET_MS = 45_000L
         private const val LAST = "last"
-        /** What is ringing now (read by the ringing screen). */
-        val queue: MutableList<Ringing> = java.util.Collections.synchronizedList(mutableListOf())
+        @Volatile private var active: RingService? = null
+        /** What waits for an answer now (read by the ringing screen); a copy of State.waiting with the texts. */
+        @Volatile var list: List<Popup> = emptyList(); private set
 
-        fun start(ctx: Context, key: String, late: Boolean) {
-            ctx.startForegroundService(Intent(ctx, RingService::class.java).setAction(ACTION_RING).putExtra("key", key).putExtra("late", late))
+        fun start(ctx: Context, key: String?, late: Boolean) {
+            ctx.startForegroundService(Intent(ctx, RingService::class.java).apply { key?.let { putExtra("key", it) } }.putExtra("late", late))
         }
 
-        fun stopKey(ctx: Context, key: String) {
-            if (queue.none { it.key == key }) return
-            ctx.startService(Intent(ctx, RingService::class.java).setAction(ACTION_STOP_KEY).putExtra("key", key))
+        fun screenIntent(ctx: Context): PendingIntent = PendingIntent.getActivity(ctx, 0, Intent(ctx, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        /** A reminder rings: from now on its popup waits. Never rings twice for the same entry. */
+        fun addWaiting(ctx: Context, key: String, late: Boolean) = State.edit(ctx) { st ->
+            val now = System.currentTimeMillis(); val test = key.startsWith("test|")
+            val r = Planner.find(st.index.values, key)
+            if (test && st.tests.remove(key) == null || !test && r == null) return@edit                 // answered, changed or deleted meanwhile
+            if (key !in st.waiting) st.waiting[key] = Waiting(now, late, r?.silent ?: false)
+            if (!test) st.rung[key] = now
+            if ((st.snoozed[key] ?: Long.MAX_VALUE) <= now + 60_000L) st.snoozed.remove(key)            // a phone-only snooze is used up
         }
 
-        fun lateText(r: Ringing) = if (r.late) " · late" else ""
-        fun zone(): ZoneId = ZoneId.systemDefault()
-        fun valid(s: String) = Remind.isValid(s)
+        /** Before the voice starts again: was it answered elsewhere? At most ~8 s; with no connection it speaks anyway. */
+        private fun recheck(ctx: Context) {
+            val st = State.load(ctx); val now = System.currentTimeMillis()
+            val due = st.waiting.filter { it.value.speaks(now) && !it.key.startsWith("test|") }.keys.mapNotNull { Planner.find(st.index.values, it) }
+            if (due.isEmpty()) return
+            val f = worker.submit(java.util.concurrent.Callable {
+                val g = Graph { Auth.token(ctx) }
+                due.filterNot { WriteBack.stillThere(g, it.itemId, it.path, it.entry) }.map { it.key }
+            })
+            val gone = try { f.get(8, TimeUnit.SECONDS) } catch (e: Exception) { emptyList() }
+            if (gone.isEmpty()) return
+            State.edit(ctx) { it.waiting.keys.removeAll(gone.toSet()) }
+            worker.execute { Checker.check(ctx, "answered elsewhere") }
+        }
+
+        fun shown(ctx: Context): List<Popup> {
+            val st = State.load(ctx)
+            return st.waiting.entries.sortedBy { it.value.since }.mapNotNull { (k, w) ->
+                if (k.startsWith("test|")) Popup(k, "This is a test reminder from HTA Alarms.", "Test reminder", "now", w)
+                else Planner.find(st.index.values, k)?.let { Popup(k, it.speak, it.title, it.entry, w) } }
+        }
+
+        /** State.waiting changed (rung, answered, muted, gone elsewhere): the voice, the screen and the notifications follow. */
+        fun waitingChanged(ctx: Context) {
+            list = shown(ctx)
+            val s = active
+            if (s != null) s.handler.post { if (active === s) s.update() }
+            else Notify.syncWaiting(ctx, list)
+            RingActivity.refresh?.invoke()
+        }
+
+        /** Mute: the voice stops for good for these reminders; the popup stays. */
+        fun mute(ctx: Context, keys: Collection<String>) {
+            active?.let { s -> s.handler.post { s.tts?.stop(); s.talking = false } }
+            State.edit(ctx) { st -> for (k in keys) st.waiting[k]?.let { st.waiting[k] = it.copy(muted = true) } }
+            Scheduler.replan(ctx)
+        }
     }
 }

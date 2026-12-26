@@ -80,8 +80,29 @@ class DeltaPlannerTest {
         assertTrue("local snooze", byKey["I-snz|2026-11-14 09:00"]!!.let { it.snoozed && it.atMillis == ms("2026-11-14T12:10") && it.reminder.repeats })
         assertNull("two days old: not rung late", byKey["I-old|2026-11-12 09:00"])
         assertNull("a twin with the same task id rings once", byKey["I-twin|2026-11-14 17:00"])
-        assertEquals(setOf("I-rung|2026-11-14 10:00", "I-old|2026-11-12 09:00"), Planner.missed(idx, now, zone, rung, mapOf("I-snz|2026-11-14 09:00" to 1L)).map { it.key }.toSet())
+        assertEquals(setOf("I-rung|2026-11-14 10:00", "I-old|2026-11-12 09:00"), Planner.unanswered(idx, now, zone, rung, mapOf("I-snz|2026-11-14 09:00" to 1L)).map { it.key }.toSet())
         assertEquals("the title is spoken when there's no text", "Title fut", byKey["I-fut|2026-11-14 17:00"]!!.reminder.speak)
+    }
+
+    @Test fun voiceSchedule() {
+        val m = 60_000L; val w = Waiting(1000L * m)
+        val spoken = (0..200).filter { w.speaks((1000L + it) * m) }
+        assertEquals("3 minutes, every 10, during the first hour", (0..5).flatMap { listOf(it * 10, it * 10 + 1, it * 10 + 2) }, spoken)
+        assertEquals(1010L * m, w.nextRound(1000L * m)); assertEquals(1050L * m, w.nextRound(1049L * m)); assertNull(w.nextRound(1050L * m)); assertNull(w.nextRound(5000L * m))
+        for (q in listOf(w.copy(muted = true), w.copy(silent = true))) { assertFalse(q.speaks(1000L * m)); assertNull(q.nextRound(1000L * m)) }
+    }
+
+    @Test fun dateOnlyNeverRings() {
+        val idx = listOf(task("a", listOf("2026-11-14", "2026-11-15 due+1", "2026-11-14 13:00 silent", "2026-11-13 09:00 due-1@09:00")))
+        val p = Planner.plan(idx, ms("2026-11-14T08:00"), zone, emptySet(), emptyMap())
+        assertEquals(listOf("I-a|2026-11-13 09:00", "I-a|2026-11-14 13:00"), p.map { it.reminder.key }); assertEquals(listOf(false, true), p.map { it.reminder.silent })
+    }
+
+    @Test fun rootPath() {
+        fun p(s: String) = GraphJson.rootPath(org.json.JSONObject(s))
+        assertEquals("HTA-Data", p("""{"id":"R","name":"HTA-Data","folder":{},"parentReference":{"path":"/drive/root:"}}"""))
+        assertEquals("My stuff/a+b/HTA", p("""{"id":"R","name":"HTA","folder":{},"parentReference":{"path":"/drives/x/root:/My%20stuff/a+b"}}"""))
+        assertNull(p("""{"id":"R","name":"HTA","folder":{},"deleted":{}}"""))
     }
 
     @Test fun alarmIds() {

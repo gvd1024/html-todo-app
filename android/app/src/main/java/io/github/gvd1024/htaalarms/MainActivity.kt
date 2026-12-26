@@ -36,17 +36,6 @@ class MainActivity : Activity() {
         setContentView(Ui.screen(this, box))
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        handleKey(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleKey(intent) }
-
-    /** Opened from a "Missed" notification: show that reminder's buttons. */
-    private fun handleKey(i: Intent?) {
-        val key = i?.getStringExtra("key") ?: return
-        i.removeExtra("key")
-        val r = Actions.find(State.load(this), key) ?: return
-        Ui.answerDialog(this, key, r.speak, r.entry) { draw() }
     }
 
     override fun onResume() {
@@ -83,6 +72,10 @@ class MainActivity : Activity() {
         }
         box.addView(Ui.text(this, "Folder: ${set.folder}" + if (st.folderFormat > 0) " (data format ${st.folderFormat})" else "", 15f))
         if (st.folderFormat > Checker.KNOWN_FORMAT) box.addView(Ui.text(this, "This folder was updated by a newer HTA (format ${st.folderFormat}). Reminders still ring, but buttons only change this phone. Update HTA Alarms.", 14f, Ui.RED))
+        st.goneOther?.let { other ->
+            box.addView(Ui.text(this, "This folder was deleted from your OneDrive. " + if (other.isEmpty()) "Restore it from OneDrive's recycle bin, or choose another one in Settings." else "There is another folder with the same name now, but it isn't the same one.", 14f, Ui.RED))
+            if (other.isNotEmpty()) box.addView(Ui.button(this, "Use the other folder") { worker.execute { Checker.useOther(applicationContext); Checker.check(applicationContext, "other folder", FOREGROUND_BUDGET); runOnUiThread { draw() } } })
+        }
         box.addView(Ui.text(this, "Last check: ${Ui.niceMs(st.lastCheck)}" + (if (st.lastError.isNotEmpty()) " — ${st.lastError}" else if (st.lastOk == st.lastCheck && st.lastOk > 0) " ✓" else ""), 15f, if (st.lastError.isNotEmpty()) Ui.RED else null))
         box.addView(Ui.text(this, "Next check: ${Ui.niceMs(st.nextCheck)} (${if (set.mode == "exact") "on the quarter hour" else "battery-friendly, may be up to 10 min later"})", 15f))
         val r1 = Ui.row(this)
@@ -95,10 +88,10 @@ class MainActivity : Activity() {
         box.addView(Ui.heading(this, "Reminders"))
         val now = System.currentTimeMillis(); val zone = ZoneId.systemDefault()
         val plans = Planner.plan(st.index.values, now, zone, st.rung.keys, st.snoozed)
-        val missed = Planner.missed(st.index.values, now, zone, st.rung.keys, st.snoozed)
-        if (plans.isEmpty() && missed.isEmpty()) box.addView(Ui.text(this, "None. Set them in HTA (Remind, in a task's editor).", 15f, Ui.MUTED))
-        for (p in plans) reminderRow(p.reminder.key, p.reminder.speak, p.reminder.entry, (if (p.snoozed) "snoozed to ${Ui.niceMs(p.atMillis)}" else Ui.nice(p.reminder.entry)) + if (p.reminder.repeats) " · repeats" else "", null)
-        for (r in missed) reminderRow(r.key, r.speak, r.entry, "missed · ${Ui.nice(r.entry)}", Ui.WARN)
+        val open = Planner.unanswered(st.index.values, now, zone, st.rung.keys, st.snoozed)
+        if (plans.isEmpty() && open.isEmpty()) box.addView(Ui.text(this, "None. Set them in HTA (Remind, in a task's editor).", 15f, Ui.MUTED))
+        for (p in plans) reminderRow(p.reminder.key, p.reminder.speak, p.reminder.entry, (if (p.snoozed) "snoozed to ${Ui.niceMs(p.atMillis)}" else Ui.nice(p.reminder.entry)) + (if (p.reminder.silent) " · silent" else "") + (if (p.reminder.repeats) " · repeats" else ""), null)
+        for (r in open) reminderRow(r.key, r.speak, r.entry, (if (r.key in st.waiting) "waiting for an answer" else "not answered") + " · ${Ui.nice(r.entry)}", Ui.WARN)
 
         // --- what the phone must allow
         box.addView(Ui.heading(this, "This phone"))
@@ -131,7 +124,8 @@ class MainActivity : Activity() {
             "• Reminders set or changed elsewhere (PC, HTA in a browser) arrive by the next quarter hour. Set on this phone in HTA, they arrive at once when HTA's handoff is on.\n" +
             "• Times are local clock times: after a time-zone change a reminder rings at that clock time where you are.\n" +
             "• Signed out or offline, alarms already set still ring; new changes wait.\n" +
-            "• A repeating task's reminders follow its due date: Dismiss and Snooze stay on this phone, and the next one comes when you check the task off in HTA.", 14f, Ui.MUTED))
+            "• Done on a repeating task, or one with open subtasks or checklist lines, opens it in HTA: finish it there.\n" +
+            "• A popup waits until you answer it. The voice speaks for 3 minutes, and again every 10 minutes for an hour; Mute or a volume button stops it.", 14f, Ui.MUTED))
     }
 
     private fun reminderRow(key: String, text: String, entry: String, sub: String, color: Int?) {
@@ -179,9 +173,12 @@ class MainActivity : Activity() {
         val batt = RadioButton(this).apply { text = "Battery-friendly (Android may batch it, up to 10 min later)"; id = 2 }
         g.addView(exact); g.addView(batt); g.check(if (set.mode == "exact") 1 else 2)
         col.addView(g)
+        col.addView(Ui.text(this, "HTA's address (opened for a Done that HTA has to finish; empty = the normal one)", 14f, Ui.MUTED))
+        val url = EditText(this).apply { setText(set.htaUrl); setSingleLine() }
+        col.addView(url)
         AlertDialog.Builder(this).setTitle("Settings").setView(col)
             .setPositiveButton("Save") { _, _ ->
-                set.folder = folder.text.toString(); set.mode = if (g.checkedRadioButtonId == 1) "exact" else "battery"
+                set.folder = folder.text.toString(); set.htaUrl = url.text.toString(); set.mode = if (g.checkedRadioButtonId == 1) "exact" else "battery"
                 worker.execute { Checker.check(applicationContext, "settings", FOREGROUND_BUDGET); runOnUiThread { draw() } }
             }.setNegativeButton("Cancel", null).show()
     }

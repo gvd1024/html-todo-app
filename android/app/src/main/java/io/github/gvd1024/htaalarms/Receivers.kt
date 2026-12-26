@@ -28,24 +28,25 @@ class SystemReceiver : BroadcastReceiver() {
     }
 }
 
-/** A reminder's alarm went off: ring it (unless it was answered or removed meanwhile). */
+/** A reminder's alarm went off, or the voice of a waiting popup is due again. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        val key = intent.getStringExtra("key") ?: return
+        val key = intent.getStringExtra("key")
+        if (key == null && intent.action != ROUND) return
         try { RingService.start(ctx, key, intent.getBooleanExtra("late", false)) }
-        catch (e: Exception) {   // Android refused a background start (e.g. a fallback, non-exact alarm): at least leave the notice
+        catch (e: Exception) {   // Android refused a background start (e.g. a fallback, non-exact alarm): the popup waits in a notification, without the voice
             android.util.Log.w("HTAAlarms", "ring start refused: ${e.javaClass.simpleName}")
-            async { State.load(ctx).let { st -> Actions.find(st, key) }?.let { r -> State.edit(ctx) { it.rung[key] = System.currentTimeMillis() }; Notify.missed(ctx, key, r.speak, r.title, r.entry) } }
+            async { if (key != null) RingService.addWaiting(ctx, key, intent.getBooleanExtra("late", false)); Scheduler.replan(ctx) }
         }
     }
-    companion object { const val ACTION = "io.github.gvd1024.htaalarms.REMIND." }
+    companion object { const val ACTION = "io.github.gvd1024.htaalarms.REMIND."; const val ROUND = "io.github.gvd1024.htaalarms.ROUND" }
 }
 
-/** The buttons on the ringing and "Missed" notifications. */
+/** The buttons on the notifications. kind "shown" = the waiting notification was swiped away: it comes back (R3-6). */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val key = intent.getStringExtra("key") ?: return
         val kind = intent.getStringExtra("kind") ?: return
-        async { Actions.answer(ctx, key, kind, null) }
+        async { if (kind == "shown") RingService.waitingChanged(ctx) else Actions.answer(ctx, key, kind, null) }
     }
 }

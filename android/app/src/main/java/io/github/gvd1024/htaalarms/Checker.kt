@@ -2,6 +2,7 @@ package io.github.gvd1024.htaalarms
 
 import android.content.Context
 import android.util.Log
+import io.github.gvd1024.htaalarms.core.Config
 import io.github.gvd1024.htaalarms.core.DeltaState
 import io.github.gvd1024.htaalarms.core.Frontmatter
 import io.github.gvd1024.htaalarms.core.IndexEntry
@@ -31,13 +32,23 @@ object Checker {
             val graph = Graph { Auth.token(ctx) }
             var st = State.load(ctx)
             if (st.folder != settings.folder) {          // another folder: start from scratch (the alarms are re-planned below)
-                st = State().also { it.rung.putAll(st.rung); it.snoozed.putAll(st.snoozed); it.ids.putAll(st.ids); it.tests.putAll(st.tests) }
+                st = State().also { it.rung.putAll(st.rung); it.waiting.putAll(st.waiting); it.snoozed.putAll(st.snoozed); it.ids.putAll(st.ids); it.tests.putAll(st.tests) }
                 st.folder = settings.folder
             }
+            // R3-8: the folder is remembered by its id; its name is only used to find it the first time
             if (st.delta.rootId == null) { st.delta = DeltaState(graph.folderId(settings.folder)); st.deltaLink = null }
+            else {
+                val path = graph.folderPath(st.delta.rootId!!)
+                if (path == null) {
+                    val other = try { graph.folderId(settings.folder) } catch (e: Graph.HttpError) { if (e.code == 404) "" else throw e }
+                    throw FolderGone(settings.folder, other)
+                }
+                if (path != st.folder) { Notify.folderRenamed(ctx, st.folder, path); settings.folder = path; st.folder = path; Log.i(TAG, "task folder renamed or moved") }
+            }
+            st.goneOther = null
             val page = try { graph.delta(st.delta.rootId!!, st.deltaLink) } catch (e: Graph.HttpError) {
-                if (e.code != 410 && e.code != 404) throw e
-                st.delta = DeltaState(graph.folderId(settings.folder)); graph.delta(st.delta.rootId!!, null)   // feed reset (or the folder was replaced): start over
+                if (e.code != 410) throw e
+                st.delta = DeltaState(st.delta.rootId); graph.delta(st.delta.rootId!!, null)   // feed reset: list the folder again (files already read aren't downloaded again)
             }
             val (changed, _) = st.delta.apply(page.items)
             st.deltaLink = page.deltaLink ?: st.deltaLink
@@ -46,7 +57,7 @@ object Checker {
             st.index.keys.retainAll(st.delta.files.keys)
             for ((id, f) in st.delta.files) {
                 val path = st.delta.pathOf(id)
-                if (path == "_todo.json") { if (id in changed || st.folderFormat == 0) readFormat(graph, id, st); continue }
+                if (path == "_todo.json") { st.configId = id; if (id in changed || st.folderFormat == 0) readFormat(graph, id, st); continue }
                 if (path == null || !DeltaState.isTaskPath(path)) { st.index.remove(id); continue }
                 val old = st.index[id]
                 if (old != null && old.cTag == f.cTag) { if (old.path != path) st.index[id] = old.copy(path = path); continue }
@@ -75,6 +86,9 @@ object Checker {
             State.edit(ctx) { it.lastCheck = now; it.signInNeeded = true; it.lastError = "Sign-in needed: ${e.message}" }
             Notify.signInNeeded(ctx)
             result = "sign-in needed"
+        } catch (e: FolderGone) {
+            State.edit(ctx) { it.lastCheck = now; it.goneOther = e.other; it.lastError = e.message!! }
+            result = e.message!!
         } catch (e: Exception) {
             val msg = if (e is Graph.HttpError) "OneDrive answered ${e.code}" else "No connection (${e.javaClass.simpleName})"
             State.edit(ctx) { it.lastCheck = now; it.lastError = msg }
@@ -86,11 +100,11 @@ object Checker {
         result
     }
 
-    /** Keep what other parts changed meanwhile (rung, snoozes, test alarms, ids); take the folder data from the check. */
+    /** Keep what other parts changed meanwhile (rung, waiting popups, snoozes, test alarms, ids); take the folder data from the check. */
     private fun mergeInto(cur: State, st: State) {
         cur.folder = st.folder; cur.deltaLink = st.deltaLink; cur.delta = st.delta
         cur.index.clear(); cur.index.putAll(st.index)
-        cur.folderFormat = st.folderFormat; cur.lastOk = st.lastOk; cur.lastCheck = st.lastCheck
+        cur.folderFormat = st.folderFormat; cur.configId = st.configId; cur.goneOther = st.goneOther; cur.lastOk = st.lastOk; cur.lastCheck = st.lastCheck
         cur.lastError = st.lastError; cur.signInNeeded = st.signInNeeded
     }
 
@@ -98,6 +112,12 @@ object Checker {
         try { st.folderFormat = JSONObject(graph.content(id)).optInt("format", 0) } catch (e: Exception) { }
     }
 
-    /** HTA's format check: a folder from a newer HTA (format > 5) is never written to (alarms still ring). */
-    const val KNOWN_FORMAT = 5
+    /** The task folder's id is gone. [other] = the id of another folder with its name ("" = none): only used after asking. */
+    class FolderGone(folder: String, val other: String) : Exception("The task folder “$folder” was deleted from your OneDrive. Alarms already set still ring; nothing was created in its place.")
+
+    /** "Use the other folder": start over with that one. */
+    fun useOther(ctx: Context) = State.edit(ctx) { val id = it.goneOther; if (!id.isNullOrEmpty()) { it.delta = DeltaState(id); it.deltaLink = null; it.index.clear(); it.goneOther = null; it.folderFormat = 0; it.configId = null } }
+
+    /** HTA's format check: a folder from a newer HTA is never written to (alarms still ring). */
+    const val KNOWN_FORMAT = Config.KNOWN_FORMAT
 }

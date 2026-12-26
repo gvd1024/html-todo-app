@@ -2219,7 +2219,7 @@ def test_r28_phase1(browser):
     fg = FakeGraph(FOLDER, dict(cfiles))
     ctx = browser.new_context(viewport={"width": 338, "height": 720}, is_mobile=True, has_touch=True,
                               user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36")
-    page = ctx.new_page(); errors = []
+    page = ctx.new_page(); page.add_init_script(FIELDS_JS); errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
     page.add_init_script(od_init(**{"todo.list": "Inbox", "todo.pollMs": 300}))
@@ -3312,7 +3312,7 @@ def test_r226_list_view(browser):
     # a narrow phone at the biggest text size: the new bar never makes the page wider than the screen (it scrolls instead)
     ctx = browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True,
                               user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36")
-    page = ctx.new_page(); page.add_init_script(ls_init(**{"todo.source": "demo", "todo.textSize": 175, "todo.view2": "due"}))
+    page = ctx.new_page(); page.add_init_script(FIELDS_JS); page.add_init_script(ls_init(**{"todo.source": "demo", "todo.textSize": 175, "todo.view2": "due"}))
     page.goto(APP); page.wait_for_selector(".row")
     wd = page.evaluate("() => [innerWidth, document.documentElement.scrollWidth, document.querySelector('#lv-bar').getBoundingClientRect().right]")
     check("360 px phone at 175 %: the page stays 360 px wide (the bar fits or scrolls)", wd[0] == 360 and wd[1] <= 360 and wd[2] <= 360.5, wd)
@@ -3749,7 +3749,7 @@ def test_r222_reminders(browser):
     # two tabs on the same folder: only one shows the popup
     past = page.evaluate("() => { const d = new Date(Date.now() - 60000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }")
     fg.ext_edit("a.md", fm("t-a", "Alpha 2", f"remind: {past}\n"))
-    page2 = ctx.new_page(); errors2 = []; page2.on("pageerror", lambda e: errors2.append(str(e))); page2.add_init_script(FGET_JS); page2.add_init_script(od); fg.install(page2)
+    page2 = ctx.new_page(); page2.add_init_script(FIELDS_JS); errors2 = []; page2.on("pageerror", lambda e: errors2.append(str(e))); page2.add_init_script(FGET_JS); page2.add_init_script(od); fg.install(page2)
     page2.goto(APP); page2.wait_for_selector(".row"); page2.wait_for_function("__todo.S.store && __todo.S.store.ready === true")
     page.evaluate("() => __todo.poll(true)"); page.wait_for_timeout(500)
     page2.evaluate("() => __todo.poll(true)"); page2.wait_for_timeout(500)
