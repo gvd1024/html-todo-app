@@ -1,4 +1,4 @@
-"""Check a task folder against the task file contract (CLAUDE.md, "Task file contract", data formats 4 and 5). Read-only.
+"""Check a task folder against the task file contract (CLAUDE.md, "Task file contract", data formats 4 to 6). Read-only.
 
 Run it after any Claude (chat, Cowork, Code) or person edits task files outside the app:
 
@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 JSYAML = ROOT / "app" / "vendor" / "js-yaml.min.js"
 MASTER_README = ROOT / "docs" / "task-folder-README.md"   # the guidance file every task folder carries as README.md
 FOLDER = Path(r"C:\Users\gvd10\OneDrive\HTA-Data")
-DATA_FORMATS = (4, 5)     # 4 = folders (R2-5); 5 = 4 + reminders (R2-22), set by the folder's first reminder
+DATA_FORMATS = (4, 5, 6)  # 4 = folders (R2-5); 5 = 4 + reminders (R2-22), set by the folder's first reminder;
+                          # 6 = 5 + date-only, silent and relative reminders (R3-1), set by the first of those
 MAX_DEPTH = 1
 KNOWN = ['id', 'title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'remind', 'remind_text', 'repeat',
          'series', 'completed', 'demoted_into']
@@ -122,10 +123,17 @@ def off_schedule(r, due):
     return None
 
 
-def remind_ok(s):
-    """The app's isRemind(): 'YYYY-MM-DD HH:MM', a real date, 24-hour local time."""
-    m = re.fullmatch(r'(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})', s) if isinstance(s, str) else None
-    return bool(m) and ymd(m[1]) is not None and int(m[2]) < 24 and int(m[3]) < 60
+REMIND_RE = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}):([0-9]{2}))?( silent)?(?: due([+-])([0-9]{1,3})(?:@([0-9]{2}):([0-9]{2}))?)?')
+
+
+def remind_parse(s):
+    """The app's rmParse(): 'YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]', a real date, 24-hour local time.
+    -> {'d', 'hm' ('' = no time), 'silent', 'rule': None or (days, 'HH:MM' or '')}, or None when it doesn't fit."""
+    m = REMIND_RE.fullmatch(s) if isinstance(s, str) else None
+    if not m or ymd(m[1]) is None or any(h is not None and (int(h) > 23 or int(mi) > 59) for h, mi in ((m[2], m[3]), (m[7], m[8]))):
+        return None
+    return {'d': m[1], 'hm': f'{m[2]}:{m[3]}' if m[2] else '', 'silent': bool(m[4]),
+            'rule': (int(m[5] + m[6]), f'{m[7]}:{m[8]}' if m[7] else '') if m[5] else None}
 
 
 def is_hidden(seg):
@@ -292,13 +300,13 @@ def main():
             if not r:
                 add(p, 'ERROR', f'repeat {fm["repeat"]!r} is not a phrase the app understands (it checks off without repeating)')
             elif 'due' not in fm:
-                add(p, 'WARN', 'repeat: without a due: date')
+                add(p, 'info', 'repeat: without a due: date does nothing until there is one')
             elif st == 'done' and r['freq']:
                 add(p, 'WARN', 'done but still has repeat: (a finished task or kept copy loses repeat:)')
             elif ymd(fm.get('due')) and (why := off_schedule(r, ymd(fm['due']))):
                 add(p, 'info', f'due {fm["due"]} is off its schedule: {why} (fine if moved on purpose)')
 
-        # reminders (R2-22, data format 5)
+        # reminders (R2-22, data format 5; R3-1, data format 6)
         if 'remind' in fm:
             v = fm['remind']
             line = re.search(r'^remind[ \t]*:[ \t]*(.*)$', texts[p], re.M)
@@ -306,8 +314,20 @@ def main():
             if not vals:
                 add(p, 'WARN', 'empty remind: (no reminders = no remind line at all)')
             for e in vals:
-                if not remind_ok(e):
-                    add(p, 'ERROR', f'remind {e!r} is not a real "YYYY-MM-DD HH:MM" (24-hour local time): it never rings')
+                r = remind_parse(e)
+                if not r:
+                    add(p, 'ERROR', f'remind {e!r} does not fit "YYYY-MM-DD[ HH:MM][ silent][ due-2[@HH:MM]]" (24-hour local time): it never rings')
+                elif r['rule']:
+                    if not ymd(fm.get('due')):
+                        add(p, 'WARN', f'remind {e!r} is relative to the due date, but there is no due date')
+                        continue
+                    want = (ymd(fm['due']) + datetime.timedelta(days=r['rule'][0])).isoformat()
+                    if r['d'] == want and r['hm'] in ('', r['rule'][1]):
+                        continue                                    # as the rule says, or dismissed (the time is gone)
+                    if (r['d'], r['hm']) < (want, r['rule'][1]):
+                        add(p, 'WARN', f'remind {e!r} is earlier than its rule says ({want} {r["rule"][1]}'.rstrip() + '): was due changed without rebuilding it?')
+                    else:
+                        add(p, 'info', f'remind {e!r} is later than its rule says ({want} {r["rule"][1]}'.rstrip() + '): snoozed or moved, or due was changed without rebuilding it')
             if isinstance(v, list):
                 if line and not line[1].lstrip().startswith('['):
                     add(p, 'WARN', 'several reminders must be one flow list on the remind line, e.g. remind: [a, b]')
@@ -315,11 +335,13 @@ def main():
                     add(p, 'WARN', 'remind list is not sorted, or has duplicates')
             if cfg_format == 4 and vals:
                 add(p, 'WARN', '_todo.json still says format 4 but this task has reminders (the app writes 5 first)')
+            if cfg_format in (4, 5) and any(remind_parse(e) and not re.fullmatch(r'\S+ \d\d:\d\d', e) for e in vals):
+                add(p, 'WARN', f'_todo.json still says format {cfg_format} but this task has a date-only, silent or relative reminder (the app writes 6 first)')
             if st in ('done', 'archived') and vals:
                 add(p, 'info', f'remind on a {st} task: it never rings')
             elif st in ('open', 'active'):
                 now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-                past = [e for e in vals if remind_ok(e) and e < now]
+                past = [e for e in vals if (r := remind_parse(e)) and r['hm'] and f"{r['d']} {r['hm']}" < now]
                 if past:
                     add(p, 'info', 'reminder in the past, not answered yet: ' + ', '.join(past))
         if 'remind_text' in fm:

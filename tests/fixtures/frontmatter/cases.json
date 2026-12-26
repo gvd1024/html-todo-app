@@ -1,9 +1,10 @@
 {
- "about": "Shared task-file contract fixtures (R2-22, rule 13). Run by tests/run_tests.py (group r222) and android/core unit tests; both must produce byte-identical output.",
+ "about": "Shared task-file contract fixtures (R2-22, R3-1, rule 13). Run by tests/run_tests.py (group r222) and android/core unit tests; both must produce byte-identical output.",
  "rules": [
   "Each edit applies to the original file on its own (not chained).",
   "remove/replace an entry the file does not have → \"gone\" (nothing written).",
   "expect null → the line-level edit refuses (no frontmatter, two remind keys, a value it cannot read); the caller must not write. For parsed.unreadable / parsed.noFrontmatter cases, apply the op to an empty list.",
+  "dismiss / snooze / due / done (data format 6): see make_frontmatter_fixtures.py; an answer to an entry the file does not have, or that does not fit the grammar → \"gone\". parsed.invalid = the entries that do not fit the grammar.",
   "parsed.remindLine (when present) is what the line-level reader gives where it differs from YAML (null = unreadable value)."
  ],
  "cases": [
@@ -390,6 +391,306 @@
      "op": "remove",
      "entry": "2026-11-14 08:00",
      "expect": "hash-in-quotes.1.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-every-kind",
+   "file": "f6-every-kind.md",
+   "parsed": {
+    "id": "t-20261226-mix6",
+    "title": "File the taxes",
+    "status": "open",
+    "due": "2026-12-31",
+    "remind": [
+     "2026-12-27",
+     "2026-12-28 17:00 silent",
+     "2026-12-29 12:00 due-2@12:00"
+    ],
+    "remind_text": "Taxes",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 17:00 silent",
+     "expect": "f6-every-kind.1.md"
+    },
+    {
+     "op": "dismiss",
+     "entry": "2026-12-29 12:00 due-2@12:00",
+     "expect": "f6-every-kind.2.md"
+    },
+    {
+     "op": "snooze",
+     "entry": "2026-12-28 17:00 silent",
+     "to": "2026-12-28 17:10",
+     "expect": "f6-every-kind.3.md"
+    },
+    {
+     "op": "snooze",
+     "entry": "2026-12-29 12:00 due-2@12:00",
+     "to": "2026-12-29 12:10",
+     "expect": "f6-every-kind.4.md"
+    },
+    {
+     "op": "due",
+     "due": "2027-01-05",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-every-kind.5.md"
+    },
+    {
+     "op": "due",
+     "due": "2026-12-27",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-every-kind.6.md"
+    },
+    {
+     "op": "due",
+     "due": "",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-every-kind.7.md"
+    },
+    {
+     "op": "done",
+     "date": "2026-12-28",
+     "expect": "f6-every-kind.8.md"
+    },
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 17:00",
+     "expect": "gone"
+    }
+   ]
+  },
+  {
+   "name": "f6-same-day",
+   "file": "f6-same-day.md",
+   "parsed": {
+    "id": "t-20261226-day6",
+    "title": "Same day",
+    "status": "open",
+    "due": "",
+    "remind": [
+     "2026-12-28 09:00",
+     "2026-12-28 17:00"
+    ],
+    "remind_text": "",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 09:00",
+     "expect": "f6-same-day.1.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-same-minute",
+   "file": "f6-same-minute.md",
+   "parsed": {
+    "id": "t-20261226-min6",
+    "title": "Same minute",
+    "status": "open",
+    "due": "2026-12-28",
+    "remind": [
+     "2026-12-28 09:00",
+     "2026-12-28 09:00 due+0@09:00",
+     "2026-12-28 09:00 silent"
+    ],
+    "remind_text": "",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 09:00",
+     "expect": "f6-same-minute.1.md"
+    },
+    {
+     "op": "snooze",
+     "entry": "2026-12-28 09:00 silent",
+     "to": "2026-12-28 10:00",
+     "expect": "f6-same-minute.2.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-crlf-bom-comment",
+   "file": "f6-crlf-bom-comment.md",
+   "parsed": {
+    "id": "t-20261226-one6",
+    "title": "One",
+    "status": "active",
+    "due": "",
+    "remind": [
+     "2026-12-28 17:00 silent"
+    ],
+    "remind_text": "",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 17:00 silent",
+     "expect": "f6-crlf-bom-comment.1.md"
+    },
+    {
+     "op": "snooze",
+     "entry": "2026-12-28 17:00 silent",
+     "to": "2026-12-29 17:00",
+     "expect": "f6-crlf-bom-comment.2.md"
+    },
+    {
+     "op": "done",
+     "date": "2026-12-28",
+     "expect": "f6-crlf-bom-comment.3.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-rules",
+   "file": "f6-rules.md",
+   "parsed": {
+    "id": "t-20261226-rep6",
+    "title": "Pills",
+    "status": "open",
+    "due": "2026-12-28",
+    "remind": [
+     "2026-12-28 due+0@08:00",
+     "2026-12-29 silent due+1@20:30"
+    ],
+    "remind_text": "",
+    "repeat": "daily"
+   },
+   "edits": [
+    {
+     "op": "due",
+     "due": "2026-12-29",
+     "now": "2026-12-28 12:00",
+     "expect": "f6-rules.1.md"
+    },
+    {
+     "op": "due",
+     "due": "2026-12-29",
+     "now": "2026-12-29 08:00",
+     "expect": "f6-rules.2.md"
+    },
+    {
+     "op": "due",
+     "due": "",
+     "now": "2026-12-28 12:00",
+     "expect": "f6-rules.3.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-date-only-rules",
+   "file": "f6-date-only-rules.md",
+   "parsed": {
+    "id": "t-20261226-leap",
+    "title": "Leap",
+    "status": "open",
+    "due": "2028-03-02",
+    "remind": [
+     "2028-02-29 due-2",
+     "2028-03-05 due+3"
+    ],
+    "remind_text": "",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "due",
+     "due": "2027-03-02",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-date-only-rules.1.md"
+    },
+    {
+     "op": "due",
+     "due": "2027-12-31",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-date-only-rules.2.md"
+    },
+    {
+     "op": "remove",
+     "entry": "2028-02-29 due-2",
+     "expect": "f6-date-only-rules.3.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-invalid",
+   "file": "f6-invalid.md",
+   "parsed": {
+    "id": "t-20261226-bad6",
+    "title": "Odd ones",
+    "status": "open",
+    "due": "2026-12-30",
+    "remind": [
+     "2026-12-28 25:00",
+     "2026-12-28 17:00 loud",
+     "2026-12-28 due",
+     "2026-12-28 due-2@24:10",
+     "2026-12-28 silent 17:00",
+     "2026-2-3 08:00",
+     "2026-12-28 17:00 due-2@12:00 silent",
+     "2026-12-28 17:00"
+    ],
+    "remind_text": "",
+    "repeat": "",
+    "invalid": [
+     "2026-12-28 25:00",
+     "2026-12-28 17:00 loud",
+     "2026-12-28 due",
+     "2026-12-28 due-2@24:10",
+     "2026-12-28 silent 17:00",
+     "2026-2-3 08:00",
+     "2026-12-28 17:00 due-2@12:00 silent"
+    ]
+   },
+   "edits": [
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 17:00",
+     "expect": "f6-invalid.1.md"
+    },
+    {
+     "op": "dismiss",
+     "entry": "2026-12-28 25:00",
+     "expect": "gone"
+    },
+    {
+     "op": "due",
+     "due": "2027-01-01",
+     "now": "2026-12-26 10:00",
+     "expect": "f6-invalid.3.md"
+    },
+    {
+     "op": "done",
+     "date": "2026-12-28",
+     "expect": "f6-invalid.4.md"
+    }
+   ]
+  },
+  {
+   "name": "f6-done-no-status",
+   "file": "f6-done-no-status.md",
+   "parsed": {
+    "id": "t-20261226-nost",
+    "title": "No status",
+    "status": "open",
+    "due": "",
+    "remind": [],
+    "remind_text": "",
+    "repeat": ""
+   },
+   "edits": [
+    {
+     "op": "done",
+     "date": "2026-12-28",
+     "expect": "f6-done-no-status.1.md"
     }
    ]
   }

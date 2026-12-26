@@ -515,6 +515,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
       <input type="text" id="f-rep-custom" placeholder="e.g. every 3 days · weekly on mon, thu · monthly on last day" style="flex:1;min-width:0;display:none"></span></label>
     <label class="rep-opt">Mode<select id="f-rep-mode"><option value="recycle">Recycle (same file)</option><option value="copy">Copy (keep a record)</option></select></label>
     <label class="rep-opt" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.&#10;&#10;Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.&#10;&#10;From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">Next date<select id="f-rep-next"><option value="skip" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.">Skip missed</option><option value="catchup" title="Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.">Catch up</option><option value="afterdone" title="From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">From completion</option></select></label>   <!-- R2-16: tooltips -->
+    <div class="wide d-note" id="f-rep-need" hidden>Repeat needs a due date.</div>
     <div class="wide d-note rep-opt" id="f-rep-hint"></div>
     <label class="wide">Tags<input type="text" id="f-coll" placeholder="e.g. 1, errands" autocomplete="off"><span class="tag-sug-row" id="f-tag-sug"></span></label>
   </div>
@@ -556,7 +557,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
 const BUILD = '2026-12-22c';            // bump on every build — shown in Settings so we can tell which version a device runs
-const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
+const DATA_FORMAT = 6;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22); 6 = date-only, silent and relative reminders (R3-1)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
 const KNOWN = ['id','title','status','prefix','collections','parent','order','due','remind','remind_text','repeat','series','completed','demoted_into'];
@@ -1234,13 +1235,63 @@ function serializeTask(t){
   const out = (t.bom ? '\uFEFF' : '') + '---\n' + y + '---\n' + (t.body || '');
   return t.eol === '\r\n' ? out.replace(/\r?\n/g, '\r\n') : out;   // keep the file's own line endings
 }
-/* ---------------- reminders (R2-22, data format 5) ----------------
-   remind: 2026-11-14 17:00                       one reminder: a plain string (local time, 24 h, no zone)
-   remind: [2026-11-14 09:00, 2026-11-14 17:00]   several: a YAML flow list, sorted
-   remind_text: …                                 optional; the title is used when it's empty or missing
-   t.remind = the entries as strings (file order); t.remindOrig = the value as read (written back untouched while
-   the entries don't change, so an odd or unsorted value is never rewritten on its own); invalid entries → ⚠, never ring. */
-function isRemind(s){ const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})$/.exec(String(s ?? '')); return !!m && isYmd(m[1]) && +m[2] < 24 && +m[3] < 60; }
+/* ---------------- reminders (R2-22; model and grammar of data format 6: R3-1) ----------------
+   One entry:  YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]
+     2026-12-27                     a date only: shows in the lists, never rings
+     2026-12-28 17:00               rings and is spoken (HTA Alarms) · … silent: the popup without the voice
+     2026-12-29 12:00 due-2@12:00   relative: the date and time of this occurrence, then the rule (2 days before the due
+                                    date at 12:00; due+0 = on the day; no @ = a date-only rule)
+   The first part is always the actual date and time; only a changed due date is ever worked out from the rule.
+   remind: is a plain string for one entry, a sorted YAML flow list for several, no key for none. remind_text: optional.
+   t.remind = the entries as strings (file order); t.remindOrig = the value as read (written back untouched while the
+   entries don't change); an entry that doesn't fit the grammar is flagged ⚠, kept and never rings.
+   Everything here is pure (rule 15); HTA Alarms has the same rules (android/core, Remind.kt), tests/fixtures/frontmatter. */
+const RM_RE = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}):(\d{2}))?( silent)?(?: due([+-])(\d{1,3})(?:@(\d{2}):(\d{2}))?)?$/;
+function rmParse(e){                                   // → { d, hm ('' = no time), silent, rel: null | { n, hm } } or null
+  const m = RM_RE.exec(String(e ?? '')); if (!m || !isYmd(m[1])) return null;
+  const ok = (h, mi) => h == null || (+h < 24 && +mi < 60); if (!ok(m[2], m[3]) || !ok(m[7], m[8])) return null;
+  return { d:m[1], hm: m[2] ? m[2] + ':' + m[3] : '', silent: !!m[4],
+    rel: m[5] ? { n: (m[5] === '-' ? -1 : 1) * +m[6] || 0, hm: m[7] ? m[7] + ':' + m[8] : '' } : null };
+}
+function rmFormat(o){ return o.d + (o.hm ? ' ' + o.hm : '') + (o.silent ? ' silent' : '')
+  + (o.rel ? ` due${o.rel.n < 0 ? '-' : '+'}${Math.abs(o.rel.n)}${o.rel.hm ? '@' + o.rel.hm : ''}` : ''); }
+const isRemind = e => !!rmParse(e);                    // a valid entry of any kind
+const remindTimed = e => !!rmParse(e)?.hm;             // …that rings (has a time)
+const remindPlain = e => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(e) && isRemind(e);   // all that format 5 knows
+/* The answer to a ringing reminder: to = null (Dismiss) or 'YYYY-MM-DD HH:MM' (Snooze, Reschedule). Two reminders at
+   the same minute are one popup, so the answer applies to both. Relative: only this occurrence changes, the rule stays.
+   Fixed: Dismiss leaves the date, or nothing when the task has another reminder that day. → the new list, or null when
+   the entry isn't there any more. */
+function remindAnswer(list, entry, to){
+  const p0 = rmParse(entry); if (!p0 || !list.includes(entry)) return null;
+  const hit = list.filter(e => { const p = rmParse(e); return p && p.d === p0.d && p.hm === p0.hm; }), out = list.filter(e => !hit.includes(e));
+  const [d, hm] = to ? to.split(' ') : [p0.d, ''];
+  let bare = false;
+  for (const e of hit){ const p = rmParse(e); if (to || p.rel) out.push(rmFormat({ ...p, d, hm })); else bare = true; }
+  if (bare && !out.some(e => rmParse(e)?.d === p0.d)) out.push(p0.d);
+  return [...new Set(out)];
+}
+/* one reminder's date moves (swipe, drag, arrows): the time stays; a relative one moves for this occurrence only */
+const remindMoveDate = (list, entry, d) => [...new Set(list.map(e => e === entry && isRemind(e) ? rmFormat({ ...rmParse(e), d }) : e))];
+/* the due date changed: relative reminders are rebuilt from their rule (one that lands in the past keeps only its date,
+   so nothing rings late); without a due date they become fixed at their current dates. Fixed ones never move. */
+function remindDue(list, due, now = Date.now()){
+  if (due && !isYmd(due)) return [...(list || [])];
+  return [...new Set((list || []).map(e => { const p = rmParse(e); if (!p?.rel) return e;
+    if (!due) return rmFormat({ d:p.d, hm:p.hm, silent: p.silent && !!p.hm, rel:null });
+    const o = { ...p, d: ymdAdd(due, p.rel.n), hm: p.rel.hm }; if (o.hm && remindMs(o.d + ' ' + o.hm) <= now) o.hm = '';
+    return rmFormat(o); }))];
+}
+const remindBad = list => (list || []).filter(e => !isRemind(e));                             // ⚠ entries: only a person removes them
+/* Done (R3-2): every reminder goes; on a repeating task the relative ones are rebuilt for the next due date */
+const remindDone = (list, nextDue = '', now = Date.now()) => !nextDue ? remindBad(list)
+  : remindDue((list || []).filter(e => { const p = rmParse(e); return !p || p.rel; }), nextDue, now);
+/* R3-4: the remind date that counts = the latest one up to today, else the earliest later one ('' = none) */
+function remindCount(list, day){ const ds = (list || []).map(rmParse).filter(Boolean).map(p => p.d).sort(), past = ds.filter(d => d <= day);
+  return past.length ? past[past.length - 1] : ds[0] || ''; }
+/* R3-4: on every save, remind dates older than the one that counts go; never relative ones on a repeating task or ⚠ entries */
+function remindTidy(list, day, repeats){ const c = remindCount(list, day);
+  return (list || []).filter(e => { const p = rmParse(e); return !p || p.d >= c || (repeats && p.rel); }); }
 function remindFrom(fm){
   const v = fm.remind; let list;
   if (v == null || v === '') list = [];
@@ -1254,24 +1305,16 @@ function remindValue(t){                               // what serializeTask wri
   if (t.remindOrig !== undefined && t.remindOrig !== null && t.remindOrig !== '' && JSON.stringify(list) === t.remindKey) return t.remindOrig;   // untouched
   const n = remindNorm(list); return !n.length ? undefined : n.length === 1 ? n[0] : n;
 }
-const remindParts = e => { const [d, hm] = String(e).split(' '); return { d, hm }; };
-const remindMs = e => { const { d, hm } = remindParts(e); const [y, mo, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, mo - 1, dd, h, mi).getTime(); };
+const remindParts = e => { const p = rmParse(e); return { d:p.d, hm:p.hm }; };
+const remindMs = e => { const { d, hm } = remindParts(e); if (!hm) return NaN; const [y, mo, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, mo - 1, dd, h, mi).getTime(); };
 function remindAt(ms){ const d = new Date(ms); return fd(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-/* a repeating task (a repeat phrase and a real due date): its reminders are a schedule that moves with the due date. A
-   Dismiss there doesn't remove the entry (that would end the daily alarm after one day); it's acknowledged on this
-   device and moves on with the next check-off. Same rule in HTA Alarms. */
-const remindRepeats = t => !!(t.repeat && isYmd(t.due));
-function remindShift(list, oldDue, newDue){            // R2-1 + R2-22: move each reminder by the days the due date moved, keeping its time
-  if (!isYmd(oldDue) || !isYmd(newDue) || oldDue === newDue) return [...(list || [])];
-  const days = Math.round((pd(newDue) - pd(oldDue)) / 864e5);
-  return (list || []).map(e => { if (!isRemind(e)) return e; const { d, hm } = remindParts(e); return ymdAdd(d, days) + ' ' + hm; });
-}
+const remindRepeats = t => !!(t.repeat && isYmd(t.due));      // a repeating task: a repeat phrase and a real due date (R3-2)
 /* snooze math, shared by the popup (HTA Alarms has the same rules): 10 min / 1 hour from now; tomorrow = the entry's
    own time of day on tomorrow's date (a calendar day, so a DST change doesn't move it) */
 function snoozeTo(kind, entry, now = Date.now()){
   if (kind === '10m') return remindAt(Math.floor(now / 60000) * 60000 + 10 * 60000);
   if (kind === '1h') return remindAt(Math.floor(now / 60000) * 60000 + 60 * 60000);
-  if (kind === 'tomorrow') return ymdAdd(fd(new Date(now)), 1) + ' ' + (isRemind(entry) ? remindParts(entry).hm : remindAt(now).slice(11));
+  if (kind === 'tomorrow') return ymdAdd(fd(new Date(now)), 1) + ' ' + (remindTimed(entry) ? remindParts(entry).hm : remindAt(now).slice(11));
   return null;
 }
 /* The line-level edit of remind: (the shared contract with HTA Alarms; tests/fixtures/frontmatter). Only the remind
@@ -1395,6 +1438,13 @@ function fmSetKey(text, key, value){
     at = prev ? prev.end : close; }
   lines.splice(at, del, ...out);
   return bom + lines.map(l => l[0] + l[1]).join('');
+}
+/* Done on one plain task, line by line (HTA Alarms' donePatch, the same bytes): status, completed, and the reminders go
+   (⚠ entries stay). null when it can't be done safely. */
+function donePatch(text, day){
+  const t = parseTask('x.md', text, ''); if (t.readonly) return null;
+  let out = remindPatch(text, remindDone(t.remind)); if (out == null) return null;
+  out = fmSetKey(out, 'status', 'done'); return out == null ? null : fmSetKey(out, 'completed', t.completed || day);
 }
 /* R2-26: sort "By tags". Each task's tags are put in order, then compared one by one like words in a dictionary:
    numbers as numbers (2 before 10) and before words, case ignored, untagged last; equal → 0 (the caller keeps its
@@ -1574,17 +1624,17 @@ function syncLists(){                               // R2-5: the root, the folde
   if (!S.lists.includes(S.list)) S.list = ''; }
 
 /* _todo.json: version-checked, merged on conflict (S-3) */
-/* R2-22: the folder stays at format 4 until the first reminder is written there (then 5), so a folder without reminders
-   is still usable by older builds. The format never goes down. */
+/* The folder's format goes up only when something needs it, so older builds stay usable: 4, then 5 with the first
+   reminder (R2-22), then 6 with the first entry that isn't a plain date and time (R3-1). It never goes down. */
 function cfgFormat(){ const want = S.formatWant && S.formatWant.store === S.store ? S.formatWant.f : 0;
   return Math.min(DATA_FORMAT, Math.max(BASE_FORMAT, Number(S.cfgExtra?.format) || 0, want)); }
 function cfgText(){ return JSON.stringify({ ...S.cfgExtra, format: cfgFormat(), folders: S.lists.filter(Boolean) }, null, 2) + '\n'; }
-const needsFormat5 = t => (t.remind || []).length > 0 || !!t.remind_text;
+const needsFormat = t => (t.remind || []).some(e => isRemind(e) && !remindPlain(e)) ? 6 : (t.remind || []).length || t.remind_text ? 5 : 0;
 async function ensureFormat(f){                     // before a file with format-f keys is written: say so in _todo.json first
   if ((Number(S.cfgExtra?.format) || 0) >= f) return true;
   S.formatWant = { store:S.store, f };
   const ok = await saveConfig();
-  if (ok){ S.cfgExtra = { ...S.cfgExtra, format:f }; logNote(`folder data format → ${f} (first reminder)`); }
+  if (ok){ S.cfgExtra = { ...S.cfgExtra, format:f }; logNote(`folder data format → ${f} (${f === 6 ? 'first format-6 reminder' : 'first reminder'})`); }
   return ok;
 }
 async function mergeConfigFromDisk(){
@@ -1630,10 +1680,12 @@ async function moveFile(t, dir, name = null){              // R2-32: name = a ne
 }
 async function saveTask(t, { force = false, text: given = null, conflict = 'ask' } = {}){
   if (t.readonly){ toast(`"${t.title}" has unreadable frontmatter — fix the file by hand first.`); return false; }
+  const kept = remindTidy(t.remind, today(), remindRepeats(t));      // R3-4: the one place that tidies old remind dates
+  if (kept.length !== (t.remind || []).length){ t.remind = kept; if (given != null) given = remindPatch(given, kept) ?? given; }
   const text = given ?? serializeTask(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
   busy(1);
   try {
-    if (needsFormat5(t) && !S.tooNew && !(await ensureFormat(5))){ toast('Could not update the folder to data format 5 — the reminder was not saved.'); return false; }
+    const nf = needsFormat(t); if (nf && !S.tooNew && !(await ensureFormat(nf))){ toast(`Could not update the folder to data format ${nf} — the reminder was not saved.`); return false; }
     const dir = t.list || '', pre = dir ? dir + '/' : '';
     if (t.isNew || !t.file){
       if (t.file && dirOf(t.file) !== dir) t.file = pre + baseName(t.file);
@@ -2077,13 +2129,15 @@ function todayToggle(key){
 }
 /* quick reschedule (Today view ↑ ↓ ●, ⋯ → Change due date…): only due: changes; a recurring task moves just this occurrence.
    R2-13: an empty date clears it ("No date"). */
-async function setDue(t, due, old = t.due){
+/* every change of a due date goes through this: its relative reminders follow (R3-1) */
+function applyDue(t, due, from = t.remind){ if (due !== t.due || from !== t.remind) t.remind = remindDue(from, due); t.due = due; }
+async function setDue(t, due, old = t.due, oldRemind = t.remind){
   if (due === t.due && due === old) return;
-  t.due = due; render(); syncEditorDue(t);
-  if (!(await saveField(t, 'due'))){ t.due = old; render(); syncEditorDue(t); return; }      // R2-29: only the due: line changes
+  applyDue(t, due, oldRemind); render(); syncEditorDue(t);
+  if (!(await saveField(t, 'due'))){ t.due = old; t.remind = oldRemind; render(); syncEditorDue(t); return; }      // R2-29: only the due: and remind: lines change
   render();
   showUndo(`“${t.title}” → ${!due ? 'no date' : due === today() ? 'today' : niceDate(due)}`, async () => {
-    t.due = old; render(); await saveField(t, 'due'); render(); syncEditorDue(t);
+    t.due = old; t.remind = oldRemind; render(); await saveField(t, 'due'); render(); syncEditorDue(t);
   });
 }
 /* R2-14: ↑ / ↓ move the due date a day later / earlier. Quick taps add up and are saved once, after a short pause;
@@ -2093,11 +2147,10 @@ function ymdAdd(d, n){ const [y, m, dd] = d.split('-').map(Number); const x = ne
   return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
 function bumpDue(t, n){
   if (!isYmd(t.due)) return;
-  let b = BUMPS.get(t.id); if (!b){ b = { old: t.due }; BUMPS.set(t.id, b); }
-  t.due = ymdAdd(t.due, n); render();
-  if (S.editing === t.id && $('#f-due')){ $('#f-due').value = t.due; updateSnapshotField('due', t.due); dueClearUI(); }
+  let b = BUMPS.get(t.id); if (!b){ b = { old: t.due, remind: t.remind }; BUMPS.set(t.id, b); }
+  applyDue(t, ymdAdd(t.due, n), b.remind); render(); syncEditorDue(t);
   clearTimeout(b.timer);
-  b.timer = setTimeout(() => { BUMPS.delete(t.id); const to = t.due; t.due = b.old; if (to !== b.old) setDue(t, to, b.old); else render(); }, 700);
+  b.timer = setTimeout(() => { BUMPS.delete(t.id); const to = t.due; t.due = b.old; t.remind = b.remind; if (to !== b.old) setDue(t, to, b.old, b.remind); else { render(); syncEditorDue(t); } }, 700);
 }
 /* ---------------- R2-26 … R2-30: the list view's bar, popups and gestures ----------------
    One popup component (lvSheet, on top of modal): a bottom sheet on the phone, centred on the PC. One tap applies a
@@ -2107,12 +2160,20 @@ function bumpDue(t, n){
    If-Match versions; a file the line edit can't handle is written whole, as before */
 const SAVEQ = new Map();
 function saveField(t, key){
-  const run = () => saveTask(t, { text: !t.isNew && t.raw != null ? fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections) : null });
+  const run = () => {
+    let text = !t.isNew && t.raw != null ? fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections) : null;
+    if (text != null && JSON.stringify(parseTask(t.file, t.raw, '').remind) !== JSON.stringify(t.remind)) text = remindPatch(text, t.remind);   // R3-1: the reminders that follow, in the same write
+    return saveTask(t, { text });
+  };
   const p = (SAVEQ.get(t.id) || Promise.resolve()).then(run, run);
   SAVEQ.set(t.id, p.catch(() => {}));
   return p;
 }
-function syncEditorDue(t){ if (S.editing === t.id && $('#f-due')){ $('#f-due').value = t.due; updateSnapshotField('due', t.due); dueClearUI(); } }
+function syncEditorDue(t){ if (S.editing !== t.id || !$('#f-due')) return;
+  const clean = S.snapshot && JSON.stringify(rmdDrawerList()) === JSON.stringify(JSON.parse(S.snapshot.fields).rmd);
+  $('#f-due').value = t.due;
+  if (clean){ rmdFill(t); updateSnapshotField('rmd', rmdDrawerList()); } else rmdRender();      // reminders you changed in the editor keep your changes
+  updateSnapshotField('due', t.due); dueClearUI(); }
 function syncEditorTags(t){                            // the open editor follows, unless its Tags box has your own unsaved typing
   if (S.editing !== t.id || !S.snapshot) return;
   if ($('#f-coll').value !== JSON.parse(S.snapshot.fields).coll) return;
@@ -2770,13 +2831,16 @@ const resetChecks = body => (body || '').replace(/^(\s*[-*+] )\[[xX]\]/gm, '$1[ 
 const niceDate = s => pd(s).toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
 const ymdCompact = s => String(s).replace(/-/g, '');
 
+const daysBetween = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+/* R3-2, a repeating family rolls forward: the parent's due date moves to the next one, a subtask's own due date by as many
+   days; fixed reminders go, relative ones are rebuilt from the new due date */
+function rollDates(x, due){ x.remind = remindDone(x.remind, due); if (due) x.due = due; }
 /* Recycle: the same file moves to the next date; everything unchecked (task, subtasks, notes); nothing logged */
 async function recycleTask(t, r){
   const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))];
   const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind }));
-  const next = nextDue(r, t.due);
-  for (const x of fam) x.remind = remindShift(x.remind, t.due, next);   // R2-22: the family's reminders move with the due date, keeping their time
-  t.due = next;
+  const next = nextDue(r, t.due), days = daysBetween(t.due, next);
+  for (const x of fam) rollDates(x, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');
   for (const x of fam){ x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); }
   render();
   if (!(await saveMany(fam.filter(x => !x.isNew)))) { render(); return; }
@@ -2798,22 +2862,24 @@ async function copyTask(t, r, { checkAll = false } = {}){
   const subs = descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status));
   const doneNow = checkAll ? [t, ...subs.filter(s => s.status !== 'done')] : [t];
   const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind }));
+  const days = daysBetween(t.due, next);
   // the copy (and fresh copies of its subtasks), all unchecked
   const idMap = new Map(), taken = [], copies = [];
   for (const x of [t, ...subs]){
     const c = { ...x, extra:{ ...x.extra }, collections:[...x.collections], id:newId(), version:null, isNew:true, status:'open', completed:'',
       body: resetChecks(x.body), repeat:'', series: x.series || '', remind:[...(x.remind || [])], remindOrig:undefined, raw:undefined };
     idMap.set(x.id, c.id);
-    c.remind = remindShift(x.remind, t.due, next);           // R2-22: the copies get the reminders, moved with the due date
-    if (x === t){ c.due = next; c.repeat = t.repeat; c.series = series; }
+    rollDates(c, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');   // the copies get the relative reminders, rebuilt (R3-2)
+    c.remind = c.remind.filter(isRemind);
+    if (x === t){ c.repeat = t.repeat; c.series = series; }
     c.parent = x === t ? t.parent : (idMap.get(x.parent) || x.parent);
-    c.file = datedFile(x.title, x === t ? next : (x.due || next), taken, x.list);
+    c.file = datedFile(x.title, c.due || next, taken, x.list);
     c.unknown = unknownBits(c);
     copies.push(c);
   }
   // the original: completed like any task; its repeat moves to the copy
-  for (const x of doneNow){ x.status = 'done'; x.completed = x.completed || stamp; if (checkAll) x.body = (x.body || '').replace(/^(\s*[-*+] )\[ \]/gm, '$1[x]'); }
-  t.repeat = ''; t.series = series; t.remind = [];          // R2-22: the completed original stops reminding
+  for (const x of doneNow){ x.status = 'done'; x.completed = x.completed || stamp; x.remind = remindDone(x.remind); if (checkAll) x.body = (x.body || '').replace(/^(\s*[-*+] )\[ \]/gm, '$1[x]'); }
+  t.repeat = ''; t.series = series;
   for (const c of copies) S.tasks.set(c.id, c);
   render();
   let ok = await saveMany([t, ...doneNow.filter(x => x !== t)]);
@@ -2829,12 +2895,12 @@ async function copyTask(t, r, { checkAll = false } = {}){
 
 /* ---------------- check-off (Phase 4: R1-12 #3, #8, #14) ---------------- */
 const openLinesIn = body => (body || '').split('\n').filter(l => { const m = l.match(CK_RE); return m && m[2] === ' '; }).length;
-function snap(t){ return { id:t.id, status:t.status, completed:t.completed, body:t.body }; }
+function snap(t){ return { id:t.id, status:t.status, completed:t.completed, body:t.body, remind:t.remind }; }
 async function toggleDone(t){
   if (!STATUSES.includes(t.status)) return toast('Unrecognized status — fix it in the editor first.');
   if (S.editing && isDirty()) return toast('Save or close the open editor first.');
   if (t.status === 'done') return setDone([t], false, { label:`Unchecked “${t.title}”` });
-  const rule = t.repeat && (!t.due || isYmd(t.due)) ? parseRepeat(t.repeat) : null;   // T1-4: an unreadable due (⚠) checks off like a normal task
+  const rule = remindRepeats(t) ? parseRepeat(t.repeat) : null;   // R3-2: repeating needs a due date; without one, or with an unreadable one (T1-4), it checks off like a normal task
   if (rule && !rule.keep) return recycleTask(t, rule);                      // R2-1 Recycle: no dialog, everything resets
   const openSubs = descendants(t.id).filter(d => STATUSES.includes(d.status) && d.status !== 'done' && d.status !== 'archived');
   const openLines = openLinesIn(t.body);
@@ -2862,7 +2928,7 @@ async function toggleDone(t){
 async function setDone(tasks, done, { lines = [], label = '' } = {}){
   const before = tasks.map(snap);
   for (const x of tasks){
-    if (done){ x.status = 'done'; x.completed = x.completed || today(); }
+    if (done){ x.status = 'done'; x.completed = x.completed || today(); x.remind = remindDone(x.remind); }   // R3-2: Done removes every reminder
     else { x.status = 'open'; x.completed = ''; }                 // finding 1: unchecking clears completed
     if (lines.includes(x)) x.body = (x.body || '').split('\n').map(l => l.replace(/^(\s*[-*+] )\[ \]/, '$1[x]')).join('\n');
   }
@@ -2871,7 +2937,7 @@ async function setDone(tasks, done, { lines = [], label = '' } = {}){
   if (!ok){ for (const s of before){ const x = get(s.id); if (x && x.status !== s.status && !x.diskChanged) Object.assign(x, s); } render(); return; }
   render(); syncEditorStatus(tasks);
   showUndo(label || (done ? 'Checked' : 'Unchecked'), async () => {
-    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body }); return x; }).filter(Boolean);
+    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, ...(done ? { remind:s.remind } : {}) }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
 }
@@ -3209,6 +3275,7 @@ function onDirtyCheck(){ const d = isDirty(); $('#d-dirty').classList.toggle('on
 function updateSnapshotField(k, v){ if (!S.snapshot) return; const f = JSON.parse(S.snapshot.fields); f[k] = v; S.snapshot.fields = JSON.stringify(f); onDirtyCheck(); }
 ['#f-title','#f-status','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
 ['#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-due'].forEach(s => $(s).addEventListener('input', repUI));
+$('#f-due').addEventListener('change', repUI);
 ['input', 'change'].forEach(ev => $('#f-due').addEventListener(ev, () => { S.dueTouched = true; dueClearUI(); }));
 /* R2-13: ✕ clears the due date (Android's date picker has no Clear); saved with Save as usual */
 function dueClearUI(){ $('#f-due-clear').hidden = !$('#f-due').value; }
@@ -3217,11 +3284,17 @@ $('#f-due-clear').onclick = () => { const f = $('#f-due'); f.value = ''; f.dispa
    The same on phone and PC, like Android's: a month calendar (Cancel / Next), then a round 12-hour clock: tap the
    hour, then the minutes (5-minute steps, −1 / +1 for the rest), AM / PM (Back / Cancel / OK). Nothing is changed
    until OK. → 'YYYY-MM-DD HH:MM', or null when cancelled. */
+/* a reminder in words: "Tue, Dec 29, 12:00 PM · 2 days before due · silent" */
+const relWords = n => n === 0 ? 'on the due date' : `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'before' : 'after'} due`;
+function remindWords(e){ const p = rmParse(e); if (!p) return String(e);
+  const y = +p.d.slice(0, 4) !== new Date().getFullYear() ? { year:'numeric' } : {};
+  return pd(p.d).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', ...y }) + (p.hm ? ', ' + hm12(p.hm) : '')
+    + (p.rel ? ' · ' + relWords(p.rel.n) : '') + (p.silent ? ' · silent' : ''); }
 const RPK_MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const hm12 = hm => { const [h, m] = String(hm).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 function pickWhen(start){
   return new Promise(resolve => {
-    const s0 = isRemind(start) ? start : remindAt(Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
+    const s0 = remindTimed(start) ? start : remindAt(Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
     let { d: day, hm } = remindParts(s0), H = +hm.slice(0, 2), M = +hm.slice(3, 5);
     let vy = +day.slice(0, 4), vm = +day.slice(5, 7), step = 'date', hand = 'h';
     const bg = $('#rpk-bg'), box = $('#rpk'), back = document.activeElement;
@@ -3276,13 +3349,16 @@ $('#rpk-bg').addEventListener('mousedown', e => { if (e.target.id === 'rpk-bg') 
    S.rmdList = the drawer's entries as strings, in the file's order (new ones appended); an untouched list is written
    back exactly as it was read. Valid entries are buttons that open HTA's picker; invalid ones (⚠) are shown and kept until ✕. */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
-function rmdDrawerList(){ return S.rmdList ? S.rmdList.filter(e => e !== '') : []; }
-function rmdFill(t){ S.rmdList = [...(t.remind || [])]; $('#f-rmd-text').value = t.remind_text || ''; rmdRender(); }
+/* S.rmdDue = the due date S.rmdList belongs to: while the Due field shows another one, the relative reminders are shown
+   (and saved) rebuilt for it; setting the old date back brings them back exactly. rmdSet takes over a changed list. */
+function rmdDrawerList(){ const l = (S.rmdList || []).filter(e => e !== ''), due = $('#f-due').value; return due === S.rmdDue ? l : remindDue(l, due); }
+function rmdSet(list){ S.rmdList = list; S.rmdDue = $('#f-due').value; rmdRender(); onDirtyCheck(); }
+function rmdFill(t){ S.rmdList = [...(t.remind || [])]; S.rmdDue = $('#f-due').value; $('#f-rmd-text').value = t.remind_text || ''; rmdRender(); }
 function rmdRender(){
-  const list = S.rmdList || [];
+  const list = rmdDrawerList();
   $('#rmd-list').innerHTML = list.map((e, i) => isRemind(e)
-    ? `<div class="rmd-entry"><button type="button" class="rmd-in" data-i="${i}" data-v="${esc(e)}" aria-label="Reminder ${i + 1}: ${esc(whenText(remindMs(e)))} (tap to change)">${esc(whenText(remindMs(e)))}</button><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
-    : `<div class="rmd-entry"><span class="rmd-bad-val" title="Not a date and time (YYYY-MM-DD HH:MM): kept as is, never rings">⚠ ${esc(e)}</span><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove it" aria-label="Remove it">✕</button></div>`).join('');
+    ? `<div class="rmd-entry"><button type="button" class="rmd-in" data-i="${i}" data-v="${esc(e)}" aria-label="Reminder ${i + 1}: ${esc(remindWords(e))} (tap to change)">${esc(remindWords(e))}</button><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
+    : `<div class="rmd-entry"><span class="rmd-bad-val" title="Not a reminder HTA can read: kept as is, never rings">⚠ ${esc(e)}</span><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove it" aria-label="Remove it">✕</button></div>`).join('');
   const now = new Date(), h = now.getHours(), dueV = $('#f-due').value;
   const picks = [['add', '+ Add reminder…'], ['1h', 'In 1 hour'], ['eve', (h < 18 ? 'This evening ' : 'Tomorrow ') + hm12('18:00')], ['tmr', 'Tomorrow ' + hm12('09:00')]];
   if (isYmd(dueV)) picks.push(['due', `At the due date ${hm12('09:00')}`]);
@@ -3293,7 +3369,7 @@ function rmdRender(){
   rmdWarn();
 }
 function rmdWarn(){
-  const now = Date.now(), valid = (S.rmdList || []).filter(isRemind), w = [];
+  const now = Date.now(), valid = rmdDrawerList().filter(remindTimed), w = [];
   if (valid.some(e => remindMs(e) <= now)) w.push('⚠ A reminder time has already passed — it shows as missed right away.');
   if (!IS_ANDROID && valid.some(e => remindMs(e) > now && remindMs(e) - now < 15 * 60000))
     w.push('⚠ Less than 15 minutes ahead: the phone checks on the quarter hours, so HTA Alarms may ring up to 15 minutes late. Set it on the phone for exact timing.');
@@ -3302,23 +3378,21 @@ function rmdWarn(){
 async function rmdQuick(k){
   const now = Date.now(), d0 = today();
   const at = k === '1h' ? snoozeTo('1h', '', now) : k === 'eve' ? (new Date().getHours() < 18 ? d0 : addDays(1)) + ' 18:00'
-    : k === 'tmr' ? addDays(1) + ' 09:00' : k === 'due' ? $('#f-due').value + ' 09:00'
+    : k === 'tmr' ? addDays(1) + ' 09:00' : k === 'due' ? remindDue([$('#f-due').value + ' 09:00 due+0@09:00'], $('#f-due').value)[0]
     : await pickWhen(remindAt(Math.ceil((now + 60000) / 3600000) * 3600000));   // + Add: the picker, starting at the next full hour
   if (!isRemind(at)) return;                                                     // (Cancel: nothing added)
-  S.rmdList = [...(S.rmdList || [])]; if (!S.rmdList.includes(at)) S.rmdList.push(at);
-  rmdRender(); onDirtyCheck();
+  const cur = rmdDrawerList(); rmdSet(cur.includes(at) ? cur : [...cur, at]);
 }
 $('#rmd-picks').addEventListener('click', e => { const b = e.target.closest('[data-rq]'); if (b) rmdQuick(b.dataset.rq); });
 $('#rmd-list').addEventListener('click', async e => {
   const x = e.target.closest('[data-rmdx]');
-  if (x){ S.rmdList = S.rmdList.filter((_, i) => i !== +x.dataset.rmdx); rmdRender(); onDirtyCheck(); return; }
+  if (x) return rmdSet(rmdDrawerList().filter((_, i) => i !== +x.dataset.rmdx));
   const b = e.target.closest('.rmd-in'); if (!b) return;
-  const i = +b.dataset.i, old = S.rmdList[i], v = await pickWhen(old);
-  if (!isRemind(v) || v === old || S.rmdList[i] !== old) return;                 // cancelled, unchanged, or the list changed meanwhile
-  S.rmdList = [...S.rmdList]; S.rmdList[i] = v; S.rmdList = S.rmdList.filter((e2, k) => k === i || e2 !== v);
-  rmdRender(); onDirtyCheck(); });
+  const i = +b.dataset.i, old = rmdDrawerList()[i], v = await pickWhen(old), cur = rmdDrawerList();
+  if (!isRemind(v) || v === old || cur[i] !== old) return;                       // cancelled, unchanged, or the list changed meanwhile
+  rmdSet([...new Set(cur.map((e2, k) => k === i ? v : e2))]); });
 $('#f-rmd-text').addEventListener('input', () => { if (!$('#f-rmd-text').value) rmdRender(); });
-$('#f-due').addEventListener('change', () => rmdRender());
+['input', 'change'].forEach(ev => $('#f-due').addEventListener(ev, () => rmdRender()));
 $('#rmd-send').onclick = () => pokeAlarms(false);
 
 /* ---------------- R2-22: handoff to HTA Alarms (Android) ----------------
@@ -3344,15 +3418,16 @@ if (location.hash === '#no-hta-alarms') history.replaceState(null, '', location.
    Every 10 s: entries whose time has come, on open/active tasks, not yet shown on this device. localStorage
    todo.remindSeen = { "<scope>|<task id>|<entry>": { at, tab } } keeps another tab (or a reload) from showing it again;
    a short claim-then-check stops two tabs racing. A shown, unanswered reminder stays in the file (🔔 greyed on the row,
-   tap to answer it). Repeating tasks: Dismiss and Snooze stay on this device (todo.remindSnooze), so the schedule keeps
-   moving with the due date. Otherwise Dismiss removes the entry and Snooze/Pick replaces it, through saveTask. */
+   tap to answer it). Every answer goes to the task file (remindAnswer), repeating tasks included (R3-1): the rule of a
+   relative reminder keeps the schedule. Two reminders of a task at the same minute are one popup. */
 const RMD_LATE_LIMIT = 24 * 3600000;                  // a reminder found past pops up late only within a day
-const RMD_SEEN = 'todo.remindSeen', RMD_SNOOZE = 'todo.remindSnooze', TAB_ID = Math.random().toString(36).slice(2, 10);
+const RMD_SEEN = 'todo.remindSeen', TAB_ID = Math.random().toString(36).slice(2, 10);
 const rmdRingable = t => (t.status === 'open' || t.status === 'active') && !t.isNew && !t.readonly && !t.dupOf;
-const rmdKeyOf = (t, e) => (S.draftScope || 'demo') + '|' + t.id + '|' + e;
+const rmdKeyOf = (t, e) => { const p = rmParse(e); return (S.draftScope || 'demo') + '|' + t.id + '|' + p.d + ' ' + p.hm; };
+try { localStorage.removeItem('todo.remindSnooze'); } catch {}         // R3-1: format 5's device-only snoozes are gone
 function rmdNext(t){                                   // { at: entry, past } for the row marker, or null
   if (!rmdRingable(t)) return null;
-  const v = (t.remind || []).filter(isRemind).sort(); if (!v.length) return null;
+  const v = (t.remind || []).filter(remindTimed).sort(); if (!v.length) return null;
   const now = Date.now(), fut = v.find(e => remindMs(e) > now);
   return fut ? { at:fut, past:false } : { at:v[v.length - 1], past:true };
 }
@@ -3370,19 +3445,17 @@ S.rmdQueue = [];
 async function remindTick(){
   if (!S.store || S.firstFill || S.tooNew) return;
   if (S.rmdSig !== rmdSig() && !S.moving) render();                    // a 🔔 went grey (its time passed) or its next time changed
-  const now = Date.now(), seen = ls.get(RMD_SEEN, {}), snz = ls.get(RMD_SNOOZE, {}); let snzDirty = false;
+  const now = Date.now(), seen = ls.get(RMD_SEEN, {});
   for (const t of all()){
     if (!rmdRingable(t)) continue;
     for (const e of (t.remind || [])){
-      if (!isRemind(e) || remindMs(e) > now) continue;
-      const k = rmdKeyOf(t, e), z = snz[k];
-      if (!z && now - remindMs(e) > RMD_LATE_LIMIT) continue;           // older than a day: only the greyed 🔔 (HTA Alarms: the same)
-      if (z){ if (z.until > now) continue; delete snz[k]; snzDirty = true; S.rmdQueue.push({ id:t.id, entry:e, k, snoozed:true }); continue; }
+      if (!remindTimed(e) || remindMs(e) > now) continue;
+      const k = rmdKeyOf(t, e);
+      if (now - remindMs(e) > RMD_LATE_LIMIT) continue;                 // older than a day: not popped up any more (HTA Alarms: the same)
       if (seen[k] || S.rmdQueue.some(q => q.k === k)) continue;
       seen[k] = { at:now, tab:TAB_ID }; S.rmdQueue.push({ id:t.id, entry:e, k, claim:true });
     }
   }
-  if (snzDirty) ls.set(RMD_SNOOZE, snz);
   const claimed = S.rmdQueue.filter(q => q.claim);
   if (claimed.length){ const cur = ls.get(RMD_SEEN, {}); for (const q of claimed) if (!cur[q.k]) cur[q.k] = seen[q.k]; ls.set(RMD_SEEN, cur);
     await new Promise(r => setTimeout(r, 150));                         // another tab may have claimed the same entry
@@ -3395,24 +3468,24 @@ function rmdShowNext(){
   if (S.rmdOpen || $('#modal-bg').classList.contains('on')) return;
   while (S.rmdQueue.length){
     const q = S.rmdQueue.shift(), t = get(q.id);
-    if (t && rmdRingable(t) && (t.remind || []).includes(q.entry)) return rmdPopup(t, q.entry, { snoozed:q.snoozed, more:S.rmdQueue.length });
+    if (t && rmdRingable(t) && (t.remind || []).includes(q.entry)) return rmdPopup(t, q.entry, { more:S.rmdQueue.length });
   }
 }
-function rmdPopup(t, entry, { snoozed = false, more = 0 } = {}){
+function rmdPopup(t, entry, { more = 0 } = {}){
   S.rmdOpen = true;
-  const late = Date.now() - remindMs(entry) > 2 * 60000, rep = remindRepeats(t);
+  const late = Date.now() - remindMs(entry) > 2 * 60000;
   const text = t.remind_text || t.title;
   modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the 🔔)" aria-label="Close">✕</button>
     <h3>🔔 Reminder${more ? ` <span style="font-weight:400;color:var(--muted)">(+${more} more)</span>` : ''}</h3>
     <p class="rmd-pop-text">${esc(text)}</p>
     <p class="rmd-pop-meta">${t.remind_text ? esc(t.title) + ' · ' : ''}${esc(fname(t.list))}${t.due ? ' · due ' + esc(dueText(t.due)) : ''}</p>
-    <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}${snoozed ? ' · snoozed' : ''}${rep ? ' · repeating: Dismiss and Snooze apply on this device; it moves on when you check the task off' : ''}</p>
+    <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}</p>
     <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Pick…</button></div>
     <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div></div>`,
     async a => {
       if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: the 🔔 stays (greyed) to answer later
       let to = null;
-      if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!isRemind(to)) return; }   // Cancel: back to the popup
+      if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!remindTimed(to)) return; }   // Cancel: back to the popup
       else if (a.startsWith('s:')) to = snoozeTo(a.slice(2), entry);
       closeModal(); S.rmdOpen = false;
       if (a === 'open'){ openDrawer(t.id); return; }
@@ -3424,13 +3497,7 @@ function rmdPopup(t, entry, { snoozed = false, more = 0 } = {}){
 }
 /* dismiss (to = null) or move (to = the new entry) one reminder */
 async function rmdAct(t, entry, to){
-  const k = rmdKeyOf(t, entry);
-  if (remindRepeats(t) && (to === null || remindMs(to) > Date.now())){          // repeating: this device only
-    if (to){ const z = ls.get(RMD_SNOOZE, {}); z[k] = { until: remindMs(to), at: Date.now() }; ls.set(RMD_SNOOZE, z); toast(`Snoozed on this ${DEVICE.toLowerCase()} until ${whenText(remindMs(to))}`); }
-    else toast('Dismissed — it comes back with the next repeat');
-    return true;
-  }
-  const r = await remindEdit(t, list => { if (!list.includes(entry)) return null; const out = list.filter(e => e !== entry); if (to) out.push(to); return out; });
+  const r = await remindEdit(t, list => remindAnswer(list, entry, to));
   if (r === 'gone'){ toast('That reminder was already changed elsewhere.'); return false; }
   if (r) toast(to ? `Reminder moved to ${whenText(remindMs(to))}` : 'Reminder dismissed');
   return r;
@@ -3453,7 +3520,7 @@ async function remindEdit(t0, edit){
       const p = parseTask(t.file, t.raw, t.version); p.id = t.id;
       if (S.editing === t.id && isDirty()){
         p.diskChanged = true; $('#d-banner').classList.add('on'); S.tasks.set(t.id, p);
-        if (JSON.stringify(rmdDrawerList()) === JSON.stringify(before.remind || [])){ S.rmdList = [...p.remind]; rmdRender(); }   // reminders untouched in the editor: show the change, so Save can't bring a dismissed one back
+        if (JSON.stringify(S.rmdList || []) === JSON.stringify(before.remind || [])){ S.rmdList = [...p.remind]; rmdRender(); }   // reminders untouched in the editor: show the change, so Save can't bring a dismissed one back
       }
       else { S.tasks.set(t.id, p); if (S.editing === t.id) fillDrawer(p); }
       render(); pokeAlarms(true); return true;
@@ -3492,10 +3559,13 @@ function repPhrase(){
 }
 function repControlsKey(){ return JSON.stringify([$('#f-rep').value, $('#f-rep-custom').value, $('#f-rep-mode').value, $('#f-rep-next').value]); }
 function repUI(){
-  const on = !!$('#f-rep').value;
+  const on = !!$('#f-rep').value, noDue = !$('#f-due').value;            // R3-2: repeating needs a due date; the phrase is kept, inactive, without one
+  for (const s of ['#f-rep', '#f-rep-custom', '#f-rep-mode', '#f-rep-next']) $(s).disabled = noDue;
+  $('#f-rep-need').hidden = !noDue;
   $('#f-rep-custom').style.display = $('#f-rep').value === 'custom' ? '' : 'none';
   document.querySelectorAll('#drawer .rep-opt').forEach(e => e.style.display = on ? '' : 'none');
   if (!on) return;
+  if (noDue){ $('#f-rep-hint').textContent = `“${get(S.editing)?.repeat || repPhrase()}” is kept, but does nothing until there's a due date.`; return; }
   const phrase = repPhrase(), r = parseRepeat(phrase);
   $('#f-rep-hint').textContent = !phrase ? 'Type a schedule, e.g. “every 3 days”.' : r ? `Repeats: ${phrase} — next after checking off: ${niceDate(nextDue(r, $('#f-due').value || today()))}` : `⚠ Not understood: “${phrase}”. Try e.g. “weekly on mon, thu” or “monthly on last day”.`;
 }
@@ -3571,7 +3641,6 @@ function readDrawerInto(t){
   if ($('#f-coll').value !== JSON.parse(S.snapshot.fields).coll) t.collections = cleanTags(asArr($('#f-coll').value));   // R2-26: a typed # is dropped; an untouched box changes nothing
   t.remind = rmdDrawerList(); t.remind_text = $('#f-rmd-text').value.trim();     // R2-22 (an untouched list writes the value back as it was)
   if (repControlsKey() !== S.repKey){ t.repeat = repPhrase(); }              // only rewrite repeat: when its controls changed
-  if (t.repeat && !t.due && !S.dueTouched) t.due = today();             // R2-13: a date cleared on purpose stays cleared
   const md = S.editor.getMarkdown();
   if (md !== S.snapshot.md) t.body = normBody(md);                          // T1-2: an untouched body is written back byte for byte
   const changed = [t];
@@ -3588,7 +3657,8 @@ async function saveDrawer(){
     ok = await conflictDialog(t);
     if (ok) ok = await saveMany(changed.filter(x => x !== t));
   } else ok = await saveMany(changed);
-  if (ok && get(S.editing) === t){ takeSnapshot(t); dropAutoDraft(t.id); $('#d-file').textContent = t.file; $('#d-demote').disabled = false;
+  if (ok && get(S.editing) === t){ if (JSON.stringify(rmdDrawerList()) !== JSON.stringify(t.remind)) rmdFill(t);      // tidied by the save (R3-4)
+    takeSnapshot(t); dropAutoDraft(t.id); $('#d-file').textContent = t.file; $('#d-demote').disabled = false;
     $('#d-unknown').textContent = t.unknown?.length ? '⚠ Unrecognized frontmatter (kept as is): ' + t.unknown.join(' · ') : ''; toast('Saved'); }
   onDirtyCheck(); syncLists(); render();
   if (ok && rmdChanged) pokeAlarms(true);             // R2-22: tell HTA Alarms (Android, if switched on in Settings)
@@ -3744,7 +3814,7 @@ function fillFromDraft(f, md){                        // put a saved draft's fie
   if (!$('#f-list').disabled && S.lists.includes(f.list)) $('#f-list').value = f.list;
   if (f.due !== S.snapshot?.due) S.dueTouched = true;
   if (f.rep){ try { const [a, b, c, e] = JSON.parse(f.rep); $('#f-rep').value = a; $('#f-rep-custom').value = b; $('#f-rep-mode').value = c; $('#f-rep-next').value = e; repUI(); } catch {} }
-  if (Array.isArray(f.rmd)){ S.rmdList = [...f.rmd]; rmdRender(); } if (typeof f.rmdText === 'string') $('#f-rmd-text').value = f.rmdText;
+  if (Array.isArray(f.rmd)){ S.rmdList = [...f.rmd]; S.rmdDue = $('#f-due').value; rmdRender(); } if (typeof f.rmdText === 'string') $('#f-rmd-text').value = f.rmdText;
   S.editor.setMarkdown(md, false); onDirtyCheck();
 }
 
@@ -4409,7 +4479,7 @@ function sampleFiles(){
 window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
   useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, bumpDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));

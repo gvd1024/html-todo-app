@@ -11,7 +11,7 @@ interface FileApi {
 }
 
 /**
- * Dismiss (to = null) or move (to = a new entry) one reminder in its task file: re-download with its eTag, edit only
+ * Dismiss (to = null) or move (to = `YYYY-MM-DD HH:MM`) one reminder in its task file ([Remind.answer]): re-download with its eTag, edit only
  * the remind line(s), PUT with If-Match. On 412: re-read and try once more. If the entry is gone, nothing to do.
  */
 object WriteBack {
@@ -22,9 +22,8 @@ object WriteBack {
             val (text, eTag) = try { api.download(itemId) } catch (e: FileApi.NotFound) { return Result.GONE }
             val task = Frontmatter.readTask(path, text) ?: return Result.REFUSED
             val cur = task.remind ?: return Result.REFUSED
-            if (entry !in cur) return Result.GONE
             if (!Remind.ringable(task.status)) return Result.GONE
-            val next = cur.filter { it != entry } + listOfNotNull(to)
+            val next = Remind.answer(cur, entry, to) ?: return Result.GONE
             val patched = Frontmatter.remindPatch(text, next) ?: return Result.REFUSED
             try { api.upload(itemId, patched, eTag); return Result.WRITTEN }
             catch (e: FileApi.PreconditionFailed) { /* changed elsewhere: read again */ }

@@ -35,12 +35,17 @@ class FixturesTest {
                 val want = if (p.has("remindLine")) list(p.optJSONArray("remindLine")) else list(p.getJSONArray("remind"))
                 assertEquals("$name remind", want, t.remind)
             }
+            if (p.has("invalid")) assertEquals("$name invalid", list(p.getJSONArray("invalid")), t!!.remind!!.filter { !Remind.isValid(it) })
             val es = c.getJSONArray("edits")
             for (k in 0 until es.length()) {
                 val e = es.getJSONObject(k)
                 val cur = if (unread) emptyList() else (t!!.remind ?: list(p.getJSONArray("remind"))!!)
                 val op = e.getString("op")
-                val got: String? = if (!unread && op != "add" && e.getString("entry") !in cur) "gone" else {
+                val got: String? = if (op == "dismiss" || op == "snooze")
+                    Remind.answer(cur, e.getString("entry"), if (op == "snooze") e.getString("to") else null)?.let { Frontmatter.remindPatch(text, it) } ?: "gone"
+                else if (op == "due") Frontmatter.remindPatch(text, Remind.onDue(cur, e.getString("due"), Remind.parse(e.getString("now"))!!))
+                else if (op == "done") Frontmatter.donePatch(text, e.getString("date"))
+                else if (!unread && op != "add" && e.getString("entry") !in cur) "gone" else {
                     val next = when (op) {
                         "remove" -> cur.filter { it != e.getString("entry") }
                         "replace" -> cur.filter { it != e.getString("entry") } + e.getString("to")
@@ -57,6 +62,6 @@ class FixturesTest {
                 edits++
             }
         }
-        assert(edits >= 20) { "only $edits edits ran" }
+        assert(edits >= 45) { "only $edits edits ran" }
     }
 }

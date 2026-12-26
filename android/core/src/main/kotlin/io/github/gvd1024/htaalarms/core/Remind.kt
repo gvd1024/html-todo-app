@@ -4,31 +4,104 @@ import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+/** One reminder (data format 6, R3-1): the actual date and time of this occurrence, and the rule of a relative one. */
+data class Entry(val date: LocalDate, val time: LocalTime?, val silent: Boolean, val rule: Rule?) {
+    /** [days] from the due date (negative = before), at [time] (null = a date-only rule). */
+    data class Rule(val days: Int, val time: LocalTime?)
+
+    override fun toString(): String = "%04d-%02d-%02d".format(date.year, date.monthValue, date.dayOfMonth) +
+        (time?.let { " " + hm(it) } ?: "") + (if (silent) " silent" else "") +
+        (rule?.let { " due" + (if (it.days < 0) "-" else "+") + abs(it.days) + (it.time?.let { t -> "@" + hm(t) } ?: "") } ?: "")
+
+    private fun hm(t: LocalTime) = "%02d:%02d".format(t.hour, t.minute)
+}
 
 /**
- * Reminder values and time math (R2-22). `remind:` entries are `YYYY-MM-DD HH:MM`, 24-hour, local time, no zone.
- * Same rules as HTA (isRemind, snoozeTo, remindRepeats in app/index.html).
+ * Reminder values and time math (R2-22, R3-1). Grammar of an entry:
+ * `YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]`, 24-hour, local time, no zone. The first part is what rings; the
+ * rule is only used when the due date changes. The same rules as HTA (rmParse … remindDone in app/index.html), proven by
+ * tests/fixtures/frontmatter.
  */
 object Remind {
-    private val RE = Regex("^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2})$")
+    private val RE = Regex("^(\\d{4}-\\d{2}-\\d{2})(?: (\\d{2}):(\\d{2}))?( silent)?(?: due([+-])(\\d{1,3})(?:@(\\d{2}):(\\d{2}))?)?$")
     private val YMD = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
 
-    fun parse(s: String): LocalDateTime? {
-        val m = RE.matchEntire(s) ?: return null
-        val (y, mo, d, h, mi) = m.destructured
-        if (h.toInt() > 23 || mi.toInt() > 59) return null
-        return try { LocalDateTime.of(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt()) } catch (e: DateTimeException) { null }
+    /** null = doesn't fit the grammar: ⚠ in HTA, kept as it is, never rings. */
+    fun entry(s: String): Entry? {
+        val g = (RE.matchEntire(s) ?: return null).groupValues
+        fun time(h: String, m: String): LocalTime? = if (h.toInt() > 23 || m.toInt() > 59) null else LocalTime.of(h.toInt(), m.toInt())
+        val date = ymd(g[1]) ?: return null
+        val at = if (g[2].isEmpty()) null else time(g[2], g[3]) ?: return null
+        val rule = if (g[5].isEmpty()) null else {
+            val t = if (g[7].isEmpty()) null else time(g[7], g[8]) ?: return null
+            Entry.Rule(if (g[5] == "-") -g[6].toInt() else g[6].toInt(), t)
+        }
+        return Entry(date, at, g[4].isNotEmpty(), rule)
     }
 
-    fun isValid(s: String) = parse(s) != null
+    /** When it rings, in local time; null = never (a date only, or not a valid entry). */
+    fun parse(s: String): LocalDateTime? = entry(s)?.let { e -> e.time?.let { LocalDateTime.of(e.date, it) } }
 
-    fun isYmd(s: String): Boolean {
-        val m = YMD.matchEntire(s) ?: return false
-        return try { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()); true } catch (e: DateTimeException) { false }
+    fun isValid(s: String) = entry(s) != null
+
+    /** The voice stays off for a silent one. */
+    fun isSilent(s: String) = entry(s)?.silent == true
+
+    private fun ymd(s: String): LocalDate? {
+        val m = YMD.matchEntire(s) ?: return null
+        return try { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) } catch (e: DateTimeException) { null }
     }
+
+    fun isYmd(s: String): Boolean = ymd(s) != null
+
+    /**
+     * The answer to a ringing reminder: [to] = null (Dismiss) or `YYYY-MM-DD HH:MM` (Snooze, Reschedule). Two reminders at
+     * the same minute are one popup, so the answer applies to both. Relative: only this occurrence changes, the rule
+     * stays. Fixed: Dismiss leaves the date, or nothing when the task has another reminder that day.
+     * Returns the new list, or null when the entry isn't there any more.
+     */
+    fun answer(list: List<String>, entry: String, to: String?): List<String>? {
+        val p0 = entry(entry) ?: return null
+        if (entry !in list) return null
+        val hit = list.filter { s -> entry(s)?.let { it.date == p0.date && it.time == p0.time } == true }
+        val out = list.filter { it !in hit }.toMutableList()
+        val at = to?.let { parse(it) ?: return null }
+        var bare = false
+        for (s in hit) {
+            val p = entry(s)!!
+            if (at != null) out.add(p.copy(date = at.toLocalDate(), time = at.toLocalTime()).toString())
+            else if (p.rule != null) out.add(p.copy(time = null).toString())
+            else bare = true
+        }
+        if (bare && out.none { entry(it)?.date == p0.date }) out.add(Entry(p0.date, null, false, null).toString())
+        return out.distinct()
+    }
+
+    /**
+     * The due date changed ("" = removed): relative reminders are rebuilt from their rule (one that lands in the past
+     * keeps only its date, so nothing rings late), or become fixed at their current dates. Fixed ones never move.
+     */
+    fun onDue(list: List<String>, due: String, now: LocalDateTime): List<String> {
+        val d = if (due.isEmpty()) null else ymd(due) ?: return list
+        return list.map { s ->
+            val p = entry(s); val r = p?.rule
+            if (p == null || r == null) s
+            else if (d == null) p.copy(silent = p.silent && p.time != null, rule = null).toString()
+            else {
+                val date = d.plusDays(r.days.toLong())
+                p.copy(date = date, time = r.time?.takeIf { LocalDateTime.of(date, it).isAfter(now) }).toString()
+            }
+        }.distinct()
+    }
+
+    /** Done on a plain task: every reminder goes; entries that don't fit the grammar stay (only a person removes those). */
+    fun onDone(list: List<String>): List<String> = list.filter { !isValid(it) }
 
     fun format(t: LocalDateTime): String = "%04d-%02d-%02d %02d:%02d".format(t.year, t.monthValue, t.dayOfMonth, t.hour, t.minute)
 
@@ -64,7 +137,6 @@ object Remind {
     /** Only open and active tasks ring (done, archived, deleted and unknown statuses never do). */
     fun ringable(status: String) = status == "open" || status == "active"
 
-    /** A repeating task (a repeat phrase and a real due date): its reminders are a schedule that moves with the due
-     *  date when HTA checks it off. Dismiss/Snooze there stay on this phone, so the schedule isn't destroyed. */
+    /** A repeating task (a repeat phrase and a real due date): only HTA checks it off, it knows the schedules. */
     fun repeats(repeat: String, due: String) = repeat.isNotBlank() && isYmd(due)
 }

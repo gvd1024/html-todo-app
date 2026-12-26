@@ -19,8 +19,8 @@ Same as rounds 1 and 2:
 
 | # | Item | Status | In short |
 |---|---|---|---|
-| R3-1 | Reminder model and data format 6 | **Approved for build** | Date-only, spoken, silent; fixed or relative to the due date; any number |
-| R3-2 | Repeats, Done and reminders | **Approved for build** | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
+| R3-1 | Reminder model and data format 6 | **Built** (branch) | Date-only, spoken, silent; fixed or relative to the due date; any number |
+| R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
 | R3-3 | Setting reminders in the editor | **Approved for build** | One picker: date, optional time, spoken/silent, or days before/after due |
 | R3-4 | Dates in the list and Today view | **Approved for build** | One main date per task; old remind dates tidied up; one row per task |
 | R3-5 | Status button, and one Done everywhere | **Approved for build** | Tap = done, save, close; hold = Active; same in the list |
@@ -95,6 +95,16 @@ Grammar of one entry: `YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]`
 - Changing the due date by every route (editor, date popup, swipe, PC arrows, repeat roll, Undo) rebuilds relative reminders in the same single write.
 - A format-5 folder isn't bumped by saving a task with only plain reminders.
 
+**Built (2026-12-26, branch).** Pure functions `rmParse`, `rmFormat`, `remindAnswer`, `remindMoveDate`, `remindDue`, `remindDone`, `remindCount`, `remindTidy`, `donePatch` in HTA; `Remind` and `Frontmatter` in Kotlin `core`. Eight new fixture files (24 in all) with answers, rebuilds and Done; both sides give the same bytes.
+
+Details filled in while building **(choices)**:
+- N in a rule is 1 to 3 digits (0 to 999 days). `due-0` is read as `due+0`.
+- `silent` on a date without a time and without a rule fits the grammar and means nothing.
+- "Lands in the past" includes this very minute.
+- If a folder at format 5 holds an unreadable entry (⚠), saving that task doesn't move the folder to 6; only a readable new kind does.
+- In the editor, the Remind list follows the Due field while you type. Setting the old date back brings the old values back untouched.
+- HTA Alarms also raises `_todo.json` to 6 before it writes a date-only entry (R3-6), as the contract asks of every client.
+
 ---
 
 ## R3-2 — Repeats, Done and reminders
@@ -124,6 +134,8 @@ Background: today, when the parent rolls forward, subtasks' reminders move with 
 - **B.** Leave subtask due dates alone; remove their fixed reminders. *Pros:* smallest change. *Cons:* dated subtasks go stale after one round, as they do today.
 
 **Acceptance:** each table cell tested, with Undo; subtasks with and without their own due date, in Recycle and Copy; the daily-routine test: a relative reminder dismissed on day 1 rings again on day 2.
+
+**Built (2026-12-26, branch).** `toggleDone`, `recycleTask`, `copyTask`, `rollDates`. Unreadable entries (⚠) survive Done; only a person removes them.
 
 ---
 

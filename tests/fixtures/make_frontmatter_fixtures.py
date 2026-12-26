@@ -100,5 +100,75 @@ base = "---\nid: t-20261221-hash\ntitle: 'Call re: order #123' # the shop\nstatu
 case('hash-in-quotes', base, P('t-20261221-hash', 'Call re: order #123', remind=['2026-11-14 08:00', '2026-11-14 09:00'], text='Take pill #2'), [
   ({'op': 'remove', 'entry': '2026-11-14 08:00'}, base.replace("remind: [2026-11-14 08:00, '2026-11-14 09:00'] # two", "remind: '2026-11-14 09:00'")),
 ])
-(D / 'cases.json').write_text(json.dumps({'about': 'Shared task-file contract fixtures (R2-22, rule 13). Run by tests/run_tests.py (group r222) and android/core unit tests; both must produce byte-identical output.', 'rules': ['Each edit applies to the original file on its own (not chained).', 'remove/replace an entry the file does not have → "gone" (nothing written).', 'expect null → the line-level edit refuses (no frontmatter, two remind keys, a value it cannot read); the caller must not write. For parsed.unreadable / parsed.noFrontmatter cases, apply the op to an empty list.', 'parsed.remindLine (when present) is what the line-level reader gives where it differs from YAML (null = unreadable value).'], 'cases': cases}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')   # LF on every OS
+# ---- data format 6 (R3-1, R3-2): date-only, silent and relative entries. Ops: dismiss / snooze = the answer to a ringing
+# reminder; due = the due date changed (only the remind line is patched here; '' = removed), "now" decides what is past;
+# done = one plain task checked off on that day (status, completed, reminders).
+def D6(entry): return {'op': 'dismiss', 'entry': entry}
+def Z6(entry, to): return {'op': 'snooze', 'entry': entry, 'to': to}
+def U6(due, now): return {'op': 'due', 'due': due, 'now': now}
+def X6(day): return {'op': 'done', 'date': day}
+# 16 every kind in one list, LF
+L = "remind: [2026-12-27, 2026-12-28 17:00 silent, 2026-12-29 12:00 due-2@12:00]"
+base = "---\nid: t-20261226-mix6\ntitle: File the taxes\nstatus: open\norder: 1\ndue: 2026-12-31\n" + L + "\nremind_text: Taxes\nflavor: mint\n---\nBody\n"
+case('f6-every-kind', base, P('t-20261226-mix6', 'File the taxes', due='2026-12-31', remind=['2026-12-27', '2026-12-28 17:00 silent', '2026-12-29 12:00 due-2@12:00'], text='Taxes'), [
+  (D6('2026-12-28 17:00 silent'), base.replace(L, "remind: [2026-12-27, 2026-12-28, 2026-12-29 12:00 due-2@12:00]")),
+  (D6('2026-12-29 12:00 due-2@12:00'), base.replace(L, "remind: [2026-12-27, 2026-12-28 17:00 silent, 2026-12-29 due-2@12:00]")),
+  (Z6('2026-12-28 17:00 silent', '2026-12-28 17:10'), base.replace(L, "remind: [2026-12-27, 2026-12-28 17:10 silent, 2026-12-29 12:00 due-2@12:00]")),
+  (Z6('2026-12-29 12:00 due-2@12:00', '2026-12-29 12:10'), base.replace(L, "remind: [2026-12-27, 2026-12-28 17:00 silent, 2026-12-29 12:10 due-2@12:00]")),
+  (U6('2027-01-05', '2026-12-26 10:00'), base.replace(L, "remind: [2026-12-27, 2026-12-28 17:00 silent, 2027-01-03 12:00 due-2@12:00]")),
+  (U6('2026-12-27', '2026-12-26 10:00'), base.replace(L, "remind: [2026-12-25 due-2@12:00, 2026-12-27, 2026-12-28 17:00 silent]")),
+  (U6('', '2026-12-26 10:00'), base.replace(L, "remind: [2026-12-27, 2026-12-28 17:00 silent, 2026-12-29 12:00]")),
+  (X6('2026-12-28'), base.replace(L + "\n", "").replace("status: open", "status: done").replace("flavor: mint\n", "completed: 2026-12-28\nflavor: mint\n")),
+  (D6('2026-12-28 17:00'), 'GONE'),
+])
+# 17 dismissing fixed ones: the date stays, or nothing when the task has another reminder that day; the same minute = one answer
+base = "---\nid: t-20261226-day6\ntitle: Same day\nstatus: open\nremind: [2026-12-28 09:00, 2026-12-28 17:00]\n---\n"
+case('f6-same-day', base, P('t-20261226-day6', 'Same day', remind=['2026-12-28 09:00', '2026-12-28 17:00']), [
+  (D6('2026-12-28 09:00'), base.replace("[2026-12-28 09:00, 2026-12-28 17:00]", "2026-12-28 17:00")),
+])
+base = "---\nid: t-20261226-min6\ntitle: Same minute\nstatus: open\ndue: 2026-12-28\nremind: [2026-12-28 09:00, 2026-12-28 09:00 due+0@09:00, 2026-12-28 09:00 silent]\n---\n"
+R = "[2026-12-28 09:00, 2026-12-28 09:00 due+0@09:00, 2026-12-28 09:00 silent]"
+case('f6-same-minute', base, P('t-20261226-min6', 'Same minute', due='2026-12-28', remind=['2026-12-28 09:00', '2026-12-28 09:00 due+0@09:00', '2026-12-28 09:00 silent']), [
+  (D6('2026-12-28 09:00'), base.replace(R, "2026-12-28 due+0@09:00")),
+  (Z6('2026-12-28 09:00 silent', '2026-12-28 10:00'), base.replace(R, "[2026-12-28 10:00, 2026-12-28 10:00 due+0@09:00, 2026-12-28 10:00 silent]")),
+])
+# 18 a single fixed one, CRLF, BOM, comment
+base = "\ufeff---\r\nid: t-20261226-one6\r\ntitle: One # really\r\nstatus: active # started\r\nremind: 2026-12-28 17:00 silent # quiet\r\nzeta: 1\r\n---\r\nremind: not this\r\n"
+case('f6-crlf-bom-comment', base, P('t-20261226-one6', 'One', status='active', remind=['2026-12-28 17:00 silent']), [
+  (D6('2026-12-28 17:00 silent'), base.replace("remind: 2026-12-28 17:00 silent # quiet", "remind: 2026-12-28")),
+  (Z6('2026-12-28 17:00 silent', '2026-12-29 17:00'), base.replace("remind: 2026-12-28 17:00 silent # quiet", "remind: 2026-12-29 17:00 silent")),
+  (X6('2026-12-28'), base.replace("remind: 2026-12-28 17:00 silent # quiet\r\n", "").replace("status: active # started\r\n", "status: done\r\ncompleted: 2026-12-28\r\n")),
+])
+# 19 a repeating task: silent stays in the rule of a dismissed relative entry; a dismissed one comes back with the next due date
+base = "---\nid: t-20261226-rep6\ntitle: Pills\nstatus: open\norder: 1\ndue: 2026-12-28\nremind: [2026-12-28 due+0@08:00, 2026-12-29 silent due+1@20:30]\nrepeat: daily\n---\n"
+R = "[2026-12-28 due+0@08:00, 2026-12-29 silent due+1@20:30]"
+case('f6-rules', base, P('t-20261226-rep6', 'Pills', due='2026-12-28', remind=['2026-12-28 due+0@08:00', '2026-12-29 silent due+1@20:30'], repeat='daily'), [
+  (U6('2026-12-29', '2026-12-28 12:00'), base.replace(R, "[2026-12-29 08:00 due+0@08:00, 2026-12-30 20:30 silent due+1@20:30]")),
+  (U6('2026-12-29', '2026-12-29 08:00'), base.replace(R, "[2026-12-29 due+0@08:00, 2026-12-30 20:30 silent due+1@20:30]")),
+  (U6('', '2026-12-28 12:00'), base.replace(R, "[2026-12-28, 2026-12-29]")),
+])
+# 20 date-only rules across a leap day and a year; block list with comments
+base = "---\nid: t-20261226-leap\ntitle: Leap\nstatus: open\ndue: 2028-03-02\nremind: # two\n  - 2028-02-29 due-2 # early\n  - \"2028-03-05 due+3\"\n---\n"
+B = "remind: # two\n  - 2028-02-29 due-2 # early\n  - \"2028-03-05 due+3\"\n"
+case('f6-date-only-rules', base, P('t-20261226-leap', 'Leap', due='2028-03-02', remind=['2028-02-29 due-2', '2028-03-05 due+3']), [
+  (U6('2027-03-02', '2026-12-26 10:00'), base.replace(B, "remind: [2027-02-28 due-2, 2027-03-05 due+3]\n")),
+  (U6('2027-12-31', '2026-12-26 10:00'), base.replace(B, "remind: [2027-12-29 due-2, 2028-01-03 due+3]\n")),
+  ({'op': 'remove', 'entry': '2028-02-29 due-2'}, base.replace(B, "remind: \"2028-03-05 due+3\"\n")),
+])
+# 21 entries that don't fit the grammar: never answered, never rebuilt, kept by Done
+BAD = ['2026-12-28 25:00', '2026-12-28 17:00 loud', '2026-12-28 due', '2026-12-28 due-2@24:10', '2026-12-28 silent 17:00', '2026-2-3 08:00', '2026-12-28 17:00 due-2@12:00 silent']
+R = "[" + ", ".join(BAD) + ", 2026-12-28 17:00]"
+base = "---\nid: t-20261226-bad6\ntitle: Odd ones\nstatus: open\ndue: 2026-12-30\nremind: " + R + "\n---\n"
+case('f6-invalid', base, {**P('t-20261226-bad6', 'Odd ones', due='2026-12-30', remind=BAD + ['2026-12-28 17:00']), 'invalid': BAD}, [
+  (D6('2026-12-28 17:00'), base.replace(R, "[" + ", ".join(sorted(BAD + ['2026-12-28'])) + "]")),
+  (D6('2026-12-28 25:00'), 'GONE'),
+  (U6('2027-01-01', '2026-12-26 10:00'), base.replace(R, "[" + ", ".join(sorted(BAD + ['2026-12-28 17:00'])) + "]")),
+  (X6('2026-12-28'), base.replace(R, "[" + ", ".join(sorted(BAD)) + "]").replace("status: open", "status: done").replace("]\n---", "]\ncompleted: 2026-12-28\n---")),
+])
+# 22 Done without reminders, no status line; refused where nothing can be edited safely
+base = "---\nid: t-20261226-nost\ntitle: No status\norder: 4\nseries: t-x\n---\n- [x] all done\n"
+case('f6-done-no-status', base, P('t-20261226-nost', 'No status'), [
+  (X6('2026-12-28'), base.replace("title: No status\n", "title: No status\nstatus: done\n").replace("series: t-x\n", "series: t-x\ncompleted: 2026-12-28\n")),
+])
+(D / 'cases.json').write_text(json.dumps({'about': 'Shared task-file contract fixtures (R2-22, R3-1, rule 13). Run by tests/run_tests.py (group r222) and android/core unit tests; both must produce byte-identical output.', 'rules': ['Each edit applies to the original file on its own (not chained).', 'remove/replace an entry the file does not have → "gone" (nothing written).', 'expect null → the line-level edit refuses (no frontmatter, two remind keys, a value it cannot read); the caller must not write. For parsed.unreadable / parsed.noFrontmatter cases, apply the op to an empty list.', 'dismiss / snooze / due / done (data format 6): see make_frontmatter_fixtures.py; an answer to an entry the file does not have, or that does not fit the grammar → "gone". parsed.invalid = the entries that do not fit the grammar.', 'parsed.remindLine (when present) is what the line-level reader gives where it differs from YAML (null = unreadable value).'], 'cases': cases}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')   # LF on every OS
 print(len(cases))

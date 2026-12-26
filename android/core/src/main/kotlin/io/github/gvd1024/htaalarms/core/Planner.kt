@@ -14,7 +14,7 @@ data class IndexEntry(val itemId: String, val path: String, val eTag: String, va
         val t = task ?: return emptyList()
         if (!Remind.ringable(t.status)) return emptyList()
         val rep = Remind.repeats(t.repeat, t.due)
-        return (t.remind ?: emptyList()).filter { Remind.isValid(it) }.distinct()
+        return (t.remind ?: emptyList()).filter { Remind.parse(it) != null }.distinct()
             .map { Reminder(itemId, path, t.id, t.title, t.remindText, it, rep) }
     }
 }

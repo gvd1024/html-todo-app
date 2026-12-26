@@ -58,7 +58,7 @@ Contents:
 The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 - **Frontmatter keys, in order:** `id, title, status (open|active|done|archived), prefix, collections, parent, order, due, remind, remind_text, repeat, series, completed, demoted_into`.
 - **The folder is the list.** There's no `list:` key any more; never add one.
-- **`_todo.json`** = `{"format": 4 or 5, "folders": [...]}`, optionally `"today": {"date", "order"}` (R2-38: the Today section's display order for that date), plus any other keys it already has (5 once the folder has had a reminder). The connector only reads it.
+- **`_todo.json`** = `{"format": 4, 5 or 6, "folders": [...]}`, optionally `"today": {"date", "order"}` (R2-38: the Today section's display order for that date), plus any other keys it already has (5 once the folder has had a reminder, 6 once it has had a date-only, silent or relative one). The connector only reads it.
 - **Not tasks:** names starting with `_` or `.`, `README.md`, and anything inside `.trash/`.
 - **Read right before writing** and write with `If-Match`. Keep the key order, unknown keys, line endings, and the body when only fields change.
 - **Create:**
@@ -75,8 +75,10 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
     - Add a `.json` sidecar (`path, id, title, due, parent, deletedAt, reason: deleted, by, device`).
     - Then delete the file, plus its subtasks, or ask first.
     - Or set `status: archived` instead of deleting.
-- **Format check:** if `_todo.json` `format` is greater than 5, stop writing.
-- **Reminders (data format 5, live since 2026-12-21):** `remind:` (`YYYY-MM-DD HH:MM` local, or a sorted flow list) and `remind_text:`. Change only the `remind` line(s), never the rest of the file; never leave `remind:` empty; don't add reminders while `_todo.json` says 4.
+- **Format check:** if `_todo.json` `format` is greater than 6, stop writing.
+- **Reminders (data formats 5 and 6; R3-1, R3-2):** `remind:` holds entries `YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]` (one string or a sorted flow list); `remind_text:` is what's said. Change only the lines meant; never leave `remind:` empty. Don't write a kind the folder's format doesn't have yet (4: none; 5: only a plain date and time).
+    - **Changing `due` rebuilds the relative entries in the same `If-Match` write** (HTA's `remindDue`); removing it makes them fixed.
+    - **Done removes every reminder** (HTA's `donePatch`).
 - **Real tasks are protected** (rule 10): show Geoff the changes first.
 
 ---
@@ -157,15 +159,15 @@ The authoritative copy is `CLAUDE.md` → "Task file contract". In short:
 | `hta_list_tasks(folder?, status?, due_before?, due_after?, text?)` | id, title, status, due, parent, folder, path and eTag, from the cache |
 | `hta_read_task(id)` | full text plus eTag, fresh from Graph |
 | `hta_create_task(folder, title, fields, body?, parent?)` | new id; S-11 slug; `order` after its siblings; a subtask is forced into its parent's folder; `conflictBehavior=fail` (a 409 means try the next slug) |
-| `hta_update_task(id, etag, changes)` | surgical frontmatter edit keeping key order, unknown keys and line endings; the body is replaced only if passed; `If-Match` (a 412 returns the new version) |
-| `hta_complete_task(id, etag, done)` | `status: done` + `completed:`, or both removed. **Refused if `repeat:`** ("check it off in the app"). With open subtasks it refuses unless `only_this: true` |
+| `hta_update_task(id, etag, changes)` | surgical frontmatter edit keeping key order, unknown keys and line endings; the body is replaced only if passed; `If-Match` (a 412 returns the new version). A change of `due` rebuilds the relative reminders in the same write (R3-1) |
+| `hta_complete_task(id, etag, done)` | The "done" tool with R3-2's rules: `status: done` + `completed:` and every reminder removed (`donePatch`), one write; or `status: open` without `completed:`. **Refused if `repeat:`** ("check it off in the app"). With open subtasks it refuses unless `only_this: true` |
 | `hta_move_task(id, folder)` | the whole family, children first, `PATCH` + `If-Match`. A partial failure is reported; the app's ⚠ one-tap fix covers a split family |
 | `hta_delete_task(id, with_subtasks?)` | trash copy + `.json` sidecar, then `DELETE` + `If-Match`. Refused if it has subtasks and `with_subtasks` isn't set |
 
 **Guards on every write:**
-- **Format guard:** read `_todo.json` first and refuse unless `format` is 4 or 5 (the formats the build supports). A newer format makes the connector read-only on its own.
+- **Format guard:** read `_todo.json` first and refuse unless `format` is 4, 5 or 6 (the formats the build supports). A newer format makes the connector read-only on its own.
 - **Key allowlist:** title, status, prefix, collections, order, due, parent (on create), and completed (through the complete tool).
-    - **Never written:** `repeat`, `series`, `demoted_into`, `remind`, `remind_text`.
+    - **Never written:** `repeat`, `series`, `demoted_into`, `remind_text`. `remind` only as a consequence of a changed `due` or Done.
     - Unknown keys are kept, never set.
 - **MCP annotations:** read-only tools are marked read-only, and delete is marked destructive, so the client can ask before running it.
 

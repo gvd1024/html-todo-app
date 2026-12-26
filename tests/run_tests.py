@@ -12,9 +12,13 @@ Real Microsoft sign-in and real phones are Geoff's to test.
 """
 import datetime
 import json
+import traceback
 import os
 import pathlib
+import re
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 from functools import partial
@@ -66,8 +70,14 @@ def serve():
 FGET_JS = r"""window.__fget = n => { const f = window.__todo?.S?.store?.files; if (!f) return undefined; if (f.has(n)) return f.get(n); for (const [k, v] of f) if (k.endsWith('/' + n)) return v; };"""
 
 
-def new_page(browser, *, phone=False, init=""):
-    ctx = browser.new_context(**({"viewport": {"width": 412, "height": 860}, "is_mobile": True, "has_touch": True,
+def midday_zone():
+    """A time zone where it is about noon now, so "half an hour ago" and "in 3 hours" are the same calendar day."""
+    n = 12 - datetime.datetime.now(datetime.timezone.utc).hour      # Etc/GMT-5 = UTC+5
+    return f"Etc/GMT{'-' if n >= 0 else '+'}{abs(n)}"
+
+
+def new_page(browser, *, phone=False, init="", midday=False, tz=None):
+    ctx = browser.new_context(**({"timezone_id": tz or midday_zone()} if midday or tz else {}), **({"viewport": {"width": 412, "height": 860}, "is_mobile": True, "has_touch": True,
                                    "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Mobile Safari/537.36"}
                                 if phone else {"viewport": {"width": 1280, "height": 860}}))
     page = ctx.new_page()
@@ -1135,7 +1145,7 @@ def test_recurring(browser):
     # --- unknown phrase: ⚠, normal check-off ---
     page.evaluate("""async () => { const t = __todo.all().find(x => (x.file === 'tenant-lease-renewal.md' || x.file.endsWith('/tenant-lease-renewal.md'))); t.repeat = 'every blue moon'; t.unknown = ['repeat: every blue moon']; await __todo.saveTask(t); __todo.render(); }""")
     check("unknown phrase → ⚠ on the row, no ↻", row(page, "Tenant lease renewal").locator(".wflag").count() == 1 and row(page, "Tenant lease renewal").locator(".rep-ico").count() == 0)
-    check("data format 5 (reminders, R2-22) is this build's format", page.evaluate("__todo.DATA_FORMAT") == 5)
+    check("data format 6 (R3-1) is this build's format", page.evaluate("__todo.DATA_FORMAT") == 6)
     tips = page.evaluate("() => [document.querySelector('label:has(#f-rep-next)').title, ...[...document.querySelectorAll('#f-rep-next option')].map(o => o.title)]")
     check("R2-16: 'Next date' has a tooltip explaining all three, and each choice its own",
           all(w in tips[0] for w in ["Skip missed", "Catch up", "From completion"]) and tips[1].startswith("Skip missed") and tips[2].startswith("Catch up") and tips[3].startswith("From completion"), tips)
@@ -3502,7 +3512,7 @@ def test_r222_reminders(browser):
     print("\n[27] R2-22 reminders: data format 5, the Remind field, the 🔔 marker, the in-app popup, the shared fixtures")
     fx = ROOT / "tests" / "fixtures" / "frontmatter"
     cases = json.loads((fx / "cases.json").read_text(encoding="utf-8"))
-    ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "", "todo.showDone": True}))
+    ctx, page, errors = new_page(browser, midday=True, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": "", "todo.showDone": True}))
     page.goto(APP)
     page.wait_for_selector(".row")
 
@@ -3518,10 +3528,14 @@ def test_r222_reminders(browser):
           const want = { id:p.id, title:p.title, status:p.status, due:p.due, remind:p.remind, remind_text:p.remind_text, repeat:p.repeat };
           out.push([`fixture ${c.name}: parsed fields match`, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got)]);
           out.push([`fixture ${c.name}: an untouched save keeps remind as it was`, (() => { const back = T.parseTask(c.file, T.serializeTask(t), 'v2'); return JSON.stringify(back.remind) === JSON.stringify(t.remind) && back.remind_text === t.remind_text && back.eol === t.eol && back.bom === t.bom; })(), T.serializeTask(t)]); }
+        if (p.invalid) out.push([`fixture ${c.name}: exactly the odd entries are invalid`, JSON.stringify((t.remind || []).filter(e => !T.isRemind(e))) === JSON.stringify(p.invalid) && t.unknown.some(u => u.startsWith('remind:')), JSON.stringify(t.unknown)]);
         c.edits.forEach((e, i) => {
           const cur = unread ? [] : [...(t.remind || [])];     // unreadable / no frontmatter: the edit itself must refuse
           let r;
-          if (!unread && (e.op === 'remove' || e.op === 'replace') && !cur.includes(e.entry)) r = 'gone';
+          if (e.op === 'dismiss' || e.op === 'snooze'){ const l = T.remindAnswer(cur, e.entry, e.op === 'snooze' ? e.to : null); r = l ? T.remindPatch(text, l) : 'gone'; }
+          else if (e.op === 'due') r = T.remindPatch(text, T.remindDue(cur, e.due, T.remindMs(e.now)));
+          else if (e.op === 'done') r = T.donePatch(text, e.date);
+          else if (!unread && (e.op === 'remove' || e.op === 'replace') && !cur.includes(e.entry)) r = 'gone';
           else { const list = e.op === 'remove' ? cur.filter(x => x !== e.entry) : e.op === 'replace' ? [...cur.filter(x => x !== e.entry), e.to] : [...cur, e.to];
             r = T.remindPatch(text, list); }
           const want = e.expect === null ? null : e.expect === 'gone' ? 'gone' : expected[e.expect];
@@ -3565,10 +3579,9 @@ def test_r222_reminders(browser):
     check("unknown keys kept", r["unknownKept"])
     sn = page.evaluate("""() => { const T = __todo, at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
       return [T.snoozeTo('10m', '2026-11-14 17:00', at(2026, 11, 14, 17, 0, 40)), T.snoozeTo('1h', '2026-11-14 17:00', at(2026, 11, 14, 23, 30)),
-              T.snoozeTo('tomorrow', '2026-03-07 09:00', at(2026, 3, 7, 9, 1)), T.snoozeTo('tomorrow', '2026-10-31 02:30', at(2026, 10, 31, 2, 31)),
-              JSON.stringify(T.remindShift(['2026-11-14 08:00', 'junk', '2026-11-20 17:00'], '2026-11-14', '2026-11-21'))]; }""")
+              T.snoozeTo('tomorrow', '2026-03-07 09:00', at(2026, 3, 7, 9, 1)), T.snoozeTo('tomorrow', '2026-10-31 02:30', at(2026, 10, 31, 2, 31))]; }""")
     check("snooze math: 10 min / 1 hour (across midnight) / tomorrow same time (across DST weekends)",
-          sn == ["2026-11-14 17:10", "2026-11-15 00:30", "2026-03-08 09:00", "2026-11-01 02:30", '["2026-11-21 08:00","junk","2026-11-27 17:00"]'], sn)
+          sn == ["2026-11-14 17:10", "2026-11-15 00:30", "2026-03-08 09:00", "2026-11-01 02:30"], sn)
 
     # --- the editor's Remind section (phone, demo) ---
     row(page, "Call insurance agent about renewal").locator(".ttl").click()
@@ -3627,7 +3640,9 @@ def test_r222_reminders(browser):
     page.screenshot(path=str(SHOTS / "42-phone-reminder-popup.png"))
     page.click("#modal [data-a=dismiss]"); page.wait_for_timeout(400)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
-    check("Dismiss removes only that entry (line-level edit)", f"remind: {later}\nremind_text: Get milk\n" in txt and past not in txt, txt)
+    # (R3-1: the date stays, unless the task has another reminder that day; R3-4 then tidies a day older than the one that counts)
+    pd_, ld = past[:10], later[:10]
+    check("Dismiss: the reminder is answered in the file (line-level edit)", f"remind: {later if pd_ == ld else '[' + pd_ + ', ' + later + ']'}\nremind_text: Get milk\n" in txt and past not in txt, txt)
     page.evaluate("() => __todo.remindTick()"); page.wait_for_timeout(300)
     check("…and it doesn't pop up again", page.locator("#modal .rmd-pop-text").count() == 0)
     page.evaluate("async () => { const t = __todo.all().find(x => x.title === 'Call insurance agent about renewal'); const d = new Date(Date.now() - 5 * 60000), p = n => String(n).padStart(2, '0'); t.remind = [...t.remind, d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())]; await __todo.saveTask(t); }")
@@ -3700,48 +3715,15 @@ def test_r222_reminders(browser):
     page.fill("#f-title", "Call insurance agent about renewal (edited)")
     page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=3000)
     page.click("#modal [data-a=dismiss]"); page.wait_for_timeout(400)
-    check("open editor with unsaved edits: a popup Dismiss also leaves the editor's Remind list", page.locator("#rmd-list .rmd-in").count() == 0, page.locator("#rmd-list .rmd-in").count())
+    check("open editor with unsaved edits: a popup Dismiss also leaves the editor's Remind list", page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.dataset.v)") == [past[:10]], page.inner_text("#rmd-list"))
     page.click("#d-saveclose"); page.wait_for_selector("#modal [data-a=over]", timeout=3000); page.click("#modal [data-a=over]"); page.wait_for_timeout(500)
     txt = page.evaluate("() => __fget('call-insurance-agent.md').text")
-    check("…Save → Overwrite keeps the edit and doesn't bring the dismissed reminder back", "(edited)" in txt and past not in txt and "remind" not in txt, txt)
+    check("…Save → Overwrite keeps the edit and doesn't bring the dismissed reminder back", "(edited)" in txt and past not in txt and f"remind: {past[:10]}\n" in txt, txt)
     page.evaluate("async () => { const t = __todo.all().find(x => x.title.endsWith('(edited)')); t.title = 'Call insurance agent about renewal'; await __todo.saveTask(t); __todo.render(); }")
     r = page.evaluate("""() => { const T = __todo, a = { ...T.all()[0], remind:['2026-11-14 08:00'], remind_text:'x' }, b = { ...a, remind:[], remind_text:'' };
       return T.taskDiff(a, b).map(d => d.name); }""")
     check("the conflict dialog lists reminder differences (Reminders, Reminder text)", "Reminders" in r and "Reminder text" in r, r)
 
-    # --- repeating tasks: shifts on Recycle and Copy; popup actions stay on this device ---
-    r = page.evaluate("""async () => { const T = __todo, mk = async (title, fm) => { const t = T.all().find(x => x.title === title); Object.assign(t, fm); await T.saveTask(t); return t; };
-      const d0 = '2026-11-10';
-      const a = await mk('Call insurance agent about renewal', { due:d0, repeat:'daily, catch up', remind:['2026-11-10 08:00', '2026-11-09 20:00'], status:'open' });
-      await T.toggleDone(a); await new Promise(r => setTimeout(r, 300));
-      const ra = T.all().find(x => x.title === 'Call insurance agent about renewal');
-      return [ra.due, JSON.stringify(ra.remind), __fget('call-insurance-agent.md').text.includes('remind: [2026-11-10 20:00, 2026-11-11 08:00]')]; }""")
-    check("Recycle: the reminders move with the due date (same days, same time)", r == ["2026-11-11", '["2026-11-11 08:00","2026-11-10 20:00"]', True], r)
-    r = page.evaluate("""async () => { const T = __todo; const p = T.all().find(x => x.title === 'Call insurance agent about renewal');
-      const kid = T.all().find(x => x.id !== p.id && !x.parent && x.status === 'open' && x.list === p.list && !T.all().some(y => y.parent === x.id));
-      kid.parent = p.id; kid.remind = ['2026-11-11 07:30']; await T.saveTask(kid);
-      await T.toggleDone(p); await new Promise(r => setTimeout(r, 400));
-      const k = T.get(kid.id), out = [T.get(p.id).due, JSON.stringify(k.remind), __fget(k.file).text.includes('remind: 2026-11-12 07:30')];
-      k.parent = ''; k.remind = []; await T.saveTask(k); return out; }""")
-    check("Recycle: a subtask's reminders move with the parent's due date too", r == ["2026-11-12", '["2026-11-12 07:30"]', True], r)
-    r = page.evaluate("""async () => { const T = __todo; const t = T.all().find(x => x.title === 'Call insurance agent about renewal');
-      Object.assign(t, { due:'2026-11-10', repeat:'weekly, keep copies, catch up', remind:['2026-11-10 08:00'] }); await T.saveTask(t);
-      await T.toggleDone(t); await new Promise(r => setTimeout(r, 400));
-      const orig = T.all().find(x => x.id === t.id), copy = T.all().find(x => x.id !== t.id && x.title === 'Call insurance agent about renewal' && x.status === 'open');
-      return [orig.status, orig.remind.length, __fget(orig.file).text.includes('remind'), copy && copy.due, copy && JSON.stringify(copy.remind), copy && __fget(copy.file).text.includes('remind: 2026-11-17 08:00\\n')]; }""")
-    check("Copy: the completed original loses remind; the copy gets the moved reminder", r == ["done", 0, False, "2026-11-17", '["2026-11-17 08:00"]', True], r)
-    r = page.evaluate("""async () => { const T = __todo; const t = T.all().find(x => x.title === 'Tap a title to open it · tap the box to check it off · tap ⋯ for more');
-      Object.assign(t, { due:'', repeat:'monthly', remind:['2026-11-10 08:00'], status:'open' }); await T.saveTask(t);
-      await T.toggleDone(t); await new Promise(r => setTimeout(r, 300)); const x = T.all().find(y => y.id === t.id); return [x.due !== '', JSON.stringify(x.remind)]; }""")
-    check("a repeating task without a due date: the reminders stay as they are", r == [True, '["2026-11-10 08:00"]'], r)
-    r = page.evaluate("""async () => { const T = __todo; const t = T.all().find(x => x.title === 'Tap a title to open it · tap the box to check it off · tap ⋯ for more');
-      const d = new Date(Date.now() - 20 * 60000), p = n => String(n).padStart(2, '0');
-      t.remind = [d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())]; await T.saveTask(t);
-      const before = __fget(t.file).text; localStorage.removeItem('todo.remindSeen');
-      await T.remindTick(); await new Promise(r => setTimeout(r, 300)); const shown = !!document.querySelector('#modal .rmd-pop-text');
-      document.querySelector('#modal [data-a=dismiss]')?.click(); await new Promise(r => setTimeout(r, 300));
-      return [shown, __fget(t.file).text === before]; }""")
-    check("repeating task: Dismiss in the popup leaves the file (the schedule moves on at check-off)", r == [True, True], r)
     page.evaluate("async () => { const T = __todo; for (const t of T.all()) if (t.remind && t.remind.length){ t.remind = []; t.repeat = t.title === 'Tap a title to open it · tap the box to check it off · tap ⋯ for more' ? '' : t.repeat; await T.saveTask(t); } T.render(); }")
     check("reminders: no page errors (demo)", not errors, errors[:3])
     ctx.close()
@@ -3750,7 +3732,7 @@ def test_r222_reminders(browser):
     fm = lambda i, title, extra="": f"---\nid: {i}\ntitle: {title}\nstatus: open\norder: 1\n{extra}---\n"
     fg = FakeGraph(FOLDER, {"a.md": fm("t-a", "Alpha"), "b.md": fm("t-b", "Beta"), "_todo.json": '{\n  "format": 4,\n  "folders": [],\n  "keep": 1\n}\n'})
     od = TEST_AUTH + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 300, "todo.everSignedIn": True, "todo.list": ""})
-    ctx, page, errors = new_page(browser, phone=False, init=od)
+    ctx, page, errors = new_page(browser, midday=True, phone=False, init=od)
     fg.install(page); page.goto(APP); page.wait_for_selector(".row"); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true")
     page.evaluate("async () => { const t = __todo.all().find(x => x.id === 't-a'); t.title = 'Alpha 2'; await __todo.saveTask(t); }")
     check("OneDrive: saving a task without reminders leaves _todo.json at format 4", json.loads(fg.files()["_todo.json"])["format"] == 4)
@@ -3807,7 +3789,7 @@ def test_r222_reminders(browser):
     ctx.close()
 
     # --- the same data rules on a local folder (FsStore on the browser's private file system) ---
-    ctx, page, errors = new_page(browser, init=ls_init(**{"todo.source": "demo"}))
+    ctx, page, errors = new_page(browser, midday=True, init=ls_init(**{"todo.source": "demo"}))
     page.goto(APP); page.wait_for_selector(".row")
     r = page.evaluate("""async () => { const T = __todo, root = await navigator.storage.getDirectory();
       try { await root.removeEntry('r222', { recursive:true }); } catch {}
@@ -3826,7 +3808,7 @@ def test_r222_reminders(browser):
     ctx.close()
 
     # --- Android: the handoff link and the Settings switch ---
-    ctx, page, errors = new_page(browser, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": ""}))
+    ctx, page, errors = new_page(browser, midday=True, phone=True, init=ls_init(**{"todo.source": "demo", "todo.list": ""}))
     page.goto(APP); page.wait_for_selector(".row")
     r = page.evaluate("() => [__todo.IS_ANDROID, __todo.alarmsIntent(), __todo.pokeAlarms(true)]")
     check("Android: the handoff link targets HTA Alarms with a same-page fallback", r[0] is True and r[1].startswith("intent://sync#Intent;scheme=htaalarms;package=io.github.gvd1024.htaalarms;S.browser_fallback_url=")
@@ -3842,6 +3824,164 @@ def test_r222_reminders(browser):
     check("Android checks: no page errors", not errors, errors[:3])
     ctx.close()
 
+# ================================================================ round 3
+CLOCK_JS = """(() => { const D = Date, at = %r; let off = D.parse(at + 'Z') - D.now();
+  class FD extends D { constructor(...a){ if (a.length) super(...a); else super(D.now() + off); } static now(){ return D.now() + off; } }
+  window.Date = FD; window.__shift = ms => { off += ms; }; })();"""
+
+
+def r3_fm(i, title, extra="", body="", status="open", order=1):
+    return f"---\nid: {i}\ntitle: {title}\nstatus: {status}\norder: {order}\n{extra}---\n{body}"
+
+
+def r3_open(browser, files, *, phone=False, now="2026-12-25T10:00:00", fmt=6, folders=(), view="list", **kv):
+    """The app on a fake OneDrive with these files, at a set date and time (the context runs in UTC)."""
+    fg = FakeGraph(FOLDER, {**files, "_todo.json": json.dumps({"format": fmt, "folders": list(folders)}, indent=2) + "\n"}, raw=True)
+    init = CLOCK_JS % now + TEST_AUTH + ls_init(**{"todo.source": "onedrive", "todo.folder": FOLDER, "todo.pollMs": 60000, "todo.everSignedIn": True, "todo.list": "", "todo.view2": view, **kv})
+    ctx, page, errors = new_page(browser, phone=phone, init=init, tz="UTC")
+    fg.install(page); page.goto(APP); page.wait_for_function("__todo.S.store && __todo.S.store.ready === true && !__todo.S.firstFill")
+    page.wait_for_timeout(200)
+    return ctx, page, errors, fg
+
+
+def r3_line(fg, name, key):
+    """a file's `key:` value as written ('' = no such line)"""
+    m = re.search(rf"^{key}: (.*)$", fg.files()[name].split("\n---", 1)[0], re.M)
+    return m.group(1) if m else ""
+
+
+def r3_undo(page):
+    page.click("#undo-btn"); page.wait_for_timeout(500)
+
+
+def test_r31_rules(browser):
+    print("\n[28] R3-1 + R3-2: reminder kinds, answers in the file, rebuilds on every due change, repeats and Done")
+    F = r3_fm
+    REL = "2026-12-29 12:00 due-2@12:00"
+    files = {"one.md": F("t-one", "One off", f"due: 2026-12-31\nremind: [2026-12-27, {REL}]\nremind_text: Say this\nflavor: mint\n"),
+             "plain.md": F("t-plain", "Plain", "due: 2026-12-31\nremind: 2026-12-28 09:00\n", order=2),
+             "none.md": F("t-none", "Nothing", order=3)}
+    ctx, page, errors, fg = r3_open(browser, files, fmt=5)
+    due = lambda i, d: (page.evaluate("([i, d]) => __todo.setDue(__todo.get(i), d)", [i, d]), page.wait_for_timeout(300))
+    page.evaluate("async () => { const t = __todo.get('t-plain'); t.title = 'Plain 2'; await __todo.saveTask(t); }")
+    check("a format-5 folder isn't bumped by saving a task with only plain reminders", json.loads(fg.files()["_todo.json"])["format"] == 5)
+    puts = lambda: sum(1 for r in fg.requests if r[0] == "PUT")
+    n0 = puts(); due("t-one", "2027-01-05")
+    check("changing the due date rebuilds the relative reminder, fixed ones stay (one write, plus the bump to format 6)",
+          r3_line(fg, "one.md", "remind") == "[2026-12-27, 2027-01-03 12:00 due-2@12:00]" and r3_line(fg, "one.md", "due") == "2027-01-05" and puts() - n0 == 2, (fg.files()["one.md"], puts() - n0))
+    check("…the folder is at format 6 and _todo.json was written first", json.loads(fg.files()["_todo.json"])["format"] == 6
+          and (lambda q: q["_todo.json"] < q["one.md"])({it["name"]: it["seq"] for it in fg.live()}))
+    r3_undo(page)
+    check("…Undo brings both back, byte for byte", fg.files()["one.md"] == files["one.md"], fg.files()["one.md"])
+    n0 = puts()
+    page.evaluate("() => { const t = __todo.get('t-one'); __todo.bumpDue(t, 1); __todo.bumpDue(t, 1); }"); page.wait_for_timeout(1300)
+    check("PC arrows: quick taps rebuild from the rule and are one write", r3_line(fg, "one.md", "remind") == "[2026-12-27, 2026-12-31 12:00 due-2@12:00]" and r3_line(fg, "one.md", "due") == "2027-01-02" and puts() - n0 == 1, fg.files()["one.md"])
+    r3_undo(page)
+    check("…Undo", fg.files()["one.md"] == files["one.md"], fg.files()["one.md"])
+    due("t-one", "2026-12-26")
+    check("a rebuilt reminder that lands in the past keeps only its date (then tidied as the older one is not: Dec 24 counts today)", "2026-12-24 due-2@12:00" in r3_line(fg, "one.md", "remind"), fg.files()["one.md"])
+    r3_undo(page); due("t-one", "")
+    check("removing the due date makes it a fixed reminder at its current date", r3_line(fg, "one.md", "remind") == "[2026-12-27, 2026-12-29 12:00]" and r3_line(fg, "one.md", "due") == "", fg.files()["one.md"])
+    r3_undo(page)
+    check("…Undo brings the rule back", REL in r3_line(fg, "one.md", "remind"), fg.files()["one.md"])
+    # the editor: the list follows the Due field at once; the old date brings it back untouched
+    page.evaluate("() => __todo.openDrawer('t-one')"); page.wait_for_selector("#drawer.open")
+    vals = lambda: page.eval_on_selector_all("#rmd-list .rmd-in", "els => els.map(e => e.dataset.v)")
+    page.evaluate("d => { const f = document.querySelector('#f-due'); f.value = d; f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true })); }", "2027-01-10")
+    check("editor: the Remind list follows the Due field", vals() == ["2026-12-27", "2027-01-08 12:00 due-2@12:00"], vals())
+    page.evaluate("d => { const f = document.querySelector('#f-due'); f.value = d; f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true })); }", "2026-12-31")
+    check("…back to the old date: nothing is changed", vals() == ["2026-12-27", REL] and page.is_disabled("#d-save"), vals())
+    page.evaluate("d => { const f = document.querySelector('#f-due'); f.value = d; f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true })); }", "2027-01-10")
+    n0 = puts(); page.evaluate("() => __todo.saveDrawer()"); page.wait_for_timeout(500)
+    check("…Save writes due and remind together, once", r3_line(fg, "one.md", "remind") == "[2026-12-27, 2027-01-08 12:00 due-2@12:00]" and puts() - n0 == 1, fg.files()["one.md"])
+    page.evaluate("() => { document.querySelector('#f-rep').value; __todo.closeDrawer(true); __todo.openDrawer('t-none'); }"); page.wait_for_timeout(200)
+    check("R3-2: without a due date the repeat controls are greyed out, with the reason", page.is_disabled("#f-rep") and "needs a due date" in page.inner_text("#f-rep-need"))
+    page.fill("#f-due", "2026-12-30")
+    check("…with one they work", page.is_enabled("#f-rep") and page.is_hidden("#f-rep-need"))
+    page.evaluate("() => __todo.closeDrawer(true)")
+    # Done on a one-off
+    fg.ext_edit("one.md", files["one.md"]); page.evaluate("() => __todo.poll(true)"); page.wait_for_timeout(400)
+    page.evaluate("() => __todo.toggleDone(__todo.get('t-one'))"); page.wait_for_timeout(500)
+    check("Done on a one-off removes fixed and relative reminders; remind_text stays", r3_line(fg, "one.md", "remind") == "" and r3_line(fg, "one.md", "remind_text") == "Say this" and r3_line(fg, "one.md", "status") == "done", fg.files()["one.md"])
+    r3_undo(page)
+    check("…Undo brings them back", r3_line(fg, "one.md", "remind") == f"[2026-12-27, {REL}]" and r3_line(fg, "one.md", "status") == "open", fg.files()["one.md"])
+    page.evaluate("async () => { await __todo.toggleDone(__todo.get('t-one')); }"); page.wait_for_timeout(400)
+    page.evaluate("async () => { await __todo.toggleDone(__todo.get('t-one')); }"); page.wait_for_timeout(400)
+    check("…unchecking a done task later doesn't", r3_line(fg, "one.md", "status") == "open" and r3_line(fg, "one.md", "remind") == "", fg.files()["one.md"])
+    check("rules: never wrote without If-Match, no page errors", not fg.violations and not errors, (fg.violations[:2], errors[:3]))
+    ctx.close()
+
+    # --- repeating: Recycle and Copy, subtasks with and without their own due date ---
+    def fam(rep):
+        return {"rent.md": F("t-rent", "Rent", f"due: 2026-12-25\nremind: [2026-12-25 08:00, 2026-12-25 09:00 due+0@09:00]\nremind_text: Pay\nrepeat: {rep}\n"),
+                "check.md": F("t-check", "Write the check", "parent: t-rent\n".replace("parent: t-rent\n", "") + "due: 2026-12-23\nremind: [2026-12-22 17:00 due-1@17:00, 2026-12-26 10:00]\n").replace("order: 1\n", "parent: t-rent\norder: 1\n"),
+                "env.md": F("t-env", "Envelope", "remind: 2026-12-26 11:00\n").replace("order: 1\n", "parent: t-rent\norder: 2\n")}
+    ctx, page, errors, fg = r3_open(browser, fam("weekly"))
+    page.evaluate("() => __todo.toggleDone(__todo.get('t-rent'))"); page.wait_for_timeout(600)
+    f = {n: (r3_line(fg, n, "due"), r3_line(fg, n, "remind")) for n in ("rent.md", "check.md", "env.md")}
+    check("Recycle: the fixed reminder goes, the relative one is rebuilt", f["rent.md"] == ("2027-01-01", "2027-01-01 09:00 due+0@09:00") and r3_line(fg, "rent.md", "remind_text") == "Pay", f)
+    check("…a subtask's own due date moves by the same 7 days, its relative reminder follows, its fixed one goes", f["check.md"] == ("2026-12-30", "2026-12-29 17:00 due-1@17:00"), f)
+    check("…a subtask without a due date: its fixed reminder goes", f["env.md"] == ("", ""), f)
+    r3_undo(page)
+    check("…Undo restores it all", {n: fg.files()[n] for n in fam("weekly")} == {**fam("weekly")}, {n: fg.files()[n] for n in fam("weekly")})
+    check("Recycle: no page errors, no violations", not errors and not fg.violations, (errors[:3], fg.violations[:2]))
+    ctx.close()
+    ctx, page, errors, fg = r3_open(browser, fam("weekly, keep copies"))
+    page.evaluate("() => __todo.toggleDone(__todo.get('t-rent'))"); page.wait_for_selector("#modal [data-a=one]"); page.click("#modal [data-a=one]"); page.wait_for_timeout(900)
+    names = sorted(n for n in fg.files() if n.endswith(".md"))
+    new = {re.sub(r"-\d{8}.*", "", n): n for n in names if re.search(r"-\d{8}", n)}
+    check("Copy: the completed original keeps no reminders (remind_text stays)", r3_line(fg, "rent.md", "status") == "done" and r3_line(fg, "rent.md", "remind") == "" and r3_line(fg, "rent.md", "remind_text") == "Pay", fg.files()["rent.md"])
+    g = {k: (r3_line(fg, n, "due"), r3_line(fg, n, "remind")) for k, n in new.items()}
+    check("…the copy gets the relative one, rebuilt; the fixed one isn't copied; the subtask copies the same", g.get("rent") == ("2027-01-01", "2027-01-01 09:00 due+0@09:00")
+          and g.get("write-the-check") == ("2026-12-30", "2026-12-29 17:00 due-1@17:00") and g.get("envelope") == ("", ""), g)
+    r3_undo(page); page.wait_for_timeout(400)
+    check("…Undo: the copies go and the original is back", sorted(n for n in fg.files() if n.endswith(".md")) == ["check.md", "env.md", "rent.md"] and fg.files()["rent.md"] == fam("weekly, keep copies")["rent.md"], (sorted(fg.files()), fg.files()["rent.md"]))
+    check("Copy: no page errors, no violations", not errors and not fg.violations, (errors[:3], fg.violations[:2]))
+    ctx.close()
+
+    # --- the daily routine: dismissed on day 1, rings again on day 2; a repeat without a due date is inactive ---
+    ctx, page, errors, fg = r3_open(browser, {"pills.md": F("t-pills", "Pills", "due: 2026-12-25\nremind: 2026-12-25 09:30 due+0@09:30\nrepeat: daily\n"),
+                                              "idle.md": F("t-idle", "Idle", "remind: 2026-12-26 08:00\nrepeat: daily\n", order=2),
+                                              "two.md": F("t-two", "Two at once", "due: 2026-12-25\nremind: [2026-12-25 09:45, 2026-12-25 09:45 silent due+0@09:45]\n", order=3)})
+    page.evaluate("() => __todo.remindTick()"); page.wait_for_selector("#modal .rmd-pop-text", timeout=4000)
+    check("a repeating task's reminder pops up", page.inner_text("#modal .rmd-pop-text") == "Pills")
+    page.click("#modal [data-a=dismiss]"); page.wait_for_timeout(600)
+    check("Dismiss on a repeating task is written to the file: the date and the rule stay", r3_line(fg, "pills.md", "remind") == "2026-12-25 due+0@09:30", fg.files()["pills.md"])
+    page.wait_for_selector("#modal .rmd-pop-text", timeout=4000)
+    check("two reminders at the same minute are one popup", page.inner_text("#modal .rmd-pop-text") == "Two at once")
+    page.click("#modal [data-a='s:10m']"); page.wait_for_timeout(600)
+    check("…and Snooze moves both, keeping their kinds (the same time as each other)", re.fullmatch(r"\[(2026-12-25 10:1\d), \1 silent due\+0@09:45\]", r3_line(fg, "two.md", "remind")) is not None, r3_line(fg, "two.md", "remind"))
+    page.evaluate("() => __todo.toggleDone(__todo.get('t-pills'))"); page.wait_for_timeout(500)
+    check("checked off: rebuilt for the next day, with its time", r3_line(fg, "pills.md", "remind") == "2026-12-26 09:30 due+0@09:30", fg.files()["pills.md"])
+    page.evaluate("() => __shift(24 * 3600000)"); page.evaluate("() => __todo.remindTick()"); page.wait_for_timeout(500)
+    seen = []
+    for _ in range(4):
+        if not page.locator("#modal .rmd-pop-text").count(): break
+        seen.append(page.inner_text("#modal .rmd-pop-text")); page.click("#modal .rmd-pop-x"); page.wait_for_timeout(300)
+    check("…and it rings again on day 2", "Pills" in seen, seen)
+    page.evaluate("() => __todo.toggleDone(__todo.get('t-idle'))"); page.wait_for_timeout(500)
+    check("repeat: without a due date is inactive: it checks off like a normal task and keeps the phrase", r3_line(fg, "idle.md", "status") == "done" and r3_line(fg, "idle.md", "repeat") == "daily" and r3_line(fg, "idle.md", "due") == "", fg.files()["idle.md"])
+    check("daily routine: no page errors, no violations", not errors and not fg.violations, (errors[:3], fg.violations[:2]))
+    ctx.close()
+
+    # --- tools/check_tasks.py knows the grammar ---
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d); (d / "README.md").write_bytes((ROOT / "docs" / "task-folder-README.md").read_bytes())
+        put = lambda n, i, extra: (d / n).write_text(F(f"t-20261225-{i}", n, extra), encoding="utf-8", newline="\n")
+        cfg = lambda n: (d / "_todo.json").write_text(json.dumps({"format": n, "folders": []}), encoding="utf-8")
+        put("ok.md", "aaa1", "due: 2030-12-31\nremind: [2030-12-27, 2030-12-28 17:00 silent, 2030-12-29 12:00 due-2@12:00, 2030-12-31 due+0@08:00]\n"); cfg(6)
+        run = lambda: subprocess.run([sys.executable, str(ROOT / "tools" / "check_tasks.py"), "--folder", str(d)], capture_output=True, text=True, encoding="utf-8")
+        r = run(); check("check_tasks.py: every kind of reminder is fine in a format-6 folder", r.returncode == 0, r.stdout + r.stderr)
+        cfg(5); r = run(); check("…in a format-5 folder: WARN", r.returncode == 1 and "still says format 5" in r.stdout, r.stdout)
+        cfg(6)
+        put("stale.md", "aaa2", "due: 2030-12-31\nremind: 2030-12-20 12:00 due-2@12:00\n"); put("nodue.md", "aaa3", "remind: 2030-12-20 12:00 due-2@12:00\n")
+        put("snz.md", "aaa4", "due: 2030-12-31\nremind: 2030-12-29 12:10 due-2@12:00\n"); put("bad.md", "aaa5", "remind: 2030-12-20 25:00\n")
+        out = run().stdout
+        part = lambda n: out.split(n + "\n", 1)[-1].split("\n\n")[0].split(".md\n")[0]
+        check("…a relative one earlier than its rule: WARN; without a due date: WARN; snoozed: info; not the grammar: ERROR",
+              "WARN" in part("stale.md") and "WARN" in part("nodue.md") and "info" in part("snz.md") and "WARN" not in part("snz.md") and "ERROR" in part("bad.md"), out)
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -3851,12 +3991,13 @@ def main():
         browser = launch()
         tests = [("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:
                     fn(browser)
                 except Exception as e:  # keep going; report the crash as a failure
+                    traceback.print_exc()
                     check(f"{name}: crashed", False, repr(e))
                 if not browser.is_connected():  # the browser itself died (e.g. a Chromium CHECK): start a fresh one for the next group
                     print(f"  (browser crashed in group {name}; relaunching for the remaining groups)")
