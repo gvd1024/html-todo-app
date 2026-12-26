@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`), HTA Alarms (`android/`), HTA Alarms for Windows (new) |
 | **Baseline** | v0.2.0-dev, build 2026-12-22c, data format 5 |
 | **Theme** | Due date = deadline, remind date = when to start; finishing a task in one tap, everywhere; reminders on the PC |
-| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26a), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
+| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26b), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
 | **Last updated** | 2026-12-26 |
 
 ## Ground rules
@@ -103,7 +103,8 @@ Details filled in while building **(choices)**:
 - "Lands in the past" includes this very minute.
 - If a folder at format 5 holds an unreadable entry (⚠), saving that task doesn't move the folder to 6; only a readable new kind does.
 - In the editor, the Remind list follows the Due field while you type. Setting the old date back brings the old values back untouched.
-- HTA Alarms also raises `_todo.json` to 6 before it writes a date-only entry (R3-6), as the contract asks of every client.
+- **Only HTA raises `_todo.json` to 6.** HTA Alarms never does; in a format 5 folder it follows the format 5 rules (R3-6), since Geoff installs it before the new HTA is released (his brief, 2026-12-26).
+- **Every save in HTA now changes only the lines whose value changed** (`taskText`). Before, Done and Save rewrote the whole header: keys were reordered, comments and quotes lost, and the file differed from the one HTA Alarms' Done leaves. The result is read back and compared; if it doesn't match, the file is written the old way. Undo gives the exact previous file back.
 
 ---
 
@@ -307,7 +308,8 @@ Details filled in while building **(choices)**:
 - **Opening HTA for a repeating task:** a link `#task=<id>` that only opens the task. Android is asked for an installed app first, else the browser. HTA's address is a setting. A check follows a minute later.
 - **A folder without a readable `_todo.json`** is never written to.
 - If a reminder was answered elsewhere right before a new round, the popup can flash and close.
-- **Rollout warning:** as R3-1 decides, the first Dismiss that leaves a date raises the folder to format 6. In the time between the new APK and the merge of HTA, that makes the live HTA (format 5) open the folder read-only. So merge HTA right after the APK, and test the APK on a copy folder only.
+- **In a format 5 folder** (today's HTA next to the new HTA Alarms) the format 5 rules count, and the folder is never raised: Dismiss takes the reminder out of the file; on a repeating task Dismiss and Snooze stay on the device, because today's HTA moves those reminders itself at check-off. The new rules start once HTA has raised the folder to 6.
+- **Samsung line:** now says that HTA Alarms missing from the + list means it's already Unrestricted (approved 2026-12-21).
 
 **R2-23 impact:** none beyond R3-1 and R3-2 (same writes, with `If-Match`).
 
@@ -454,6 +456,7 @@ None. The **(default)** lines stand unless Geoff objects.
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-26 | R3-1, R3-6 | HTA Alarms must work with both format 5 and format 6 folders (Geoff) | So only HTA raises a folder's format |
 | 2026-12-26 | R3-1 to R3-11 | Built on the branch; small details chosen by Claude are marked **(choices)** in each section | Geoff hasn't reviewed the choices yet |
 | 2026-12-25 | R3-1 to R3-11 | **Approved for build, on a branch.** No merge or release until Geoff has tested | Building can start now, in a separate cloud session |
 | 2026-12-25 | R3-2 | Option A: subtask due dates move with the repeating parent by the same number of days | |
@@ -470,6 +473,7 @@ None. The **(default)** lines stand unless Geoff objects.
 | 2026-12-25 | R3-8 | R2-39 option A, along with the HTA Alarms work | |
 
 ## Change history of this spec
+- 2026-12-26 — v4: HTA Alarms follows format 5 rules in a format 5 folder; HTA's saves change only the lines they need.
 - 2026-12-26 — v3: all items built on the branch; each section has a **Built** note, with the choices made while building marked **(choices)**.
 - 2026-12-25 — v2: R3-1 to R3-11 approved for build on a branch; R3-2 subtasks decided (A); step 13 test moved to before the release.
 - 2026-12-25 — v1: written from the discussion of 2026-12-25 and the HTA Feedback files.

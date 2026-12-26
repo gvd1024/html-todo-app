@@ -1858,7 +1858,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 3. **Automatic handoff to HTA Alarms:** stays off by default (Settings switch; 📲 in the editor by hand).
 4. **HTA's popup on the phone** stays, next to HTA Alarms (a backup if HTA Alarms is asleep).
 5. **"Snooze until…"** (a time) vs **"Reschedule…"** (date and time) in HTA Alarms: kept.
-6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; build it the next time HTA Alarms changes for another reason.
+6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; **built** on the round 3 branch (2026-12-26).
 
 **Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). Geoff updated both devices, pointed HTA Alarms at `HTML-ToDo-App` and added his first real reminder (the folder is now format 5). The guidance README was recopied into the task folder with his OK (`check_tasks.py`: 0 errors, 0 warnings). Merged branches and the review worktree deleted.
 
