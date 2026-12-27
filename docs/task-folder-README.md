@@ -11,6 +11,7 @@ read-only. Follow these rules exactly. When you're unsure, ask Geoff instead of 
 1. **Always put the title in single quotes.** A `:` or `#` in an unquoted title breaks the whole file.
    Double any `'` inside it: `title: 'Geoff''s birthday: buy cake'`.
 2. **Marking a task done means two lines:** `status: done` **and** `completed: YYYY-MM-DD` (today).
+   Also delete the task's `remind:` line if it has one (`remind_text` stays).
    Reopening it means `status: open` **and** deleting the `completed:` line.
 3. **Don't mark a task with a `repeat:` line done.** Let Geoff tick it in the app (it moves the date forward or makes the next copy).
 4. **Only the keys listed below, in that order, with those exact values.** No `tags`, `priority`, `notes`, `created`,
@@ -62,10 +63,10 @@ Keys, **in this order**. Leave out any optional key you don't need (don't write 
 | `collections` | no | The task's **tags**: a list of plain words, e.g. `[1, errands]`. **No `#`** (in YAML a `#` starts a comment, so the tag is lost). Number tags (`1`, `2`, `10`) order the day when Geoff sorts *By tags* (numbers first, then words). |
 | `parent` | no | The `id` of the parent task, which makes this a **subtask**. The parent must be in the **same folder**. |
 | `order` | yes for new tasks | A number; position among its siblings (same folder, same parent). New task: one more than the highest sibling. Decimals are fine (`3.5` to slot between 3 and 4). |
-| `due` | no | `YYYY-MM-DD`, a real date. No times, no words. |
-| `remind` | no | When the phone (HTA Alarms) and the app remind Geoff: `YYYY-MM-DD HH:MM`, a real date, 24-hour local time, e.g. `2026-12-20 09:00`. Several: one sorted list on the same line, e.g. `[2026-12-20 09:00, 2026-12-20 17:00]`. See "Reminders" below. |
+| `due` | no | The deadline: `YYYY-MM-DD`, a real date. No times, no words. Changing it may mean changing `remind` too ("Reminders" 5). |
+| `remind` | no | When to start or be reminded (independent of `due`, the deadline): a date `2026-12-20` (only shows in the lists), or a date and 24-hour local time `2026-12-20 09:00` (HTA and HTA Alarms ring). Several: one sorted list on the same line, e.g. `[2026-12-18, 2026-12-20 17:00]`. See "Reminders" below. |
 | `remind_text` | no | What the reminder says, in single quotes. Leave it out to have the title used. Only with a `remind`. |
-| `repeat` | no | Only with a `due`. One of the phrases below. |
+| `repeat` | no | Works only with a `due`. One of the phrases below. |
 | `series` | no | Set by the app on recurring "keep copies" tasks. Don't add or change it. |
 | `completed` | when done | `YYYY-MM-DD`. Present exactly when `status: done` (rule 2). |
 | `demoted_into` | no | Set by the app. Don't add or change it. |
@@ -108,18 +109,26 @@ app with ⋯ → *Rename file to match title*; don't rename files yourself).
 **Delete:** rule 7.
 
 **Reminders** (only when Geoff asks for one)
-1. **Check `_todo.json` first (read it, don't edit it).** If it says `"format": 4`, **don't add reminders**: ask Geoff
-   to add the first one in the app. The app switches the folder to format 5 when it saves its first reminder; a
-   reminder written by hand before that won't ring on older app builds.
+1. **Check `_todo.json` first (read it, don't edit it).** `"format": 4` → **don't add reminders**. `"format": 5` → only
+   add plain ones with a time (`2026-12-24 09:00`). `"format": 6` → every kind below is fine. If the folder isn't there
+   yet, ask Geoff to add the first reminder of that kind in the app, which moves the folder to the next format.
 2. **Edit only the `remind` line** (and `remind_text` if asked). Every other line, the key order, quotes, comments, the
    body and the line endings stay exactly as they are. A new `remind` line goes right after `due` (no `due`: right
    after `order`).
-3. **Value:** `remind: 2026-12-24 09:00`, a real date and a 24-hour local time with two-digit hours and minutes. For
-   several: `remind: [2026-12-24 09:00, 2026-12-24 17:00]`, sorted, no duplicates, all on that one line.
+3. **One reminder** is one of these (two-digit hours and minutes, 24-hour local time):
+   - `2026-12-24`: a date only. It shows in the lists and never rings.
+   - `2026-12-24 09:00`: rings and is spoken. `2026-12-24 09:00 silent`: the popup without the voice.
+   - `2026-12-22 09:00 due-2@09:00`: **relative**, here 2 days before the due date at 09:00. First the actual date and
+     time (work it out from `due`), then the rule. `due+0@09:00` = on the due date; `due-2` without `@` = a date only.
+     Only on a task with a `due`.
+   Several: `remind: [2026-12-20, 2026-12-24 17:00]`, sorted, no duplicates, all on that one line.
 4. **Remove a reminder** by taking it out of the list; **remove the last one** by deleting the `remind` line (and
    `remind_text`). Never leave `remind:` empty.
-5. **Repeating tasks** (a `repeat:` line): the app moves the reminders along with the due date when Geoff ticks the
-   task. Don't move them yourself when a date rolls forward.
+5. **If you change `due`** on a task with relative reminders, work out their first part again from the rule, in the same
+   edit (a time that is already past: leave the time out, keep the rule). If you remove `due`, drop the rule and keep
+   the date and time. Other reminders never move.
+   **Repeating tasks** (a `repeat:` line): give them relative reminders, because the others are removed when Geoff ticks
+   the task. Don't move anything yourself when a date rolls forward; the app does it.
 6. Only `open` and `active` tasks ring. The phone checks for changes every 15 minutes, so a reminder set less than 15
    minutes ahead may ring a little late.
 
@@ -128,7 +137,7 @@ app with ⋯ → *Rename file to match title*; don't rename files yourself).
 - [ ] Every title you wrote is in single quotes.
 - [ ] Every `status: done` has a `completed:` date, and no open task has one.
 - [ ] Keys are in the order of the table; no new keys; dates are real `YYYY-MM-DD`.
-- [ ] Every `remind` value is a real `YYYY-MM-DD HH:MM`; several are one sorted list on the line.
+- [ ] Every reminder is one of the forms under "Reminders"; several are one sorted list on the line; relative ones match the `due`.
 - [ ] Subtasks are in the same folder as their parent.
 - [ ] You left nothing in this folder that isn't a task file.
 

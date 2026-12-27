@@ -12,6 +12,56 @@ permissions:
   contents: read
 
 jobs:
+  # `core`'s tests on Android itself. The build machine's Java has another regex engine than a phone, so tests that pass
+  # there can still fail on every phone (2026-12-26: Done, Dismiss and Snooze). No secrets here.
+  on-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK, emulator and virtual phone
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          bin=$(dirname "$(ls -d "$sdk"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)")
+          yes | "$bin/sdkmanager" --licenses > /dev/null || true
+          "$bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | "$bin/avdmanager" create avd -n phone -k "system-images;android-35;google_apis;x86_64" --device pixel_6
+          sudo chmod 666 /dev/kvm
+      - name: Start it
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          for n in $(seq 1 100); do
+            kill -0 $pid || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            [ "$(timeout 10 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '[:space:]')" = 1 ] && { echo "started"; exit 0; }
+            sleep 3
+          done
+          tail -30 "$RUNNER_TEMP/emulator.log"; exit 1
+      - name: Tests on Android
+        run: ./gradlew --no-daemon connectedDebugAndroidTest
+      - name: Which tests ran
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = bad = 0
+          for f in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
+              for t in E.parse(f).iter('testcase'):
+                  x = t.find('failure'); n += 1; bad += x is not None
+                  print('FAIL' if x is not None else 'ok  ', t.get('classname').split('.')[-1], t.get('name'), '' if x is None else (x.text or x.get('message') or '')[:400])
+          print(f'On Android: {n} tests, {bad} failed')
+          raise SystemExit(n == 0)
+          PY
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40

@@ -5,8 +5,8 @@
 | **App** | HTML-ToDo-App (`app/index.html`), HTA Alarms (`android/`), HTA Alarms for Windows (new) |
 | **Baseline** | v0.2.0-dev, build 2026-12-22c, data format 5 |
 | **Theme** | Due date = deadline, remind date = when to start; finishing a task in one tap, everywhere; reminders on the PC |
-| **Spec status** | **R3-1 to R3-11 are approved for build, on a branch** (Geoff, 2026-12-25). **No merge or release until Geoff has tested.** Nothing is built yet. |
-| **Last updated** | 2026-12-25 |
+| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26c), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
+| **Last updated** | 2026-12-26 |
 
 ## Ground rules
 Same as rounds 1 and 2:
@@ -19,17 +19,17 @@ Same as rounds 1 and 2:
 
 | # | Item | Status | In short |
 |---|---|---|---|
-| R3-1 | Reminder model and data format 6 | **Approved for build** | Date-only, spoken, silent; fixed or relative to the due date; any number |
-| R3-2 | Repeats, Done and reminders | **Approved for build** | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
-| R3-3 | Setting reminders in the editor | **Approved for build** | One picker: date, optional time, spoken/silent, or days before/after due |
-| R3-4 | Dates in the list and Today view | **Approved for build** | One main date per task; old remind dates tidied up; one row per task |
-| R3-5 | Status button, and one Done everywhere | **Approved for build** | Tap = done, save, close; hold = Active; same in the list |
-| R3-6 | HTA Alarms (Android) | **Approved for build** | Done, Mute, silent popups, popup waits until answered |
-| R3-7 | HTA Alarms for Windows | **Approved for build** | New app on the same Kotlin `core`; starts at sign-in |
-| R3-8 | Survive a renamed task folder (R2-39, option A) | **Approved for build** | Remember the folder by its id, in HTA and HTA Alarms |
-| R3-9 | Collapsible fields in the editor | **Approved for build** | Collapsed by default, with a one-line summary |
-| R3-10 | Small editor fixes | **Approved for build** | Larger notes font, checkbox alignment, toolbar toggles off |
-| R3-11 | Bug: gestures stop working until a restart | **Approved for build** (cause not confirmed) | Reproduce, self-reset, log |
+| R3-1 | Reminder model and data format 6 | **Built** (branch) | Date-only, spoken, silent; fixed or relative to the due date; any number |
+| R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
+| R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
+| R3-4 | Dates in the list and Today view | **Built** (branch) | One main date per task; old remind dates tidied up; one row per task |
+| R3-5 | Status button, and one Done everywhere | **Built** (branch) | Tap = done, save, close; hold = Active; same in the list |
+| R3-6 | HTA Alarms (Android) | **Built** (branch) | Done, Mute, silent popups, popup waits until answered |
+| R3-7 | HTA Alarms for Windows | **Built** (branch) | New app on the same Kotlin `core`; starts at sign-in |
+| R3-8 | Survive a renamed task folder (R2-39, option A) | **Built** (branch) | Remember the folder by its id, in HTA and HTA Alarms |
+| R3-9 | Collapsible fields in the editor | **Built** (branch) | Collapsed by default, with a one-line summary |
+| R3-10 | Small editor fixes | **Built** (branch) | Larger notes font, checkbox alignment, toolbar toggles off |
+| R3-11 | Bug: gestures stop working until a restart | **Built** (branch) | Reproduce, self-reset, log |
 
 ---
 
@@ -95,6 +95,17 @@ Grammar of one entry: `YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]`
 - Changing the due date by every route (editor, date popup, swipe, PC arrows, repeat roll, Undo) rebuilds relative reminders in the same single write.
 - A format-5 folder isn't bumped by saving a task with only plain reminders.
 
+**Built (2026-12-26, branch).** Pure functions `rmParse`, `rmFormat`, `remindAnswer`, `remindMoveDate`, `remindDue`, `remindDone`, `remindCount`, `remindTidy`, `donePatch` in HTA; `Remind` and `Frontmatter` in Kotlin `core`. Eight new fixture files (24 in all) with answers, rebuilds and Done; both sides give the same bytes.
+
+Details filled in while building **(choices)**:
+- N in a rule is 1 to 3 digits (0 to 999 days). `due-0` is read as `due+0`.
+- `silent` on a date without a time and without a rule fits the grammar and means nothing.
+- "Lands in the past" includes this very minute.
+- If a folder at format 5 holds an unreadable entry (⚠), saving that task doesn't move the folder to 6; only a readable new kind does.
+- In the editor, the Remind list follows the Due field while you type. Setting the old date back brings the old values back untouched.
+- **Only HTA raises `_todo.json` to 6.** HTA Alarms never does; in a format 5 folder it follows the format 5 rules (R3-6), since Geoff installs it before the new HTA is released (his brief, 2026-12-26).
+- **Every save in HTA now changes only the lines whose value changed** (`taskText`). Before, Done and Save rewrote the whole header: keys were reordered, comments and quotes lost, and the file differed from the one HTA Alarms' Done leaves. The result is read back and compared; if it doesn't match, the file is written the old way. Undo gives the exact previous file back.
+
 ---
 
 ## R3-2 — Repeats, Done and reminders
@@ -125,6 +136,8 @@ Background: today, when the parent rolls forward, subtasks' reminders move with 
 
 **Acceptance:** each table cell tested, with Undo; subtasks with and without their own due date, in Recycle and Copy; the daily-routine test: a relative reminder dismissed on day 1 rings again on day 2.
 
+**Built (2026-12-26, branch).** `toggleDone`, `recycleTask`, `copyTask`, `rollDates`. Unreadable entries (⚠) survive Done; only a person removes them.
+
 ---
 
 ## R3-3 — Setting reminders in the editor
@@ -138,6 +151,15 @@ Background: today, when the parent rolls forward, subtasks' reminders move with 
 - Quick picks stay.
 
 **Acceptance:** every combination can be set, changed and removed by touch, mouse and keyboard; Cancel changes nothing; an untouched value is written back byte for byte.
+
+**Built (2026-12-26, branch).** `pickReminder` (the editor) and `pickWhen` (the popup's Reschedule) share one picker, `rpkOpen`.
+
+Details filled in while building **(choices)**:
+- The date step has "On a date / Relative to due" on top and three ways on: Cancel, **No time**, **Set a time**. "No time" is also on the time step.
+- Relative: a number with − and +, and Before / On the due date / After. Typing a number means "before" unless After is on.
+- The quick pick "On the due date 9:00 AM" makes a relative reminder on every task; the other quick picks make fixed ones.
+- OK without changing anything keeps the value as it is, also for a snoozed one.
+- A relative reminder whose time differs from its rule (dismissed, snoozed) says both: "Tue, Dec 29, 12:10 PM · 2 days before due at 12:00 PM".
 
 ---
 
@@ -196,6 +218,18 @@ The main date decides what the phone shows, the Date sort, the Today view sectio
 
 **Acceptance:** every table row is a test, on phone and PC; no task id appears twice in any view, including with conflict copies, several reminders, filters and search; the clock passing midnight redraws the list and writes nothing.
 
+**Built (2026-12-26, branch).** Pure functions `remindCount`, `mainDate`, `remindTidy`, `remindMoveDate`; one write path for every date change in the list (`setDate`). Test group `r34`: every table row on phone and PC.
+
+Details filled in while building **(choices)**:
+- **The bell next to the title is gone:** the date itself now carries the 🔔. To answer a reminder you closed with ✕, tap the date; a reminder whose time has passed has **Answer…** next to it.
+- **The date popup** lists every reminder, "+ Remind date" and the due date. Pick one, then the same choices as before (↑ ● ↓, Tomorrow, …) change it. It opens on the date you tapped. ⋯ has "Change due date…" and "Change remind date…".
+- **Several reminders on the shown day** all move together with a swipe, drag or arrow; the popup moves one.
+- **Moving a timed reminder to today when its time has passed** keeps only the date, so nothing rings late.
+- **An undated row** shows a grey bell instead of a grey calendar, since its date sets a remind date.
+- The Undo message also names the task: "Due date → Dec 26 · “Fix gate”".
+- **Conflict copies:** the file with the shorter name is the one shown. Search finds the row by either copy's text. Subtasks stay under the kept copy.
+- A `due` that isn't a real date still shows ⚠; on the phone only when the task has no remind date.
+
 ---
 
 ## R3-5 — Status button, and one Done everywhere
@@ -225,6 +259,18 @@ List, status button, HTA's popup, HTA Alarms on phone and PC: repeating tasks ro
 
 **Acceptance:** Done from each place gives the same file for the same task (one-off, Recycle, Copy, with open subtasks); unsaved edits aren't lost; long titles and large text sizes don't break the bar.
 
+**Built (2026-12-26, branch).** `fillStatus`, `statusTap`, `statusToggleActive`, `onHold`, `toggleActive`; `toggleDone` is the one Done for the list, the button and HTA's popup, and reports whether it was done. Test group `r35` compares the files Done leaves behind from all three, for a one-off, Recycle, Copy and open subtasks.
+
+Details filled in while building **(choices)**:
+- A small grey hint in the bar says "Tap = done · hold = active".
+- Active set by holding in the **list** is saved at once (one line changes) and has Undo; in the **editor** it waits for Save, as the spec says.
+- Reopening a done or archived task from the editor saves at once, like the list's checkbox.
+- A new task without a title: the button asks for the title first.
+- HTA's popup: Done is the blue button, "Pick…" is now called "Snooze until…". Cancelling the "Check only this / Check all" question brings the popup back.
+- If saving a repeating Done fails halfway, what wasn't saved goes back to how it was on screen.
+- **Bullets** don't take taps today, so Active for them is in the editor only.
+- **On the PC the editor panel now scrolls** when its unfolded fields are taller than the window. Before, the footer (⋯, Delete) could sit under the pinned bar, out of reach.
+
 ---
 
 ## R3-6 — HTA Alarms (Android)
@@ -253,6 +299,21 @@ List, status button, HTA's popup, HTA Alarms on phone and PC: repeating tasks ro
 
 **Acceptance:** `core` tests for the grammar, `donePatch` and the ring schedule; on Geoff's phone: locked, in use, silent, muted, unanswered for over an hour, answered on the PC meanwhile.
 
+**Built (2026-12-26, branch).** `core`: `Planner`, `Waiting` (the voice schedule), `WriteBack` (`edit`, `done`), `Config`; app: `RingService`, `RingActivity`, `Actions`, `Notify`, `Checker`. The APK builds in GitHub Actions. **Not tried on a phone yet.** Choices made while building **(choices)**:
+- **Voice:** 3 minutes at 0, 10, 20, 30, 40 and 50 minutes, then silent waiting. Two reminders of one task at the same minute are one popup.
+- **Mute:** the volume buttons mute only while the popup is on the screen. Done mutes too.
+- **Offline:** Dismiss and Snooze are kept on this phone only, and it says so. Done says "Not marked done" and the popup stays.
+- **Done from the notification** opens the popup screen first.
+- **Silent popups:** a normal notification for about 45 seconds, then the quiet permanent one.
+- **Opening HTA for a repeating task:** a link `#task=<id>` that only opens the task. Android is asked for an installed app first, else the browser. HTA's address is a setting. A check follows a minute later.
+- **A folder without a readable `_todo.json`** is never written to.
+- If a reminder was answered elsewhere right before a new round, the popup can flash and close.
+- **In a format 5 folder** (today's HTA next to the new HTA Alarms) the format 5 rules count, and the folder is never raised: Dismiss takes the reminder out of the file; on a repeating task Dismiss and Snooze stay on the device, because today's HTA moves those reminders itself at check-off. The new rules start once HTA has raised the folder to 6.
+- **Fixed after Geoff's first phone test (2026-12-26):** Done, Dismiss and Snooze couldn't write on any phone, because the search for `_todo.json`'s format used `\G`, which never matches on Android. Fixed, and `core`'s tests now also run on an Android emulator in Actions.
+- **Samsung line:** now says that HTA Alarms missing from the + list means it's already Unrestricted (approved 2026-12-21).
+
+**R2-23 impact:** none beyond R3-1 and R3-2 (same writes, with `If-Match`).
+
 ---
 
 ## R3-7 — HTA Alarms for Windows
@@ -280,10 +341,30 @@ List, status button, HTA's popup, HTA Alarms on phone and PC: repeating tasks ro
 
 **Acceptance:** `core` tests plus tests of the folder reader and writer on a temporary folder; on the home PC: HTA closed, start at sign-in, sleep and wake, two reminders at once, an answer on the phone closing the PC popup.
 
+**Built (2026-12-26, branch).** `windows/` (Kotlin, Swing) on `android/core`: `FolderStore` (reads and writes the folder), `Engine` (everything without a window), `Ui`, `Voice`, `Windows`, `Main`. GitHub Actions makes a zip with its own Java runtime. **Not tried on Geoff's PC yet.** Choices made while building **(choices)**:
+- **The popup never takes the keyboard** when it appears, so typing can't press a button. Its ✕ hides it until the next round or a click on the tray icon; the reminder stays unanswered.
+- **Mute** is a button only (no volume keys on the PC).
+- **Voice:** Windows' own (System.Speech, through PowerShell). The text is passed as data, never as a command.
+- **Its own files** (settings, what already rang, a small log) are in `%LOCALAPPDATA%\HTA Alarms`, never in the task folder. The temporary file is there too; only when the task folder is on another drive is it made next to the task, with a name HTA ignores.
+- **If a file can't be written,** Dismiss and Snooze count on this PC only and it says so; Done says "Not marked done".
+- **Files that aren't UTF-8** are skipped and never written.
+- **Opening a task in HTA:** a web address goes to Windows. For an HTA opened from disk (`file:///…`) Chrome or Edge is started directly, because Windows drops the part of the link that names the task.
+- **A second start** shows the window of the one already running.
+
+**R2-23 impact:** none (same writes; a local folder).
+
 ---
 
 ## R3-8 — Survive a renamed task folder (R2-39, option A)
 The full text, options and acceptance criteria are in `round-2-spec.md`, R2-39. Decided 2026-12-25: **option A** for HTA and HTA Alarms (Android), built along with R3-6. The folder picker (C) stays for later. HTA Alarms for Windows uses a local path: if the folder is gone it says so and never creates one.
+
+**HTA part built (2026-12-26, branch); the HTA Alarms part comes with R3-6.** `GraphStore` keeps `_rootId`; every call after the first goes to `items/{id}…`. `todo.folderId` holds `{user, folder, id}` and only counts for that account and that folder name. This one lives in the OneDrive connector on purpose (rule 13): a local folder's handle already survives a rename, and the demo has no folder. Test group `r38`; the fake OneDrive records any create by path as a violation.
+
+**(choices)**
+- A rename or move is noticed at the start, by the change feed, or after a "not found"; without a change feed (work OneDrive) within 5 minutes. The note stays 9 seconds and is in Diagnostics.
+- Deleted folder: the list stays on screen, saving is refused with the message, and nothing is created. Another folder with the same name is used only after "Use the other folder".
+- The device copy, unsaved-edit drafts and "already shown" reminders move from the folder's name to its id once. The first start lists the folder again but downloads nothing it already has.
+- Typing another folder name in Settings looks that one up by name, as before.
 
 ---
 
@@ -298,6 +379,14 @@ The full text, options and acceptance criteria are in `round-2-spec.md`, R2-39. 
 
 **Acceptance:** collapsing never loses an edit or marks the task as changed; a field with an error can always be reached.
 
+**Built (2026-12-26, branch).** `setFieldsOpen`, `sumRender` (the summary, from what's in the fields right now, saved or not), class `fld-min` on the drawer. Test group `r39`.
+
+**(choices)**
+- The status bar (R3-5) and the attached reminders popup aren't fields, so they always show. A new task's summary shows its folder, a subtask's its parent.
+- Values the app can't read show ⚠ in the summary too.
+- An empty summary says "Dates, repeat, folder, tags".
+- The fields stay as you left them while you save; they fold again the next time the editor opens.
+
 ---
 
 ## R3-10 — Small editor fixes
@@ -305,6 +394,13 @@ From the "Edit task screen" feedback:
 - **Larger default font** in the notes box. Default: the same size as the list's titles; today 14 px × text size **(default)**.
 - **Checkboxes sit a little higher than their text.** Fix the alignment at every text size.
 - **Tapping the checklist or bullet button on a line that already has it** turns the line back into plain text.
+
+**Built (2026-12-26, branch).** Checked at text sizes 85 % to 175 %, phone and PC: the box is within 1 px of its text's middle. `plainLine`. Test group `r39`.
+
+**(choices)**
+- The checkbox now grows with the text size (it was always 18 px).
+- Turning a nested line into plain text takes it out of its list completely, and lines nested under it become top-level lines of their own; otherwise Markdown would glue them onto its text.
+- A checklist line and a bullet are still two kinds: the bullet button on a checklist line works as before.
 
 ---
 
@@ -320,6 +416,12 @@ From the "Edit task screen" feedback:
 4. Write each reset to the Diagnostics log, so a remaining cause can be found.
 
 **Acceptance:** the tests from step 1 fail before the fix and pass after; no gesture survives a redraw, a switch to another app or a screen lock.
+
+**Built (2026-12-26, branch). Cause confirmed:** a touch belongs to the element it started on. When that row was removed or redrawn during a drag, the lift-off went to the old element and never reached the list, so `S.dragging` stayed on and froze the list. The test `r311` reproduced it before the fix (list no longer redraws) and passes after.
+
+- `followTouch` listens on the touched element itself. This differs from step 2 above: the *document* doesn't get touch events of a removed element either. Mouse and pointer gestures (date and tags, the checkbox hold, the Undo swipe) end on the document as planned.
+- `gestureReset` runs on every new press and when the app leaves or comes back. It changes nothing in the data and logs "gesture reset (…)" to Diagnostics.
+- Also fixed on the way: a row that disappears during a long press no longer opens the task that moved up under the finger, and the Undo bar can't stay off to the side when it's replaced mid-swipe.
 
 ---
 
@@ -355,6 +457,8 @@ None. The **(default)** lines stand unless Geoff objects.
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2026-12-26 | R3-1, R3-6 | HTA Alarms must work with both format 5 and format 6 folders (Geoff) | So only HTA raises a folder's format |
+| 2026-12-26 | R3-1 to R3-11 | Built on the branch; small details chosen by Claude are marked **(choices)** in each section | Geoff hasn't reviewed the choices yet |
 | 2026-12-25 | R3-1 to R3-11 | **Approved for build, on a branch.** No merge or release until Geoff has tested | Building can start now, in a separate cloud session |
 | 2026-12-25 | R3-2 | Option A: subtask due dates move with the repeating parent by the same number of days | |
 | 2026-12-25 | Build order | The R2-22 step 13 test happens before the release instead of before step 2 | |
@@ -370,5 +474,7 @@ None. The **(default)** lines stand unless Geoff objects.
 | 2026-12-25 | R3-8 | R2-39 option A, along with the HTA Alarms work | |
 
 ## Change history of this spec
+- 2026-12-26 — v4: HTA Alarms follows format 5 rules in a format 5 folder; HTA's saves change only the lines they need.
+- 2026-12-26 — v3: all items built on the branch; each section has a **Built** note, with the choices made while building marked **(choices)**.
 - 2026-12-25 — v2: R3-1 to R3-11 approved for build on a branch; R3-2 subtasks decided (A); step 13 test moved to before the release.
 - 2026-12-25 — v1: written from the discussion of 2026-12-25 and the HTA Feedback files.

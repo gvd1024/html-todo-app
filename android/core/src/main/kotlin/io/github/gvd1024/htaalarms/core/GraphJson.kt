@@ -16,6 +16,13 @@ object GraphJson {
         cTag = o.optString("cTag", "").ifEmpty { o.optString("eTag", "") },
     )
 
+    /** The task folder itself, looked up by its id (R3-8): its path from the top of OneDrive now, or null when it was deleted. */
+    fun rootPath(o: JSONObject): String? {
+        if (o.has("deleted") || !o.has("folder")) return null
+        val parent = java.net.URLDecoder.decode((o.optJSONObject("parentReference")?.optString("path", "") ?: "").replace("+", "%2B"), "UTF-8")
+        return (parent.substringAfter("root:", "").trim('/') + "/" + o.getString("name")).trim('/')
+    }
+
     fun deltaPage(json: String): DeltaPage {
         val o = JSONObject(json)
         val arr = o.optJSONArray("value")

@@ -10,6 +10,10 @@ Installed into a Playwright page with `FakeGraph.install(page)`. It is deliberat
 - R2-5: PATCH moves a file (parentReference.id, name; If-Match → 412, a taken name → 409) or renames a folder; like real
   Graph, a folder's files are NOT sent again by delta after the folder is renamed. POST …/children creates a folder
   (409 with conflictBehavior=fail). A folder deleted elsewhere is tombstoned alone (its files vanish without entries).
+- R3-8: the task folder can be renamed, moved, deleted and re-created (new id) elsewhere: ext_rename_root,
+  ext_delete_root, ext_new_root. Everything is reachable as items/{id}…, items/{id}:/path and items/{id}:/path:/children|content.
+  A create by drive path (root:/<folder>/…:/content) is a violation, and with a wrong folder name it makes a stray folder
+  like real Graph does (self.stray). Any other use of the folder's path than finding it by name is recorded in self.by_path_calls.
 Test-only endpoints under https://graph.microsoft.com/v1.0/__test/ simulate edits from another device.
 """
 import datetime
@@ -107,6 +111,12 @@ class FakeGraph:
         self.urls = []           # full request URLs (with query), for checks on how the app asked
         self.expire_before = 0   # delta tokens below this return 410 (simulates an expired change feed)
         self.who = "Test User"   # lastModifiedBy for writes made by the app
+        self.root_gone = False    # R3-8: the task folder was deleted
+        self.root_seq = 0         # when it was last renamed or moved
+        self.root_name = None     # its drive path when another folder has taken over self.folder's name
+        self.stray = []           # files created by path outside the task folder
+        self.by_path_calls = []
+        self.no_delta = False     # work OneDrive: folder delta unsupported
         self.raw = raw            # raw=True: keep the fixture exactly as given (e.g. an old flat-layout folder)
         for name, text in (files if raw else to_v4(files)).items():
             self._create(name, text)
@@ -201,8 +211,28 @@ class FakeGraph:
         return j
 
     def root_json(self):
+        parent = self.folder.rpartition("/")[0]
         return {"id": self.ROOT, "name": self.folder.split("/")[-1], "folder": {"childCount": 0},
-                "parentReference": {"id": "DRIVEROOT", "path": "/drive/root:"}}
+                "parentReference": {"id": "PARENT:" + parent if parent else "DRIVEROOT", "path": "/drive/root:" + ("/" + parent if parent else "")}}
+
+    # R3-8: the task folder itself changes elsewhere
+    def ext_rename_root(self, new):
+        self.folder = new
+        self.seq += 1
+        self.root_seq = self.seq
+
+    def ext_delete_root(self):
+        self.root_gone = True
+
+    def ext_new_root(self, files):
+        """The task folder was deleted and another one with the same name made: a new id, other files."""
+        self.ROOT = "ROOT2"
+        self.root_gone = False
+        self.items = {}
+        for name, text in files.items():
+            it = self._create(name, text)
+            self.items["NEW" + it["id"]] = self.items.pop(it["id"])
+            it["id"] = "NEW" + it["id"]
 
     # ---------- simulated other device ----------
     def ext_edit(self, name, text, by="Other device"):
@@ -258,7 +288,7 @@ class FakeGraph:
     # ---------- routing ----------
     def full_checks(self):
         """How many times the app re-read the whole folder: a listing, or the change feed without a bookmark."""
-        return sum(1 for u in self.urls if u.split("?")[0].endswith(f"{self.folder}:/children") or (u.split("?")[0].endswith(":/delta") and "token=" not in u))
+        return sum(1 for u in self.urls if u.split("?")[0].endswith((f"{self.folder}:/children", f"items/{self.ROOT}/children")) or (u.split("?")[0].endswith("/delta") and "token=" not in u))
 
     def downloads(self):
         return sum(1 for u in self.urls if u.startswith(DL))
@@ -319,8 +349,23 @@ class FakeGraph:
             return self._reply(route, 200, {"userPrincipalName": "test@example.com"})
 
         root = "/me/drive/root:/"
+        base = f"/me/drive/items/{self.ROOT}"
+        m = re.match(r"^/me/drive/items/([^/:]+)(:/.*|/delta|/children)$", path)
+        by_id = False
+        if m and (m.group(2) == "/delta" or m.group(2).startswith(":/") or m.group(1) == self.ROOT):
+            it = self.items.get(m.group(1))
+            if m.group(1) != self.ROOT and not (it and it["folder"] and not it["deleted"]) or (self.root_gone):
+                return self._error(route, 404, "itemNotFound")
+            if m.group(1) == self.ROOT and not (m.group(2) == "/children" and method == "POST"):
+                by_id = True                                       # the same handlers as the drive path below
+                tail = m.group(2)
+                path = root + self.folder + (":" + tail if tail in ("/delta", "/children") else tail[1:])
         if path.startswith(root):
             rest = path[len(root):]
+            if not by_id and not (method == "GET" and ":/" not in rest and unquote(rest) == self.folder):
+                self.by_path_calls.append((method, unquote(rest)))
+            if self.root_gone and not (rest.endswith(":/content") and method == "PUT"):
+                return self._error(route, 404, "itemNotFound")
             if rest.endswith(":/children"):
                 sub = self._sub(unquote(rest[: -len(":/children")]))
                 if sub is None or (sub and not self.by_path(sub, folder=True)):
@@ -328,18 +373,26 @@ class FakeGraph:
                 kids = [it for it in self.items.values() if not it["deleted"] and it["parent"].lower() == sub.lower()]
                 return self._reply(route, 200, {"value": [self.item_json(it) for it in kids]})
             if rest.endswith(":/delta"):
+                if self.no_delta:
+                    return self._error(route, 400, "delta is not supported on this folder")
                 if unquote(rest[: -len(":/delta")]) != self.folder:
                     return self._error(route, 404, "folder not found")
                 token = int(q.get("token", ["0"])[0])
                 if token and token < self.expire_before:
                     return self._error(route, 410, "resyncRequired")
                 changed = [self.item_json(it, delta=True) for it in self.items.values() if it["seq"] > token and (token or not it["deleted"])]
-                if not token:
+                if not token or self.root_seq > token:
                     changed.insert(0, self.root_json())      # the first page includes the folder itself
-                link = f"{GRAPH}/me/drive/root:/{self.folder}:/delta?token={self.seq}"
+                link = f"{GRAPH}{base}/delta?token={self.seq}"
                 return self._reply(route, 200, {"value": changed, "@odata.deltaLink": link})
             if rest.endswith(":/content") and method == "PUT":
-                name = self._sub(unquote(rest[: -len(":/content")]))
+                full = unquote(rest[: -len(":/content")])
+                name = self._sub(full)
+                if not by_id:
+                    self.violations.append(("create by path under the drive root", full))
+                    if name is None or self.root_gone:
+                        self.stray.append(full)              # real Graph makes the missing folders
+                        return self._reply(route, 201, {"id": "STRAY", "name": full.rpartition("/")[2], "eTag": '"x"', "file": {}, "parentReference": {"id": "STRAYDIR"}})
                 if not name:
                     return self._error(route, 400, "bad path")
                 behavior = q.get("@microsoft.graph.conflictBehavior", [""])[0]
@@ -356,14 +409,18 @@ class FakeGraph:
                     return self._reply(route, 200, self.root_json())
                 it = self.by_path(sub) or self.by_path(sub, folder=True)
                 return self._reply(route, 200, self.item_json(it)) if it else self._error(route, 404, "itemNotFound")
+            if method == "GET" and ":/" not in rest:
+                return self._error(route, 404, "itemNotFound")
             return self._error(route, 400, "unsupported root path " + unquote(rest))
 
         if path.startswith("/me/drive/items/"):
             rest = path[len("/me/drive/items/"):]
             iid, _, tail = rest.partition("/")
-            it = self.items.get(iid) if iid != self.ROOT else dict(id=self.ROOT, name=self.folder, parent="", folder=True, deleted=False, n=0)
+            it = self.items.get(iid) if iid != self.ROOT else dict(id=self.ROOT, name=self.folder, parent="", folder=True, deleted=self.root_gone, n=0)
             if not it or it["deleted"]:
                 return self._error(route, 404, "itemNotFound")
+            if tail == "" and method == "GET" and iid == self.ROOT:
+                return self._reply(route, 200, self.root_json())
             if tail == "" and method == "GET":
                 return self._reply(route, 200, self.item_json(it))
             if tail == "" and method == "PATCH":

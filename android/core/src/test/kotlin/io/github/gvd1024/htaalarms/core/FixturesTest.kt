@@ -4,13 +4,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /** tests/fixtures/frontmatter: the same files and expected bytes as HTA's own test (run_tests.py, group r222). */
 class FixturesTest {
     private val dir = File(System.getProperty("fixtures") ?: "../../tests/fixtures/frontmatter")
-    private fun bytes(f: String) = File(dir, f).readBytes().toString(Charsets.UTF_8)
+    /** From the repo on a PC; packed into the test app when the same tests run on Android. */
+    private fun bytes(f: String) = (if (dir.exists()) File(dir, f).readBytes() else javaClass.getResourceAsStream("/$f")!!.use { it.readBytes() }).toString(Charsets.UTF_8)
     private fun list(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> it.getString(i) } }
 
     @Test fun everyCase() {
@@ -35,12 +37,17 @@ class FixturesTest {
                 val want = if (p.has("remindLine")) list(p.optJSONArray("remindLine")) else list(p.getJSONArray("remind"))
                 assertEquals("$name remind", want, t.remind)
             }
+            if (p.has("invalid")) assertEquals("$name invalid", list(p.getJSONArray("invalid")), t!!.remind!!.filter { !Remind.isValid(it) })
             val es = c.getJSONArray("edits")
             for (k in 0 until es.length()) {
                 val e = es.getJSONObject(k)
                 val cur = if (unread) emptyList() else (t!!.remind ?: list(p.getJSONArray("remind"))!!)
                 val op = e.getString("op")
-                val got: String? = if (!unread && op != "add" && e.getString("entry") !in cur) "gone" else {
+                val got: String? = if (op == "dismiss" || op == "snooze")
+                    Remind.answer(cur, e.getString("entry"), if (op == "snooze") e.getString("to") else null)?.let { Frontmatter.remindPatch(text, it) } ?: "gone"
+                else if (op == "due") Frontmatter.remindPatch(text, Remind.onDue(cur, e.getString("due"), Remind.parse(e.getString("now"))!!))
+                else if (op == "done") Frontmatter.donePatch(text, e.getString("date"))
+                else if (!unread && op != "add" && e.getString("entry") !in cur) "gone" else {
                     val next = when (op) {
                         "remove" -> cur.filter { it != e.getString("entry") }
                         "replace" -> cur.filter { it != e.getString("entry") } + e.getString("to")
@@ -57,6 +64,6 @@ class FixturesTest {
                 edits++
             }
         }
-        assert(edits >= 20) { "only $edits edits ran" }
+        assertTrue("only $edits edits ran", edits >= 45)
     }
 }

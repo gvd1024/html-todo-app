@@ -32,7 +32,7 @@ Same as round 1:
 | R2-13 | Clear a due date on the phone | **Built** (2026-11-07c; verified on PC and phone) | ✕ next to Due in the editor; "No date" in Change due date… |
 | R2-14 | Today view: ↑ ↓ ● instead of Today / Tmrw | **Built** (2026-11-07c; verified on PC and phone) | From the due date; ● hidden on today rows |
 | R2-15 | Delete all: readable button | **Built** (2026-11-07c; verified on PC and phone) | White on deep red |
-| R2-39 | Survive a renamed or moved task folder (HTA and HTA Alarms) | **Decided: A** (2026-12-25; built as R3-8) | A: remember the folder by its id in both apps; C (folder picker) with onboarding later |
+| R2-39 | Survive a renamed or moved task folder (HTA and HTA Alarms) | **Decided: A** (2026-12-25; **built as R3-8** on the round 3 branch, 2026-12-26) | A: remember the folder by its id in both apps; C (folder picker) with onboarding later |
 | R2-38 | Today view: drag to reorder today's tasks (R2-34 unparked) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Order in `_todo.json` (`today`), Today section only, fresh each day |
 | R2-37 | Folder views: sort by date (Manual · Date · Tags) | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Earliest first, no date last |
 | R2-36 | Drag in a folder: the list opens a gap where the task lands | **Built**, released 2026-12-22 (build 2026-12-22c on `main`) | Drag right = subtask, left = out a level |
@@ -1858,7 +1858,7 @@ remind_text: Pick up the baby from daycare   # optional; what to say or show (th
 3. **Automatic handoff to HTA Alarms:** stays off by default (Settings switch; 📲 in the editor by hand).
 4. **HTA's popup on the phone** stays, next to HTA Alarms (a backup if HTA Alarms is asleep).
 5. **"Snooze until…"** (a time) vs **"Reschedule…"** (date and time) in HTA Alarms: kept.
-6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; build it the next time HTA Alarms changes for another reason.
+6. **HTA Alarms' Samsung line** ("not in the + list = already Unrestricted"): approved; **built** on the round 3 branch (2026-12-26).
 
 **Released:** the branch merged into `main` on 2026-12-21 (build 2026-12-21b). Geoff updated both devices, pointed HTA Alarms at `HTML-ToDo-App` and added his first real reminder (the folder is now format 5). The guidance README was recopied into the task folder with his OK (`check_tasks.py`: 0 errors, 0 warnings). Merged branches and the review worktree deleted.
 

@@ -71,7 +71,7 @@ button.btn-green{background:#1f9d63;color:#fff;border-color:#1f9d63} button.btn-
 button.danger{color:var(--danger)}
 button.primary.danger{background:#c9302c;border-color:#c9302c;color:#fff} button.primary.danger:hover:not(:disabled){background:#d9443f;border-color:#d9443f}   /* R2-15: white on a deep red (was red text on blue) */
 button.btn-green.sc-idle{opacity:.45} button.btn-green.sc-idle:hover{background:#1f9d63;border-color:#1f9d63}   /* R2-12: nothing to save yet; a tap still closes */
-input[type=text],input[type=date],input[type=search],select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px}
+input[type=text],input[type=date],input[type=search],input[type=number],select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 a{color:var(--accent)}
 
@@ -202,6 +202,17 @@ html.phone .row.has-l2{padding-bottom:0}
 .tag-sug-row:empty{display:none}
 .tag-sug{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:3px 10px;font-size:calc(12px*var(--z));color:var(--chip-ink)}
 .tag-sug span{color:var(--muted);font-size:calc(11px*var(--z))}
+.row-duenow{color:#ff5449;font-weight:900;font-size:calc(15px*var(--z));margin-right:1px}
+.row-md{margin-left:3px}
+.row-dup{border:1px solid var(--warn);background:none;color:var(--warn);border-radius:10px;font-size:calc(11px*var(--z));padding:2px 8px;margin-left:6px;min-height:calc(26px*var(--z));white-space:nowrap}
+.dp-list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.dp-item{display:flex;gap:6px}
+.dp-date{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:6px 8px;min-height:calc(38px*var(--z));font-size:calc(14px*var(--z))}
+.dp-date.dp-on{border-color:var(--accent);background:rgba(91,155,255,.12)}
+.dp-date svg{width:calc(16px*var(--z));height:calc(16px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block}
+.dp-date .due-nodue{color:var(--muted)}
+.dp-ans{color:var(--accent);padding:0 12px}
+.sh-note.dp-note{margin:-4px 0 10px}
 /* long-press move (R1-12 #13) */
 .row{-webkit-touch-callout:none;user-select:none}
 @keyframes lift{0%{background:var(--accent-soft)}50%{background:rgba(91,155,255,.35)}100%{background:var(--accent-soft)}}
@@ -216,7 +227,7 @@ html.phone .row.has-l2{padding-bottom:0}
 #drag-hint.on{display:block}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}} .badge.pulse{animation:pulse .4s ease 2}
 .row.new-unsaved .ttl{color:var(--accent)}
-.ck{width:calc(44px*var(--z));height:calc(44px*var(--z));border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
+.ck{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;width:calc(44px*var(--z));height:calc(44px*var(--z));border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
 .ck .box{width:calc(20px*var(--z));height:calc(20px*var(--z));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*var(--z));line-height:1}
 .ck.done .box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .ck .dot{position:absolute;right:8px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
@@ -256,8 +267,6 @@ html.phone .row.has-l2{padding-bottom:0}
 .rmd-tl{display:flex;flex-direction:column;gap:3px}
 .rmd-note{font-size:calc(11px*var(--z));color:var(--muted)}
 .rmd-warn{font-size:calc(12px*var(--z));color:var(--warn)} .rmd-warn:empty{display:none}
-.rmd-ico{font-size:calc(12px*var(--z));margin-left:6px;cursor:default}
-.rmd-ico.rmd-past{filter:grayscale(1);opacity:.75;cursor:pointer}
 .rmd-pop-text{font-size:calc(20px*var(--z));color:var(--text);margin:6px 0 4px;overflow-wrap:anywhere}
 .rmd-pop-meta{font-size:calc(13px*var(--z));color:var(--muted);margin:0 0 4px}
 .rmd-pop-late{color:var(--warn);font-weight:700}
@@ -286,6 +295,13 @@ html.phone .row.has-l2{padding-bottom:0}
 .rpk-dow{color:var(--muted);font-size:calc(12px*var(--z));padding:6px 0}
 .rpk-day{border:0;background:none;color:var(--text);border-radius:50%;aspect-ratio:1;min-height:0;padding:0;font-size:calc(14px*var(--z))}
 .rpk-day.rpk-today{color:var(--accent)} .rpk-day.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-seg{display:flex;gap:0;margin:4px 0 10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rpk-seg button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);min-height:calc(40px*var(--z));padding:4px 6px;font-size:calc(13px*var(--z))}
+.rpk-seg button.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-rel{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0;font-size:calc(16px*var(--z))}
+.rpk-rel button{min-width:calc(44px*var(--z));min-height:calc(44px*var(--z));font-size:calc(20px*var(--z));padding:0}
+.rpk-rel input{width:calc(72px*var(--z));min-height:calc(44px*var(--z));text-align:center;font-size:calc(18px*var(--z))}
+.rpk-relnote{color:var(--muted);font-size:calc(13px*var(--z));margin:6px 0}
 .rpk-dial{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:8px auto;border-radius:50%;background:var(--card)}
 .rpk-dial button{position:absolute;transform:translate(-50%,-50%);width:15%;aspect-ratio:1;border-radius:50%;border:0;background:none;color:var(--text);padding:0;min-height:0;font-size:calc(15px*var(--z))}
 .rpk-dial button.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
@@ -330,7 +346,7 @@ html.phone #drawer{left:0;width:auto;border-left:0;overflow-y:auto}
    banner stays); on a PC the editor also widens to the full window. ⤡ or opening another task puts it back. */
 #drawer.notes-big .d-fields,#drawer.notes-big .d-note,#drawer.notes-big .d-checklist,#drawer.notes-big .d-foot{display:none}
 html:not(.phone) #drawer.notes-big{width:100vw}
-#drawer.notes-big #editor-wrap{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#drawer.notes-big #editor-wrap{padding-bottom:8px}
 .d-head{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 .d-head .dirty{color:var(--warn);font-size:calc(12px*var(--z));visibility:hidden}
 @media (max-width:600px){ .d-head .d-title{display:none} .d-head .dirty{flex:1} }   /* phones: room for Save + Save & close */
@@ -344,6 +360,15 @@ html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-si
 .d-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px}   /* minmax(0,…): a field can never widen the editor past the screen */
 .d-fields label{display:flex;flex-direction:column;font-size:calc(11px*var(--z));color:var(--muted);gap:3px;min-width:0}
 .d-fields .wide{grid-column:span 4}
+/* R3-9: everything but the title folds into one line; warnings and banners are outside the fields and always show */
+.fld-sum{display:flex;align-items:center;gap:4px 12px;width:100%;min-width:0;text-align:left;padding:4px 10px;min-height:max(36px,calc(32px*min(var(--z),1.4)));font-size:calc(13px*var(--z));color:var(--muted);background:var(--col);-webkit-tap-highlight-color:transparent}
+.fld-sum .sum-items{flex:1;min-width:0;display:flex;gap:4px 12px;overflow:hidden;white-space:nowrap}
+.fld-sum .sum-it{display:inline-flex;align-items:center;gap:4px;color:var(--text);flex:0 0 auto}
+.fld-sum .sum-it:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block}
+.fld-sum .sum-warn{color:var(--warn)}
+.fld-sum svg{width:calc(14px*var(--z));height:calc(14px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-2px}
+.fld-sum .sum-chev{flex:none}
+#drawer.fld-min .d-fields > :not(.fld-keep),#drawer.fld-min #d-parent{display:none!important}
 #f-title{font-size:calc(17px*var(--z));font-weight:600}
 .d-note{font-size:calc(12px*var(--z));color:var(--muted);padding:0 12px 6px}
 .d-note.warn{color:var(--warn)}
@@ -357,7 +382,18 @@ html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-si
 .ck-item span{flex:1}
 .ck-item.checked span{text-decoration:line-through;color:var(--muted)}
 .ck-item button{font-size:calc(12px*var(--z));padding:2px 8px}
-.d-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+/* R3-5: the status button, in a slim bar pinned to the bottom of the editor (hidden while a phone's keyboard is up) */
+#drawer{overflow:hidden auto;scroll-padding-bottom:64px}   /* R3-5: on the PC too, unfolded fields can be taller than the window: the footer must not stay under the pinned bar */
+.sts-bar{position:sticky;bottom:0;z-index:15;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel);min-width:0}
+html.kb-up .sts-bar{display:none}
+.sts-btn{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;min-height:max(40px,calc(38px*min(var(--z),1.4)));min-width:52px;padding:2px 14px;font-size:calc(15px*min(var(--z),1.4));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sts-ico{position:relative;display:inline-flex}
+.sts-box{width:calc(20px*min(var(--z),1.4));height:calc(20px*min(var(--z),1.4));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*min(var(--z),1.4));line-height:1}
+.sts-btn.sts-done .sts-box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.sts-btn.sts-unk .sts-box{border-color:var(--warn)}
+.sts-dot{position:absolute;right:-5px;top:-5px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.sts-hint{flex:1;min-width:0;font-size:calc(12px*min(var(--z),1.25));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
 .d-foot .file{flex:1 1 100%;font-size:calc(12px*var(--z));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:700px){
   .d-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .d-fields .wide{grid-column:span 2}
@@ -437,7 +473,11 @@ body:has(#undo.on) #toast{bottom:calc(136px*var(--z))}   /* a message shows abov
 .toastui-editor-dark .toastui-editor-contents,.toastui-editor-dark .toastui-editor-contents p{color:var(--text)}
 .toastui-editor-dark .toastui-editor-contents a{color:var(--accent)}
 .toastui-editor-dark .toastui-editor-contents .task-list-item.checked::before{background-color:var(--accent-strong);border-color:var(--accent-strong)}
-.toastui-editor-contents,.toastui-editor-contents p,.toastui-editor-md-container .ProseMirror{font-size:calc(14px*var(--z))!important;line-height:1.55!important}
+.toastui-editor-contents,.toastui-editor-contents p,.toastui-editor-md-container .ProseMirror{font-size:calc(16px*var(--z))!important;line-height:1.55!important}   /* R3-10: as large as the list's titles */
+/* R3-10: the checkbox (and the bullet's dot) sit in the middle of their first line at every text size; the box grows with the text */
+#editor .toastui-editor-contents .task-list-item{padding-left:calc(1.125em + 7px)}
+#editor .toastui-editor-contents .task-list-item::before{width:1.125em;height:1.125em;top:.2125em;margin-top:0;background-size:100% 100%}
+#editor .toastui-editor-contents ul > li:not(.task-list-item)::before{margin-top:calc(.775em - 2.5px)}
 /* phone toolbar: the six buttons spread evenly across the width; no group dividers */
 html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-group{display:flex;flex:1;justify-content:space-evenly}
 html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-divider{display:none}
@@ -471,7 +511,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <button id="lv-filter" class="lv-btn" title="Filter by tags and folders (this device)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8-1.4V8.6z"/></svg><span id="lv-filter-lbl">Filter</span></button>
   <button id="lv-details" class="lv-btn" aria-pressed="true" title="Show or hide each task's second line (tags and folder)">Details</button>
   <span class="spacer"></span>
-  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by due date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
+  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
   <button id="lv-info" class="lv-info" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
 </div>
 <div class="lv-tip" id="lv-tip" hidden></div>
@@ -482,7 +522,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
   <div id="scroller"><div id="rows"></div></div>
   <button id="snap" hidden title="Back to the start of the titles">⇤</button>
 </main>
-<footer id="quick"><input id="qa" type="text" placeholder="Add a task…" enterkeyhint="done" autocomplete="off"><button id="qa-list" class="qa-chip" title="Folder for new tasks" hidden></button><button id="qa-date" class="qa-chip" title="Due date for new tasks" hidden></button></footer>
+<footer id="quick"><input id="qa" type="text" placeholder="Add a task…" enterkeyhint="done" autocomplete="off"><button id="qa-list" class="qa-chip" title="Folder for new tasks" hidden></button><button id="qa-date" class="qa-chip" title="Remind date for new tasks" hidden></button></footer>
 
 <aside id="drawer" aria-label="Task editor">
   <div class="d-head">
@@ -494,10 +534,10 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
     <button id="d-saveclose" class="btn-green" title="Save and close the editor">Save &amp; close</button>
   </div>
   <div class="d-fields">
-    <label class="wide">Title<input type="text" id="f-title"></label>
+    <label class="wide fld-keep">Title<input type="text" id="f-title"></label>
+    <button type="button" id="d-sum" class="wide fld-keep fld-sum" aria-expanded="true"></button>
     <label>Prefix<select id="f-prefix">
       <option value="checkbox">☐ checkbox</option><option value="bullet">• bullet</option><option value="none">none</option></select></label>
-    <label>Status<select id="f-status"></select></label>
     <label>Folder<select id="f-list"></select></label>
     <label>Due<span class="due-wrap"><input type="date" id="f-due"><button type="button" id="f-due-clear" title="Clear the due date" aria-label="Clear the due date" hidden>✕</button></span></label>
     <div class="wide rmd-box" id="f-rmd"><span>Remind</span>
@@ -515,6 +555,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
       <input type="text" id="f-rep-custom" placeholder="e.g. every 3 days · weekly on mon, thu · monthly on last day" style="flex:1;min-width:0;display:none"></span></label>
     <label class="rep-opt">Mode<select id="f-rep-mode"><option value="recycle">Recycle (same file)</option><option value="copy">Copy (keep a record)</option></select></label>
     <label class="rep-opt" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.&#10;&#10;Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.&#10;&#10;From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">Next date<select id="f-rep-next"><option value="skip" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.">Skip missed</option><option value="catchup" title="Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.">Catch up</option><option value="afterdone" title="From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">From completion</option></select></label>   <!-- R2-16: tooltips -->
+    <div class="wide d-note" id="f-rep-need" hidden>Repeat needs a due date.</div>
     <div class="wide d-note rep-opt" id="f-rep-hint"></div>
     <label class="wide">Tags<input type="text" id="f-coll" placeholder="e.g. 1, errands" autocomplete="off"><span class="tag-sug-row" id="f-tag-sug"></span></label>
   </div>
@@ -531,6 +572,7 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
     <button id="d-delete" class="danger">Delete</button>
     <button id="d-more" title="More" aria-label="More">⋯</button>
   </div>
+  <div class="sts-bar" id="d-stsbar"><input type="hidden" id="f-status"><button type="button" id="d-status" class="sts-btn"></button><span class="sts-hint" id="d-stshint"></span></div>
 </aside>
 
 <div id="modal-bg"><div id="modal" role="dialog" aria-modal="true" tabindex="-1"></div></div>
@@ -555,8 +597,8 @@ html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2026-12-22c';            // bump on every build — shown in Settings so we can tell which version a device runs
-const DATA_FORMAT = 5;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22)
+const BUILD = '2026-12-26c';            // bump on every build — shown in Settings so we can tell which version a device runs
+const DATA_FORMAT = 6;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22); 6 = date-only, silent and relative reminders (R3-1)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
 const KNOWN = ['id','title','status','prefix','collections','parent','order','due','remind','remind_text','repeat','series','completed','demoted_into'];
@@ -637,6 +679,7 @@ class NotFoundError extends Error { constructor(path){ super('Not found: ' + pat
 class OfflineError extends Error {}
 class AuthError extends Error {}
 class FolderError extends Error {}
+class FolderGone extends FolderError { constructor(msg, other){ super(msg); this.other = other || null; } }   // R3-8: the task folder itself is gone; other = the id of a folder that now has its name
 class ReadOnlyError extends Error {}               // R2-5 step 0: the folder needs a newer build
 
 /* ---------------- storage connectors (storage-spec S-2) ----------------
@@ -775,8 +818,12 @@ class FsStore {                               // a local folder (desktop Chrome/
   async snapshot(){ return { entries: await this.list(), token: null }; }    // R2-7: a folder has no change feed
 }
 
+/* R3-8: the task folder is remembered by its item id. Its name is used once, to find it; after that every call goes to
+   items/{id}…, so a renamed or moved folder keeps working and nothing is ever created under an old name. onRoot(id, path,
+   oldPath) tells the app when the folder is found or its path changed. */
 class GraphStore {                            // OneDrive through Microsoft Graph (proven by the PoC, R1-10 step 1)
-  constructor(auth, folder){ this.auth = auth; this.folder = folder.replace(/^\/+|\/+$/g, ''); this.kind = 'onedrive'; this.demo = false;
+  constructor(auth, folder, id = null){ this._rootId = id; this._rootAt = 0; this._rootParent = null; this.onRoot = null;
+     this.auth = auth; this.folder = folder.replace(/^\/+|\/+$/g, ''); this.kind = 'onedrive'; this.demo = false;
     this.name = 'OneDrive · ' + this.folder; this.items = new Map(); this.byId = new Map(); this.deltaLink = null; this.deltaOk = true;
     this.dirs = new Map(); this.dirsKnown = false;   // R2-5: folder item id → its path in the task folder ('' = the folder itself)
     this.caps = { trueConditionalWrite:true, recoverableDelete:true, watch:'delta' }; }
@@ -794,23 +841,46 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     return res.status === 204 ? null : res.json();
   }
   /* R2-8: items are keyed by their path relative to the task folder (".trash/x.md" for a trash entry), never by the
-     bare name — a file in a subfolder must not be taken for a top-level task of the same name. */
-  relOf(it){ const p = it.parentReference?.path; if (!p) return it.name;
-    let d; try { d = decodeURIComponent(p).replace(/^\/drive\/root:\/?/, '').replace(/\/+$/, ''); } catch { return null; }
-    const f = this.folder.toLowerCase(), dl = d.toLowerCase();
-    if (dl === f) return it.name;
-    return dl.startsWith(f + '/') ? d.slice(this.folder.length + 1) + '/' + it.name : null; }
+     bare name — a file in a subfolder must not be taken for a top-level task of the same name. The parent folder's id
+     decides where an item is (R3-8: its path would be wrong after a rename); `asked` = the path it was asked by. */
+  relOf(it, asked = null){ const d = this.dirs.get(it.parentReference?.id); return d != null ? joinPath(d, it.name) : asked; }
   remember(it, rel = this.relOf(it)){ if (!rel) return; const key = rel.toLowerCase();
     const prevKey = this.byId.get(it.id); if (prevKey && prevKey !== key) this.items.delete(prevKey);
     this.items.set(key, { id:it.id, path:rel, eTag:it.eTag, dl:it['@microsoft.graph.downloadUrl'] || null,
       modified:it.lastModifiedDateTime || null, by:it.lastModifiedBy?.user?.displayName || null }); this.byId.set(it.id, key); }   // modified/by: R2-8 Overwritten A
   forget(key){ const e = this.items.get(key); if (e){ this.byId.delete(e.id); this.items.delete(key); } }
-  /* R2-8/R2-5: the change feed has no paths, so items are placed by their parent folder's id (see changes()) */
-  async rootId(){ if (!this._rootId) this._rootId = (await this.req('GET', `/me/drive/root:/${this.fp()}`)).id; return this._rootId; }
+  /* ---- the task folder itself (R3-8) ---- */
+  at(rel){ return `/me/drive/items/${this._rootId}` + (rel ? `:/${this.pp(rel)}` : ''); }      // + ':/children' or ':/content' for a path, '/children' for the folder
+  setFolder(path){ this.folder = path; this.name = 'OneDrive · ' + path; }
+  static pathOf(it){ let d = it.parentReference?.path || ''; try { d = decodeURIComponent(d); } catch {}
+    return joinPath(d.replace(/^.*?root:\/?/, '').replace(/\/+$/, ''), it.name); }
+  async byName(){ const it = await this.req('GET', `/me/drive/root:/${this.fp()}`); if (!it.folder) { const e = new Error(`“${this.folder}” isn't a folder.`); e.status = 404; throw e; } return it; }
+  async rootId(){                              // found by name once, then by id; a remembered id is checked once per start
+    if (!this._rootId){
+      let it; try { it = await this.byName(); } catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+      this._rootId = it.id; this._rootAt = Date.now(); this._rootParent = it.parentReference?.id || null; this.dirs.set(it.id, ''); this.onRoot?.(it.id, this.folder, null);
+    } else if (!this._rootAt) await this.checkRoot();
+    return this._rootId;
+  }
+  async checkRoot(){                           // is it still there, and what is it called now?
+    let it = null; try { it = await this.req('GET', `/me/drive/items/${this._rootId}`); } catch (e){ if (e.status !== 404) throw e; }
+    if (!it || it.deleted){ let other = null; try { other = (await this.byName()).id; } catch (e){ if (e.status !== 404) throw e; }
+      this._rootAt = 0;
+      throw new FolderGone(`Your task folder “${this.folder}” was deleted from your OneDrive. Nothing was created in its place. Restore it from OneDrive's recycle bin, or choose another folder in Settings.`, other); }
+    this._rootAt = Date.now(); this._rootParent = it.parentReference?.id || null; this.dirs.set(it.id, '');
+    const path = GraphStore.pathOf(it), old = this.folder;
+    if (path && path !== old){ this.setFolder(path); this.onRoot?.(it.id, path, old); }
+  }
+  async rootly(run){                           // a call under the task folder: its own 404 means the folder may be gone
+    await this.rootId();
+    try { return await run(); } catch (e){ if (e.status === 404) await this.checkRoot(); throw e; }
+  }
   async list(){                               // the task folder and its folders (MAX_DEPTH), by listing
-    const out = []; this.items.clear(); this.byId.clear(); this.dirs = new Map();
+    if (this._rootId && Date.now() - this._rootAt > 300000) this._rootAt = 0;      // no change feed here: look at the folder itself now and then
+    const root = await this.rootId();
+    const out = []; this.items.clear(); this.byId.clear(); this.dirs = new Map([[root, '']]);
     const walk = async (rel, depth) => {
-      let url = `/me/drive/root:/${this.fp()}${rel ? '/' + this.pp(rel) : ''}:/children?$top=200`;
+      let url = this.at(rel) + (rel ? ':' : '') + '/children?$top=200';
       while (url){ const r = await this.req('GET', url);
         for (const it of r.value){
           const p = joinPath(rel, it.name);
@@ -821,8 +891,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
         }
         url = r['@odata.nextLink'] || null; }
     };
-    try { await walk('', 0); }
-    catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+    await this.rootly(() => walk('', 0));
     this.dirsKnown = true; return out;
   }
   folders(){ return this.dirsKnown ? [...new Set(this.dirs.values())].filter(isFolderPath) : null; }
@@ -830,7 +899,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   async folderId(rel, create = false){        // a folder's item id ('' = the task folder), created when asked
     if (!rel) return this.rootId();
     for (const [id, p] of this.dirs) if (p && p.toLowerCase() === rel.toLowerCase()) return id;
-    try { const it = await this.req('GET', `/me/drive/root:/${this.fp()}/${this.pp(rel)}`);
+    try { const it = (await this.rootId(), await this.req('GET', this.at(rel)));
       if (!it.folder) throw new FolderError(`“${rel}” isn't a folder.`); this.dirs.set(it.id, rel); return it.id; }
     catch (e){ if (e.status === 404 && create) return this.createFolder(rel); throw e; }
   }
@@ -871,7 +940,8 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     }
   }
   async item(path){                           // fresh metadata (eTag + download URL) for one file
-    try { const it = await this.req('GET', `/me/drive/root:/${this.fp()}/${this.pp(path)}`); const rel = this.relOf(it) || path;
+    await this.rootId();
+    try { const it = await this.req('GET', this.at(path)); const rel = this.relOf(it, path) || path;
       this.remember(it, rel); return this.items.get(rel.toLowerCase()); }
     catch (e){ if (e.status === 404){ this.forget(path.toLowerCase()); throw new NotFoundError(path); } throw e; }
   }
@@ -886,7 +956,7 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     return out(await r.text());
   }
   async trashList(){                          // R2-8 Deleted A: the files in .trash (not tasks; never in the task listing or the change feed)
-    let url = `/me/drive/root:/${this.fp()}/${TRASH}:/children?$top=200`; const out = [];
+    await this.rootId(); let url = this.at(TRASH) + ':/children?$top=200'; const out = [];
     try {
       while (url){ const r = await this.req('GET', url);
         for (const it of r.value){ if (!it.file) continue; const rel = TRASH + '/' + it.name; this.remember(it, rel); out.push({ path:rel, version:it.eTag }); }
@@ -899,14 +969,14 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     let id; try { id = await this.idOf(path); } catch (e){ if (e instanceof NotFoundError) throw new ConflictError(path); throw e; }
     try {
       const r = await this.req('PUT', `/me/drive/items/${id}/content`, { body:text, headers:{ 'Content-Type':'text/plain', 'If-Match':expected } });
-      this.remember(r); return r.eTag;
+      this.remember(r, this.relOf(r, path)); return r.eTag;
     } catch (e){ if (e.status === 412 || e.status === 404){ if (e.status === 404) this.forget(path.toLowerCase()); throw new ConflictError(path); } throw e; }
   }
   async create(path, text){
     try {
-      const r = await this.req('PUT', `/me/drive/root:/${this.fp()}/${this.pp(path)}:/content?@microsoft.graph.conflictBehavior=fail`,
-        { body:text, headers:{ 'Content-Type':'text/plain' } });
-      this.remember(r); return r.eTag;
+      const r = await this.rootly(() => this.req('PUT', this.at(path) + ':/content?@microsoft.graph.conflictBehavior=fail',
+        { body:text, headers:{ 'Content-Type':'text/plain' } }));
+      this.remember(r, this.relOf(r, path)); return r.eTag;
     } catch (e){ if (e.status === 409) throw new ExistsError(path); throw e; }
   }
   async remove(path, expected){
@@ -917,13 +987,12 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   }
   /* R2-7 source abilities: every file + a change bookmark (delta link), and only what changed since a bookmark */
   metaOf(path){ const e = this.items.get(path.toLowerCase()); return e ? { id:e.id } : null; }
-  restore(records, dirs){ for (const r of records) if (r.meta?.id) this.remember({ id:r.meta.id, name:r.path, eTag:r.version });
+  restore(records, dirs){ for (const r of records) if (r.meta?.id) this.remember({ id:r.meta.id, name:r.path, eTag:r.version }, r.path);
     if (Array.isArray(dirs)){ this.dirs = new Map(dirs); this.dirsKnown = true; } }
   async snapshot(){
     if (this.deltaOk){
       this.items.clear(); this.byId.clear(); this.dirs = new Map(); this.deltaLink = null; this.baselined = false;
-      try { await this.changes(); }
-      catch (e){ if (e.status === 404) throw new FolderError(`The folder "${this.folder}" wasn't found in your OneDrive.`); throw e; }
+      await this.rootly(() => this.changes());
       if (this.deltaOk) return { entries: [...this.items.values()].filter(e => isStorePath(e.path)).map(e => ({ path:e.path, version:e.eTag })), token: this.deltaLink };
     }
     return { entries: await this.list(), token: null };              // work OneDrive without folder delta: a listing
@@ -939,7 +1008,8 @@ class GraphStore {                            // OneDrive through Microsoft Grap
   }
   async changes(){
     if (!this.deltaOk) return listDiff(this);       // work OneDrive: folder delta unsupported → listing (S-4)
-    let url = this.deltaLink || `/me/drive/root:/${this.fp()}:/delta`; const first = !this.deltaLink; const out = [];
+    const root = await this.rootId(); this.dirs.set(root, '');
+    let url = this.deltaLink || this.at('') + '/delta'; const first = !this.deltaLink; const out = [];
     const resync = first && this.baselined;          // the feed was reset (e.g. token expired while asleep) → reload everything
     /* R2-5: the feed has no paths (delta docs: "track items by id"), so every item's path comes from its parent folder's
        id. Folders are tracked by id too. A renamed or moved folder comes alone — its files aren't sent again — so they
@@ -961,15 +1031,17 @@ class GraphStore {                            // OneDrive through Microsoft Grap
     };
     const rank = it => it.deleted ? 2 : it.folder ? 0 : 1;    // per page: folders first, then files, deletions last
     try {
-      const root = await this.rootId(); this.dirs.set(root, '');
       while (url){
         const r = await this.req('GET', url);
         for (const it of [...r.value].sort((a, b) => rank(a) - rank(b))){
           if (it.deleted){
+            if (it.id === root){ await this.checkRoot(); continue; }
             if (this.dirs.has(it.id)){ const d = this.dirs.get(it.id); this.dirs.delete(it.id); if (d) dropDir(d); continue; }
             const key = this.byId.get(it.id); if (key){ const p = this.items.get(key).path; this.forget(key); emitDel(p); } continue;
           }
-          if (it.id === root) continue;
+          if (it.id === root){                                    // R3-8: the task folder was renamed or moved
+            if (!first && ((it.name && it.name !== baseName(this.folder)) || (it.parentReference?.id && it.parentReference.id !== this._rootParent))) await this.checkRoot();
+            continue; }
           const pdir = this.dirs.get(it.parentReference?.id);
           if (it.folder){
             const old = this.dirs.get(it.id);
@@ -1030,6 +1102,10 @@ const devCache = {
     for (const name of ['files', 'state']) tx.objectStore(name).openCursor().onsuccess = e => { const c = e.target.result; if (!c) return;
       if (pred(c.value.scope)) c.delete(); c.continue(); };
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+  async renameScope(from, to){                                                  // R3-8: folder name → folder id. The files stay; the old bookmark goes (it was made by name), so the next check lists the folder once without downloading it again
+    const { files, state } = await this.load(from); if (!state) return false;
+    if (!(await this.load(to)).state) { const { scope:_, ...st } = state; await this.commit(to, files, [], { ...st, token:null }); }
+    await this.dropScopes(s => s === from); return true; },
   async clear(){ const db = await this.open(); return new Promise((res, rej) => {
     const tx = db.transaction(['files', 'state'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('state').clear();
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
@@ -1132,8 +1208,46 @@ class CachedStore {
 }
 /* Which copy belongs to this store. OneDrive: account + folder. Local folder (T1-3): many folders share a name (every
    build root has a "data"), so each picked folder gets its own id, found again with isSameEntry(). null → no copy. */
+/* R3-8: what this device keeps per folder (the device copy, unsaved-edit drafts, shown reminders) moves once from the
+   folder's name to its id */
+async function scopeToId(was, now){
+  try { await devCache.renameScope(was, now); } catch (e){ console.warn('device copy: not moved to the folder id', e); }
+  for (const k of Object.keys(localStorage)) if (k.startsWith('todo.autodraft|' + was + '|')){ localStorage.setItem('todo.autodraft|' + now + k.slice(('todo.autodraft|' + was).length), localStorage.getItem(k)); localStorage.removeItem(k); }
+  const seen = ls.get('todo.remindSeen', {}); let n = 0;
+  for (const k of Object.keys(seen)) if (k.startsWith(was + '|')){ seen[now + k.slice(was.length)] = seen[k]; delete seen[k]; n++; }
+  if (n) ls.set('todo.remindSeen', seen);
+  ls.set('todo.scopeIds', { ...ls.get('todo.scopeIds', {}), [now]: 1 });
+}
+/* the OneDrive store for the folder in Settings, with its remembered id (for this account and this folder only) */
+function oneDriveStore(){
+  const folder = ls.get('todo.folder', DEFAULT_FOLDER), user = S.auth?.user?.() || '', k = ls.get('todo.folderId', null);
+  const store = new GraphStore(S.auth, folder, k && k.user === user && k.folder === folder ? k.id : null);
+  store.onRoot = (id, path, old) => {
+    ls.set('todo.folderId', { user, folder:path, id });
+    if (old == null) return;
+    ls.set('todo.folder', path); logNote(`task folder: “${old}” is now “${path}”`);
+    toast(baseName(old) === baseName(path) ? `Your task folder was moved: it's now “${path}”.` : `Your task folder is now called “${path}”.`, 9000);
+  };
+  return store;
+}
+/* the task folder was deleted: say so, change nothing. Another folder with its name is only used after asking. */
+function folderGoneAsk(e){
+  if (!e.other || S.goneAsked === e.other) return;
+  S.goneAsked = e.other; const folder = ls.get('todo.folder', DEFAULT_FOLDER);
+  modal(`<h3>Use the other “${esc(folder)}”?</h3><p>The task folder this device used was deleted from your OneDrive. There is another folder with the same name now, but it isn't the same one.</p>
+    <div class="btns"><button data-a="cancel">Not now</button><button class="primary" data-a="ok">Use the other folder</button></div>`,
+    a => { closeModal(); if (a !== 'ok') return;
+      if (S.editing && isDirty()){ S.goneAsked = null; return toast('Close the open task first: its unsaved changes belong to the deleted folder.', 6000); }
+      ls.set('todo.folderId', { user:S.auth?.user?.() || '', folder, id:e.other }); S.goneAsked = null; S.folderGone = false; useStore(oneDriveStore()); });
+}
 async function deviceCopyScope(store){
-  if (store.kind === 'onedrive') return `onedrive|${S.auth?.user?.() || ''}|${store.folder.toLowerCase()}`;
+  if (store.kind === 'onedrive'){
+    const pre = `onedrive|${S.auth?.user?.() || ''}|`, was = pre + store.folder.toLowerCase();
+    if (!store._rootId) return was;                                                // offline before the folder's id is known
+    const now = pre + 'id:' + store._rootId;
+    if (!ls.get('todo.scopeIds', {})[now]) await scopeToId(was, now);
+    return now;
+  }
   if (store.kind !== 'local' || !store.dir?.isSameEntry) return null;
   devCache.dropScopes(s => /^local\|[^|]*$/.test(s)).catch(() => {});          // copies from build 2026-10-23a (keyed by name only)
   try {
@@ -1234,13 +1348,73 @@ function serializeTask(t){
   const out = (t.bom ? '\uFEFF' : '') + '---\n' + y + '---\n' + (t.body || '');
   return t.eol === '\r\n' ? out.replace(/\r?\n/g, '\r\n') : out;   // keep the file's own line endings
 }
-/* ---------------- reminders (R2-22, data format 5) ----------------
-   remind: 2026-11-14 17:00                       one reminder: a plain string (local time, 24 h, no zone)
-   remind: [2026-11-14 09:00, 2026-11-14 17:00]   several: a YAML flow list, sorted
-   remind_text: …                                 optional; the title is used when it's empty or missing
-   t.remind = the entries as strings (file order); t.remindOrig = the value as read (written back untouched while
-   the entries don't change, so an odd or unsorted value is never rewritten on its own); invalid entries → ⚠, never ring. */
-function isRemind(s){ const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})$/.exec(String(s ?? '')); return !!m && isYmd(m[1]) && +m[2] < 24 && +m[3] < 60; }
+/* ---------------- reminders (R2-22; model and grammar of data format 6: R3-1) ----------------
+   One entry:  YYYY-MM-DD[ HH:MM][ silent][ due(+|-)N[@HH:MM]]
+     2026-12-27                     a date only: shows in the lists, never rings
+     2026-12-28 17:00               rings and is spoken (HTA Alarms) · … silent: the popup without the voice
+     2026-12-29 12:00 due-2@12:00   relative: the date and time of this occurrence, then the rule (2 days before the due
+                                    date at 12:00; due+0 = on the day; no @ = a date-only rule)
+   The first part is always the actual date and time; only a changed due date is ever worked out from the rule.
+   remind: is a plain string for one entry, a sorted YAML flow list for several, no key for none. remind_text: optional.
+   t.remind = the entries as strings (file order); t.remindOrig = the value as read (written back untouched while the
+   entries don't change); an entry that doesn't fit the grammar is flagged ⚠, kept and never rings.
+   Everything here is pure (rule 15); HTA Alarms has the same rules (android/core, Remind.kt), tests/fixtures/frontmatter. */
+const RM_RE = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}):(\d{2}))?( silent)?(?: due([+-])(\d{1,3})(?:@(\d{2}):(\d{2}))?)?$/;
+function rmParse(e){                                   // → { d, hm ('' = no time), silent, rel: null | { n, hm } } or null
+  const m = RM_RE.exec(String(e ?? '')); if (!m || !isYmd(m[1])) return null;
+  const ok = (h, mi) => h == null || (+h < 24 && +mi < 60); if (!ok(m[2], m[3]) || !ok(m[7], m[8])) return null;
+  return { d:m[1], hm: m[2] ? m[2] + ':' + m[3] : '', silent: !!m[4],
+    rel: m[5] ? { n: (m[5] === '-' ? -1 : 1) * +m[6] || 0, hm: m[7] ? m[7] + ':' + m[8] : '' } : null };
+}
+function rmFormat(o){ return o.d + (o.hm ? ' ' + o.hm : '') + (o.silent ? ' silent' : '')
+  + (o.rel ? ` due${o.rel.n < 0 ? '-' : '+'}${Math.abs(o.rel.n)}${o.rel.hm ? '@' + o.rel.hm : ''}` : ''); }
+const isRemind = e => !!rmParse(e);                    // a valid entry of any kind
+const remindTimed = e => !!rmParse(e)?.hm;             // …that rings (has a time)
+const remindPlain = e => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(e) && isRemind(e);   // all that format 5 knows
+/* The answer to a ringing reminder: to = null (Dismiss) or 'YYYY-MM-DD HH:MM' (Snooze, Reschedule). Two reminders at
+   the same minute are one popup, so the answer applies to both. Relative: only this occurrence changes, the rule stays.
+   Fixed: Dismiss leaves the date, or nothing when the task has another reminder that day. → the new list, or null when
+   the entry isn't there any more. */
+function remindAnswer(list, entry, to){
+  const p0 = rmParse(entry); if (!p0 || !list.includes(entry)) return null;
+  const hit = list.filter(e => { const p = rmParse(e); return p && p.d === p0.d && p.hm === p0.hm; }), out = list.filter(e => !hit.includes(e));
+  const [d, hm] = to ? to.split(' ') : [p0.d, ''];
+  let bare = false;
+  for (const e of hit){ const p = rmParse(e); if (to || p.rel) out.push(rmFormat({ ...p, d, hm })); else bare = true; }
+  if (bare && !out.some(e => rmParse(e)?.d === p0.d)) out.push(p0.d);
+  return [...new Set(out)];
+}
+/* the date of some reminders (`which` = entries) moves: swipe, drag, arrows, the date popup. The time stays, unless it would
+   already be past (then only the date is kept, so nothing rings late); a relative one moves for this occurrence only */
+const remindOn = (list, d) => (list || []).filter(e => rmParse(e)?.d === d);
+function remindMoveDate(list, which, d, now = Date.now()){
+  return [...new Set((list || []).map(e => { const p = which.includes(e) ? rmParse(e) : null; if (!p || p.d === d) return e;
+    const o = { ...p, d }; if (o.hm && remindMs(d + ' ' + o.hm) <= now){ o.hm = ''; if (!o.rel) o.silent = false; } return rmFormat(o); }))];
+}
+/* the due date changed: relative reminders are rebuilt from their rule (one that lands in the past keeps only its date,
+   so nothing rings late); without a due date they become fixed at their current dates. Fixed ones never move. */
+function remindDue(list, due, now = Date.now()){
+  if (due && !isYmd(due)) return [...(list || [])];
+  return [...new Set((list || []).map(e => { const p = rmParse(e); if (!p?.rel) return e;
+    if (!due) return rmFormat({ d:p.d, hm:p.hm, silent: p.silent && !!p.hm, rel:null });
+    const o = { ...p, d: ymdAdd(due, p.rel.n), hm: p.rel.hm }; if (o.hm && remindMs(o.d + ' ' + o.hm) <= now) o.hm = '';
+    return rmFormat(o); }))];
+}
+const remindBad = list => (list || []).filter(e => !isRemind(e));                             // ⚠ entries: only a person removes them
+/* Done (R3-2): every reminder goes; on a repeating task the relative ones are rebuilt for the next due date */
+const remindDone = (list, nextDue = '', now = Date.now()) => !nextDue ? remindBad(list)
+  : remindDue((list || []).filter(e => { const p = rmParse(e); return !p || p.rel; }), nextDue, now);
+/* R3-4: the remind date that counts = the latest one up to today, else the earliest later one ('' = none) */
+function remindCount(list, day){ const ds = (list || []).map(rmParse).filter(Boolean).map(p => p.d).sort(), past = ds.filter(d => d <= day);
+  return past.length ? past[past.length - 1] : ds[0] || ''; }
+/* R3-4: on every save, remind dates older than the one that counts go; never relative ones on a repeating task or ⚠ entries */
+function mainDate(t, day){                              // R3-4: the one date a task is listed by → { kind: 'due' | 'remind' | '', d }
+  const due = isYmd(t.due) ? t.due : '', r = remindCount(t.remind, day);
+  if (due && (due <= day || !r || due <= r)) return { kind:'due', d:due };
+  return r ? { kind:'remind', d:r } : { kind:'', d:'' };
+}
+function remindTidy(list, day, repeats){ const c = remindCount(list, day);
+  return (list || []).filter(e => { const p = rmParse(e); return !p || p.d >= c || (repeats && p.rel); }); }
 function remindFrom(fm){
   const v = fm.remind; let list;
   if (v == null || v === '') list = [];
@@ -1254,24 +1428,16 @@ function remindValue(t){                               // what serializeTask wri
   if (t.remindOrig !== undefined && t.remindOrig !== null && t.remindOrig !== '' && JSON.stringify(list) === t.remindKey) return t.remindOrig;   // untouched
   const n = remindNorm(list); return !n.length ? undefined : n.length === 1 ? n[0] : n;
 }
-const remindParts = e => { const [d, hm] = String(e).split(' '); return { d, hm }; };
-const remindMs = e => { const { d, hm } = remindParts(e); const [y, mo, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, mo - 1, dd, h, mi).getTime(); };
+const remindParts = e => { const p = rmParse(e); return { d:p.d, hm:p.hm }; };
+const remindMs = e => { const { d, hm } = remindParts(e); if (!hm) return NaN; const [y, mo, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, mo - 1, dd, h, mi).getTime(); };
 function remindAt(ms){ const d = new Date(ms); return fd(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-/* a repeating task (a repeat phrase and a real due date): its reminders are a schedule that moves with the due date. A
-   Dismiss there doesn't remove the entry (that would end the daily alarm after one day); it's acknowledged on this
-   device and moves on with the next check-off. Same rule in HTA Alarms. */
-const remindRepeats = t => !!(t.repeat && isYmd(t.due));
-function remindShift(list, oldDue, newDue){            // R2-1 + R2-22: move each reminder by the days the due date moved, keeping its time
-  if (!isYmd(oldDue) || !isYmd(newDue) || oldDue === newDue) return [...(list || [])];
-  const days = Math.round((pd(newDue) - pd(oldDue)) / 864e5);
-  return (list || []).map(e => { if (!isRemind(e)) return e; const { d, hm } = remindParts(e); return ymdAdd(d, days) + ' ' + hm; });
-}
+const remindRepeats = t => !!(t.repeat && isYmd(t.due));      // a repeating task: a repeat phrase and a real due date (R3-2)
 /* snooze math, shared by the popup (HTA Alarms has the same rules): 10 min / 1 hour from now; tomorrow = the entry's
    own time of day on tomorrow's date (a calendar day, so a DST change doesn't move it) */
 function snoozeTo(kind, entry, now = Date.now()){
   if (kind === '10m') return remindAt(Math.floor(now / 60000) * 60000 + 10 * 60000);
   if (kind === '1h') return remindAt(Math.floor(now / 60000) * 60000 + 60 * 60000);
-  if (kind === 'tomorrow') return ymdAdd(fd(new Date(now)), 1) + ' ' + (isRemind(entry) ? remindParts(entry).hm : remindAt(now).slice(11));
+  if (kind === 'tomorrow') return ymdAdd(fd(new Date(now)), 1) + ' ' + (remindTimed(entry) ? remindParts(entry).hm : remindAt(now).slice(11));
   return null;
 }
 /* The line-level edit of remind: (the shared contract with HTA Alarms; tests/fixtures/frontmatter). Only the remind
@@ -1381,7 +1547,7 @@ function fmSetKey(text, key, value){
   const old = ks.length ? rpValue(ks[0].rest, lines.slice(ks[0].start + 1, ks[0].end).map(l => l[0])) : [];
   if (!old) return null;
   const rawOf = new Map(old.map(x => [x.value, x.raw]));
-  const dump = v => jsyaml.dump(String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
+  const dump = v => jsyaml.dump(typeof v === 'number' ? v : String(v), { schema: jsyaml.CORE_SCHEMA, lineWidth: -1 }).replace(/\n$/, '');
   const flowOk = x => /^['"]/.test(x) || !/[,\[\]{}]/.test(x);          // inside [ … ] a bare , [ ] { } would split or break the list
   const tok = v => { const x = rawOf.get(v) ?? dump(v); return !Array.isArray(value) || flowOk(x) ? x : rpQuote(v); };
   const empty = value == null || value === '' || (Array.isArray(value) && !value.length);
@@ -1395,6 +1561,35 @@ function fmSetKey(text, key, value){
     at = prev ? prev.end : close; }
   lines.splice(at, del, ...out);
   return bom + lines.map(l => l[0] + l[1]).join('');
+}
+/* The text to save for a task that has a file (pure): only the lines whose value changed are touched, in the front matter
+   (fmSetKey, remindPatch) and the body, so key order, comments, quoting and unknown keys stay as they are. A state that is
+   exactly the one before the last save (Undo) gives that file's own bytes back. The result is read again and must say what
+   the task says; if it doesn't, or a line can't be edited safely, the whole file is written new (serializeTask). */
+const TASK_FIELDS = ['title', 'status', 'prefix', 'collections', 'parent', 'order', 'due', 'remind', 'remind_text', 'repeat', 'series', 'completed', 'demoted_into'];
+const remindSame = (a, b) => { const v = x => (x.remind || []).length ? remindValue(x) : null; return JSON.stringify(v(a)) === JSON.stringify(v(b)); };      // [] = no key
+function sameTask(a, b){ return a.id === b.id && a.body === b.body && !a.readonly && !a.noId && remindSame(a, b) && [...TASK_FIELDS, 'extra'].every(k => k === 'remind' || JSON.stringify(a[k]) === JSON.stringify(b[k])); }
+function taskText(t){
+  if (t.isNew || t.raw == null) return serializeTask(t);
+  const was = parseTask(t.file || 'x.md', t.raw, ''); if (sameTask(was, t)) return t.raw;
+  if (t.before != null && sameTask(parseTask(t.file || 'x.md', t.before, ''), t)) return t.before;
+  if (was.readonly || was.noId) return serializeTask(t);
+  let out = t.raw;
+  for (const k of TASK_FIELDS){
+    const clear = k === 'remind' && t.status === 'done' && was.status !== 'done' && !(t.remind || []).length;      // Done also takes an empty `remind: []` out, like donePatch
+    if (!clear && (k === 'remind' ? remindSame(was, t) : JSON.stringify(was[k]) === JSON.stringify(t[k]))) continue;
+    out = k === 'remind' ? remindPatch(out, t.remind) : fmSetKey(out, k, t[k]); if (out == null) return serializeTask(t); }
+  if (was.body !== t.body){
+    const head = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(out); if (!head) return serializeTask(t);
+    out = head[0] + (/\n$/.test(head[0]) || !t.body ? '' : t.eol) + (t.eol === '\r\n' ? (t.body || '').replace(/\r?\n/g, '\r\n') : t.body || ''); }
+  return sameTask(parseTask(t.file || 'x.md', out, ''), t) ? out : serializeTask(t);
+}
+/* Done on one plain task, line by line (HTA Alarms' donePatch, the same bytes): status, completed, and the reminders go
+   (⚠ entries stay). null when it can't be done safely. */
+function donePatch(text, day){
+  const t = parseTask('x.md', text, ''); if (t.readonly) return null;
+  let out = remindPatch(text, remindDone(t.remind)); if (out == null) return null;
+  out = fmSetKey(out, 'status', 'done'); return out == null ? null : fmSetKey(out, 'completed', t.completed || day);
 }
 /* R2-26: sort "By tags". Each task's tags are put in order, then compared one by one like words in a dictionary:
    numbers as numbers (2 before 10) and before words, case ignored, untagged last; equal → 0 (the caller keeps its
@@ -1465,7 +1660,7 @@ function busy(d){ S.busy = Math.max(0, S.busy + d); setStat(); }
 function storeError(e, what){
   if (e instanceof OfflineError){ S.offline = true; setStat(); toast(`You're offline — ${what || 'change'} not saved.`); return; }
   if (e instanceof AuthError){ reauth(); return; }
-  if (e instanceof FolderError){ toast(e.message); return; }
+  if (e instanceof FolderError){ toast(e.message, e instanceof FolderGone ? 9000 : undefined); if (e instanceof FolderGone) folderGoneAsk(e); return; }
   if (e instanceof ReadOnlyError){ toast(`Read-only: this folder needs a newer version of the app — ${what || 'change'} not saved. Tap Reload.`); return; }
   toast(`${what ? what[0].toUpperCase() + what.slice(1) : 'That'} failed: ${e.message}`); console.error(e);
 }
@@ -1491,7 +1686,7 @@ async function loadAll(){
     keepOpenEdit(prev);
     S.offline = false;
     syncLists(); render();
-    setTimeout(() => { rmdPrune(); remindTick().catch(() => {}); }, 300);   // R2-22: reminders due while the app was closed
+    setTimeout(() => { rmdPrune(); remindTick().catch(() => {}); openLinked(); }, 300);   // R2-22: reminders due while the app was closed
   } finally { busy(-1); }
 }
 /* T1-1: a full load replaces every task object. The open drawer must not end up holding a newer version than the text
@@ -1556,10 +1751,20 @@ function guardWrites(store){                       // R2-5 step 0: no writes whi
     }
   }
 }
+/* Two files with the same id (an OneDrive conflict copy, or Keep both): the one with the shorter name holds the id, the
+   other gets `<id>~<file>` and dupOf. The lists show one row for them, with ⚠ "2 copies" (R3-4). */
 function addParsed(map, t){
-  if (map.has(t.id) && map.get(t.id).file !== t.file){ t.dupOf = t.id; t.id = t.id + '~' + t.file; }
+  const x = map.get(t.id);
+  if (x && x.file !== t.file && !t.noId){
+    const loser = !x.isNew && S.editing !== x.id && (t.file.length - x.file.length || (t.file < x.file ? -1 : 1)) < 0 ? x : t;
+    if (loser === x) map.set(t.id, t);
+    loser.dupOf = loser.id; loser.id = loser.id + '~' + loser.file; map.set(loser.id, loser);
+    return;
+  }
   map.set(t.id, t);
 }
+function twinIndex(){ const m = new Map(); for (const x of all()) if (x.dupOf && S.tasks.has(x.dupOf)) (m.get(x.dupOf) || m.set(x.dupOf, []).get(x.dupOf)).push(x); return m; }
+const twinsOf = t => S.twins?.get(t.id) || [];
 function healTwin(id){                             // the file that held this id is gone: a same-id twin (⚠) takes the id back
   const twin = [...S.tasks.values()].find(x => x.dupOf === id); if (!twin || S.tasks.has(id)) return;
   S.tasks.delete(twin.id); if (S.editing === twin.id) S.editing = id;
@@ -1574,17 +1779,17 @@ function syncLists(){                               // R2-5: the root, the folde
   if (!S.lists.includes(S.list)) S.list = ''; }
 
 /* _todo.json: version-checked, merged on conflict (S-3) */
-/* R2-22: the folder stays at format 4 until the first reminder is written there (then 5), so a folder without reminders
-   is still usable by older builds. The format never goes down. */
+/* The folder's format goes up only when something needs it, so older builds stay usable: 4, then 5 with the first
+   reminder (R2-22), then 6 with the first entry that isn't a plain date and time (R3-1). It never goes down. */
 function cfgFormat(){ const want = S.formatWant && S.formatWant.store === S.store ? S.formatWant.f : 0;
   return Math.min(DATA_FORMAT, Math.max(BASE_FORMAT, Number(S.cfgExtra?.format) || 0, want)); }
 function cfgText(){ return JSON.stringify({ ...S.cfgExtra, format: cfgFormat(), folders: S.lists.filter(Boolean) }, null, 2) + '\n'; }
-const needsFormat5 = t => (t.remind || []).length > 0 || !!t.remind_text;
+const needsFormat = t => (t.remind || []).some(e => isRemind(e) && !remindPlain(e)) ? 6 : (t.remind || []).length || t.remind_text ? 5 : 0;
 async function ensureFormat(f){                     // before a file with format-f keys is written: say so in _todo.json first
   if ((Number(S.cfgExtra?.format) || 0) >= f) return true;
   S.formatWant = { store:S.store, f };
   const ok = await saveConfig();
-  if (ok){ S.cfgExtra = { ...S.cfgExtra, format:f }; logNote(`folder data format → ${f} (first reminder)`); }
+  if (ok){ S.cfgExtra = { ...S.cfgExtra, format:f }; logNote(`folder data format → ${f} (${f === 6 ? 'first format-6 reminder' : 'first reminder'})`); }
   return ok;
 }
 async function mergeConfigFromDisk(){
@@ -1630,10 +1835,12 @@ async function moveFile(t, dir, name = null){              // R2-32: name = a ne
 }
 async function saveTask(t, { force = false, text: given = null, conflict = 'ask' } = {}){
   if (t.readonly){ toast(`"${t.title}" has unreadable frontmatter — fix the file by hand first.`); return false; }
-  const text = given ?? serializeTask(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
+  const kept = remindTidy(t.remind, today(), remindRepeats(t));      // R3-4: the one place that tidies old remind dates
+  if (kept.length !== (t.remind || []).length){ t.remind = kept; if (given != null) given = remindPatch(given, kept) ?? given; }
+  const text = given ?? taskText(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
   busy(1);
   try {
-    if (needsFormat5(t) && !S.tooNew && !(await ensureFormat(5))){ toast('Could not update the folder to data format 5 — the reminder was not saved.'); return false; }
+    const nf = needsFormat(t); if (nf && !S.tooNew && !(await ensureFormat(nf))){ toast(`Could not update the folder to data format ${nf} — the reminder was not saved.`); return false; }
     const dir = t.list || '', pre = dir ? dir + '/' : '';
     if (t.isNew || !t.file){
       if (t.file && dirOf(t.file) !== dir) t.file = pre + baseName(t.file);
@@ -1648,6 +1855,7 @@ async function saveTask(t, { force = false, text: given = null, conflict = 'ask'
       if (expected !== undefined && (force || text !== t.raw)) t.version = await S.store.write(t.file, text, expected);   // a pure move writes nothing
       if (dirOf(t.file) !== dir) await moveFile(t, dir);
     }
+    if (text !== t.raw) t.before = t.raw;
     t.raw = text; t.isNew = false; t.diskChanged = false; t.unknown = unknownBits(t);
     S.offline = false; return true;
   } catch (e){
@@ -1666,7 +1874,7 @@ async function removeTask(t, { trash = true } = {}){
       try { await S.store.remove(t.file, t.version); }
       catch (e){ if (entry) await trashDrop(entry).catch(() => {}); throw e; }     // not deleted → no trash entry either
     }
-    S.tasks.delete(t.id); return { trash: entry };
+    S.tasks.delete(t.id); healTwin(t.id); return { trash: entry };
   }
   catch(e){ if (e instanceof ConflictError){ toast(`"${t.title}" changed elsewhere — not deleted. Reload and try again.`); return false; } storeError(e, 'delete'); return false; }
   finally { busy(-1); }
@@ -1850,7 +2058,7 @@ async function poll(force){
   polling = true; S.syncing = true; setStat();
   try {
     const ch = await S.store.changes();
-    S.offline = false;
+    S.offline = false; S.folderGone = false;
     const before = folderSnap();
     if (ch && ch.length) await applyChanges(ch);
     const was = S.lists.join('\n'); syncLists(); if (S.lists.join('\n') !== was) render();   // R2-5: a folder made, renamed or deleted elsewhere (no task changed)
@@ -1858,6 +2066,7 @@ async function poll(force){
   } catch (e){
     if (e instanceof OfflineError){ S.offline = true; }
     else if (e instanceof AuthError){ reauth(); }
+    else if (e instanceof FolderGone){ if (!S.folderGone){ S.folderGone = true; logNote('task folder: deleted'); toast(e.message, 12000); } folderGoneAsk(e); }     // the list stays on screen; saving says the same
     else console.warn('poll', e);
   } finally { polling = false; S.syncing = false; setStat(); }
 }
@@ -1905,11 +2114,13 @@ async function applyChanges(ch){
 }
 
 /* ---------------- rendering: the list view (R1-12) ---------------- */
-function matches(t){ if (!S.q) return true; const q = S.q.toLowerCase();
+function matches(t){ return !S.q || matchesQ(t, S.q.toLowerCase()) || twinsOf(t).some(x => matchesQ(x, S.q.toLowerCase())); }
+function matchesQ(t, q){
   return t.title.toLowerCase().includes(q) || (t.body||'').toLowerCase().includes(q) || t.collections.some(c => c.toLowerCase().includes(q)); }
-function visibleSelf(t){ if (t.status === 'archived' && !S.showArchived) return false; if (t.status === 'done' && !S.showDone) return false; return true; }
+const statusShown = t => !(t.status === 'archived' && !S.showArchived) && !(t.status === 'done' && !S.showDone);
+function visibleSelf(t){ return !(t.dupOf && S.tasks.has(t.dupOf)) && (statusShown(t) || twinsOf(t).some(statusShown)); }   // R3-4: two copies share one row, shown when either would be
 function visible(t){ if (!visibleSelf(t)) return false; return matches(t) || descendants(t.id).some(d => visibleSelf(d) && matches(d)); }
-function subtasksOf(t){ return kids(t.id).filter(k => k.status !== 'archived'); }
+function subtasksOf(t){ return kids(t.id).filter(k => k.status !== 'archived' && !k.dupOf); }
 
 function prefixHTML(t){
   const p = prefixOf(t);
@@ -1927,10 +2138,11 @@ const sortKey = () => S.view === 'due' ? 'todo.sort|today' : 'todo.sort|folder:'
 function sortMode(){ const v = ls.get(sortKey(), S.view === 'due' ? 'tags' : 'manual');   // R2-37: Date only in folder views
   return v === 'tags' ? 'tags' : v === 'date' && S.view !== 'due' ? 'date' : 'manual'; }
 const byTags = (a, b) => tagCmpL(a.collections, b.collections) || byOrder(a, b);
-/* R2-37: earliest due first (overdue, today, later), then a due that isn't a real date, then no date; same date = manual order */
-const dueRank = t => isYmd(t.due) ? 0 : t.due ? 1 : 2;
-const byDue = (a, b) => dueRank(a) - dueRank(b) || (dueRank(a) === 0 ? a.due.localeCompare(b.due) : 0) || byOrder(a, b);
-function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDue : byOrder; }
+/* R2-37 / R3-4: by the main date, earliest first (overdue, today, later), then a due that isn't a real date, then no date;
+   same date = manual order */
+const dateRank = t => mainDate(t, today()).d ? 0 : t.due ? 1 : 2;
+const byDate = (a, b) => dateRank(a) - dateRank(b) || mainDate(a, today()).d.localeCompare(mainDate(b, today()).d) || byOrder(a, b);
+function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDate : byOrder; }
 function fltLoad(){ const f = ls.get('todo.filter', null) || {}; return { tags: Array.isArray(f.tags) ? f.tags.map(String) : [], folders: Array.isArray(f.folders) ? f.folders.map(String) : [] }; }
 function fltSave(){ ls.set('todo.filter', S.flt); }
 const fltFolderOn = () => S.view === 'due' && S.flt.folders.length > 0;
@@ -1944,9 +2156,20 @@ const rowOk = t => visibleSelf(t) && matches(t) && fltSelf(t);
 function rowShown(t){ if (!visibleSelf(t)) return false; return rowOk(t) || descendants(t.id).some(rowOk); }
 /* the date column (R2-29): M/D, with the year when it's another year */
 function dueShort(d){ if (!isYmd(d)) return ''; const [y, m, dd] = d.split('-').map(Number); return m + '/' + dd + (y !== new Date().getFullYear() ? '/' + String(y).slice(2) : ''); }
-function dueCls(t){ if (!t.due) return 'due-nodue'; if (!isYmd(t.due)) return 'due-bad'; if (t.status === 'done' || t.status === 'archived') return 'due-done';
-  const n = today(); return t.due > n ? 'due-later' : t.due === n ? 'due-today' : 'due-over'; }
+function dateCls(t, d){ if (t.status === 'done' || t.status === 'archived') return 'due-done'; const n = today(); return d > n ? 'due-later' : d === n ? 'due-today' : 'due-over'; }
 const CAL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="2"/><path d="M2 7h12M5.5 2v3M10.5 2v3"/></svg>';
+const BELL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a4 4 0 0 0-4 4v2.6L2.8 11.4h10.4L12 8.8V6.2a4 4 0 0 0-4-4zM6.6 13.6a1.6 1.6 0 0 0 2.8 0"/></svg>';
+/* R3-4: the dates on a row: the main date; on the PC both, when there are two. 🔔 = remind, 📅 = due, a red ! = due today */
+function rowDates(t, how){
+  const day = today(), m = mainDate(t, day), r = remindCount(t.remind, day), out = [];
+  const btn = (kind, d) => {
+    const lbl = kind === 'remind' ? 'Remind ' + remindOn(t.remind, d).map(remindWords).join('; ') : 'Due ' + niceDate(d), now = kind === 'due' && d === day && dateCls(t, d) === 'due-today';
+    return `<button class="row-date ${dateCls(t, d)}" data-g="date" data-k="${kind}" title="${esc(lbl + (now ? ' (today)' : ''))}. ${how}" aria-label="${esc(lbl)}">${now ? '<span class="row-duenow" aria-hidden="true">!</span>' : ''}${kind === 'due' ? CAL_SVG : BELL_SVG}<span class="row-md">${dueShort(d)}</span></button>`; };
+  if (!IS_PHONE && r && isYmd(t.due)) out.push(btn('remind', r), btn('due', t.due));
+  else if (m.d) out.push(btn(m.kind, m.d));
+  if (t.due && !isYmd(t.due) && (!IS_PHONE || !m.d)) out.push(`<button class="row-date due-bad" data-g="date" data-k="due" title="Due “${esc(t.due)}” (not a real date). ${how}" aria-label="Due “${esc(t.due)}” (not a real date)">⚠</button>`);
+  return out.join('') || `<button class="row-date due-nodue" data-g="date" data-k="remind" title="No date. ${how}" aria-label="No date">${BELL_SVG}</button>`;
+}
 function rowHTML(t, depth, opts = {}){
   const subs = subtasksOf(t); const doneN = subs.filter(k => k.status === 'done').length; const open = subs.length - doneN;
   const strays = opts.flat ? 0 : strayCount(t);
@@ -1954,20 +2177,20 @@ function rowHTML(t, depth, opts = {}){
   const kidsShown = opts.flat ? [] : subs.filter(rowShown).sort(opts.cmp || byOrder);
   const forced = !opts.flat && fltOn() && !rowOk(t) && kidsShown.length > 0;              // R2-27: shown for a matching subtask → open it
   const expanded = (S.expanded.has(t.id) || forced) && !opts.flat;
-  const warn = t.unknown?.length || t.readonly || t.dupOf;
-  const warnTip = t.readonly ? 'Unreadable frontmatter' : t.dupOf ? `Two files share id ${t.dupOf} — often a conflict copy` : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
+  const warn = t.unknown?.length || t.readonly, twins = twinsOf(t);
+  const warnTip = t.readonly ? 'Unreadable frontmatter' : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
   const inToday = !!opts.arrows, tags = t.collections || [];
   const l2 = S.details;                                                                     // R2-28 (+2026-12-21): every row, "＋ tag" when untagged
   const cls = ['row', depth ? 'sub' : '', t.status === 'done' ? 'done' : '', t.isNew ? 'new-unsaved' : '', l2 ? 'has-l2' : ''].join(' ');
   const how = IS_PHONE ? 'Tap: choices · hold, then slide up/down' : 'Click: choices · drag up/down';
   const l2html = !l2 ? '' : `<div class="row-l2" data-act="open"><button class="row-tags" data-g="tags" title="Tags. ${how}: the number" aria-label="Tags: ${esc(tags.join(', ') || 'none')}">${tags.map(g => `<span class="row-pill">${esc(g)}</span>`).join('') || '<span class="row-addtag">＋ tag</span>'}</button></div>`;
-  const arrows = !IS_PHONE && isYmd(t.due) ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${t.due === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${t.due === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
-  const dlabel = !t.due ? 'No due date' : isYmd(t.due) ? 'Due ' + niceDate(t.due) : `Due “${t.due}” (not a real date)`;
-  const date = `<button class="row-date ${dueCls(t)}" data-g="date" title="${esc(dlabel)}. ${how}" aria-label="${esc(dlabel)}">${isYmd(t.due) ? dueShort(t.due) : t.due ? '⚠' : CAL_SVG}</button>`;
+  const md = mainDate(t, today()).d;
+  const arrows = !IS_PHONE && md ? `<span class="row-arr"><button class="qbtn qarrow" data-act="q-up" title="A day later" aria-label="A day later">↑</button><button class="qbtn qarrow qdot${md === today() ? ' qhide' : ''}" data-act="q-dot" title="Today" aria-label="Today"${md === today() ? ' tabindex="-1" aria-hidden="true"' : ''}>●</button><button class="qbtn qarrow" data-act="q-down" title="A day earlier" aria-label="A day earlier">↓</button></span>` : '';
+  const date = rowDates(t, how);
   const folder = l2 && inToday ? `<div class="act-l2"><button class="row-folder" data-fold="1" title="Folder “${esc(fname(t.list))}”: open it or move the task">${esc(fname(t.list))}</button></div>` : '';
   let html = `<div class="${cls}" data-id="${esc(t.id)}" data-depth="${depth}"${opts.sec ? ` data-sec="${opts.sec}"` : ''}${opts.band ? ` style="--rowbg:${opts.band}"` : ''}>
     ${depth ? `<div class="ind" style="width:calc(${depth*22}px*var(--z))"></div>` : ''}<div class="pfx"${depth ? ` style="left:calc(${depth*22}px*var(--z))"` : ''}>${prefixHTML(t)}</div>
-    <div class="row-mid"><div class="ttl" data-act="open" tabindex="0" role="button" style="padding-left:4px">${esc(t.title)}${t.repeat && parseRepeat(t.repeat) ? `<span class="rep-ico" title="Repeats: ${esc(t.repeat)}">↻</span>` : ''}${rmdIcon(t)}${warn ? `<span class="wflag" title="${esc(warnTip)}">⚠</span>` : ''}${away != null ? `<span class="stray-chip" title="This subtask's file is in “${esc(fname(away))}”, not in its parent's folder — ⚠ on the parent moves it">⚠ in ${esc(fname(away))}</span>` : ''}</div>${l2html}</div>
+    <div class="row-mid"><div class="ttl" data-act="open" tabindex="0" role="button" style="padding-left:4px">${esc(t.title)}${t.repeat && parseRepeat(t.repeat) ? `<span class="rep-ico" title="Repeats: ${esc(t.repeat)}">↻</span>` : ''}${twins.length ? `<button class="row-dup" data-act="twins" title="${twins.length + 1} files have this task's id, often a conflict copy. ${IS_PHONE ? 'Tap' : 'Click'} to compare them and keep one">⚠ ${twins.length + 1} copies</button>` : ''}${warn ? `<span class="wflag" title="${esc(warnTip)}">⚠</span>` : ''}${away != null ? `<span class="stray-chip" title="This subtask's file is in “${esc(fname(away))}”, not in its parent's folder — ⚠ on the parent moves it">⚠ in ${esc(fname(away))}</span>` : ''}</div>${l2html}</div>
     <div class="act"><div class="act-l1">${subs.length && !opts.flat ? `<button class="badge ${open?'open':''}" data-act="expand" title="${doneN} of ${subs.length} subtasks done — tap to ${expanded?'collapse':'expand'}">${doneN}/${subs.length}</button>` : ''}${strays ? `<button class="stray-btn" data-act="strays" title="${strays} subtask${strays > 1 ? 's are' : ' is'} in another folder — tap to move ${strays > 1 ? 'them' : 'it'} here">⚠ ${strays}</button>` : ''}${arrows}${date}</div>${folder}<button class="row-more" data-act="menu" title="More" aria-label="More">⋮</button></div>
   </div>`;
   if (expanded){
@@ -1997,7 +2220,7 @@ function addSubHTML(t, depth){
 }
 function render(){
   if (S.gesture?.held || S.dragging){ S.renderLater = true; return; }     // R2-29 / R2-36: never redraw the rows under a finger that's sliding or dragging
-  S.renderDay = today(); S.rmdSig = rmdSig();
+  S.renderDay = today(); S.twins = twinIndex();
   syncListsQuiet();
   $('#list-label').textContent = S.view === 'due' ? 'Today' : fname(S.list);
   $('#ver').textContent = BUILD;                     // R2-10: the build in the header; the version is in Settings
@@ -2037,22 +2260,23 @@ function syncListsQuiet(){ if (S.list && S.lists.length && !S.lists.includes(S.l
 /* R2-2 Today view: time runs upward. Upcoming (collapsed; furthest first, "+ N later" on top) · Today (always open) ·
    Overdue (collapsed; most recent first). Collapse state lasts for this app session only. */
 const TODAY_OPEN = { up:false, over:false, later:false };
-/* R2-8 Hidden D: open tasks (not done, not archived) with a real YYYY-MM-DD due before today — the Today view's Overdue,
+/* R2-8 Hidden D: open tasks (not done, not archived) whose main date (R3-4) is before today — the Today view's Overdue,
    whatever Show done or the search say */
-function overdueCount(){ const now = today(); return all().filter(t => t.due && /^\d{4}-\d{2}-\d{2}$/.test(t.due) && t.due < now && t.status !== 'done' && t.status !== 'archived' && !t.isNew).length; }
+function overdueCount(){ const now = today(); return all().filter(t => !t.dupOf && mainDate(t, now).d && mainDate(t, now).d < now && t.status !== 'done' && t.status !== 'archived' && !t.isNew).length; }
 const odBadge = n => n ? ` <span class="od-badge" title="${n} overdue">${n}</span>` : '';
 function renderToday(rows){
   const now = today(), wk = addDays(7);
-  const all0 = all().filter(t => t.due && /^\d{4}-\d{2}-\d{2}$/.test(t.due) && visibleSelf(t) && matches(t));
+  const dOf = new Map(all().map(t => [t, mainDate(t, now).d])), D = t => dOf.get(t);       // R3-4: every task with a remind or due date, once, under its main date
+  const all0 = all().filter(t => D(t) && visibleSelf(t) && matches(t));
   const pool = all0.filter(fltSelf), cmp = viewCmp();                               // R2-27 filter; R2-26 order inside each day
   lvBar(all0.length - pool.length);
-  const desc = (a, b) => b.due.localeCompare(a.due) || cmp(a, b);
-  const soon = pool.filter(t => t.due > now && t.due <= wk).sort(desc), later = pool.filter(t => t.due > wk).sort(desc);
-  const tod = pool.filter(t => t.due === now).sort(sortMode() === 'manual' ? todayCmp(now) : cmp), over = pool.filter(t => t.due < now).sort(desc);
+  const desc = (a, b) => D(b).localeCompare(D(a)) || cmp(a, b);
+  const soon = pool.filter(t => D(t) > now && D(t) <= wk).sort(desc), later = pool.filter(t => D(t) > wk).sort(desc);
+  const tod = pool.filter(t => D(t) === now).sort(sortMode() === 'manual' ? todayCmp(now) : cmp), over = pool.filter(t => D(t) < now).sort(desc);
   /* R2-29: day backgrounds — today faint green; other days alternate per date, so one day's tasks share a background */
   let bandN = 0, bandDay = null;
   const band = d => { if (d === now) return 'var(--band-today)'; if (d !== bandDay){ bandDay = d; bandN++; } return bandN % 2 ? 'var(--band-a)' : 'var(--band-b)'; };
-  const rowsOf = (list, sec) => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(t.due), sec })).join('');
+  const rowsOf = (list, sec) => list.map(t => rowHTML(t, 0, { flat:true, arrows:true, band: band(D(t)), sec })).join('');
   const head = (key, name, n, extra = '') => `<div class="group-head tday-group"><button class="tday-head" data-tday="${key}" aria-expanded="${TODAY_OPEN[key]}">${TODAY_OPEN[key] ? '▾' : '▸'} ${name} · ${n}${extra}</button></div>`;
   let html = head('up', 'Upcoming', soon.length + later.length);
   if (TODAY_OPEN.up){
@@ -2061,7 +2285,7 @@ function renderToday(rows){
     html += rowsOf(soon);
   }
   html += `<div class="group-head tday-group" id="tday-today"><span class="tday-head tday-fixed">Today · ${tod.length}</span></div>`;
-  html += rowsOf(tod, 'tod') || `<div class="empty-hint">${fltOn() && all0.some(t => t.due === now) ? 'Nothing due today matches the filter.' : 'Nothing due today.'}</div>`;
+  html += rowsOf(tod, 'tod') || `<div class="empty-hint">${fltOn() && all0.some(t => D(t) === now) ? 'Nothing for today matches the filter.' : 'Nothing for today.'}</div>`;
   html += head('over', 'Overdue', over.length, odBadge(overdueCount()));          // stays collapsed (R2-8 Hidden D)
   if (TODAY_OPEN.over) html += rowsOf(over);
   rows.innerHTML = html;
@@ -2077,27 +2301,43 @@ function todayToggle(key){
 }
 /* quick reschedule (Today view ↑ ↓ ●, ⋯ → Change due date…): only due: changes; a recurring task moves just this occurrence.
    R2-13: an empty date clears it ("No date"). */
-async function setDue(t, due, old = t.due){
-  if (due === t.due && due === old) return;
-  t.due = due; render(); syncEditorDue(t);
-  if (!(await saveField(t, 'due'))){ t.due = old; render(); syncEditorDue(t); return; }      // R2-29: only the due: line changes
-  render();
-  showUndo(`“${t.title}” → ${!due ? 'no date' : due === today() ? 'today' : niceDate(due)}`, async () => {
-    t.due = old; render(); await saveField(t, 'due'); render(); syncEditorDue(t);
-  });
+/* every change of a due date goes through this: its relative reminders follow (R3-1) */
+function applyDue(t, due, from = t.remind){ if (due !== t.due || from !== t.remind) t.remind = remindDue(from, due); t.due = due; }
+/* A date changes from the list (popup, swipe, drag, arrows): one write of the due: and remind: lines, then Undo, which names
+   the date it moved (R3-4: the row may switch from 🔔 to 📅). kind = 'due' | 'remind'; `which` = the reminders that move
+   (none = add a remind date); to = '' removes it. `old` = the dates before (the arrows' quick taps). */
+const mdText = d => pd(d).toLocaleDateString('en-US', { month:'short', day:'numeric', ...(d.slice(0, 4) === today().slice(0, 4) ? {} : { year:'numeric' }) });
+function datesTo(t, kind, to, which, old){
+  if (kind === 'due'){ applyDue(t, to, old.remind); return; }
+  t.remind = !to ? old.remind.filter(e => !which.includes(e)) : which.length ? remindMoveDate(old.remind, which, to) : [...new Set([...old.remind, to])];
 }
-/* R2-14: ↑ / ↓ move the due date a day later / earlier. Quick taps add up and are saved once, after a short pause;
+async function setDate(t, kind, to, which = [], old = { due:t.due, remind:t.remind || [] }){
+  const back = () => { t.due = old.due; t.remind = old.remind; render(); syncEditorDue(t); };
+  datesTo(t, kind, to, which, old);
+  if (t.due === old.due && JSON.stringify(t.remind) === JSON.stringify(old.remind)) return back();
+  render(); syncEditorDue(t);
+  if (!(await saveField(t, kind))) return back();             // R2-29: only the due: and remind: lines change
+  render();
+  const what = kind === 'due' ? 'Due date' : 'Remind date';
+  showUndo((to ? `${what} → ${mdText(to)}` : `${what} removed`) + ` · “${t.title}”`, async () => { back(); await saveField(t, kind); render(); syncEditorDue(t); });
+}
+const setDue = (t, due) => setDate(t, 'due', due);
+/* what a swipe, drag or arrow on the shown date moves: the due date, or every reminder on the shown remind date */
+function dateHandle(t, kind){
+  if (kind === 'due') return { kind, d: isYmd(t.due) ? t.due : '', which:[] };
+  const d = remindCount(t.remind, today()); return { kind:'remind', d, which: remindOn(t.remind, d) };
+}
+/* R2-14: ↑ / ↓ move the main date a day later / earlier. Quick taps add up and are saved once, after a short pause;
    Undo goes back to the date before the first tap. */
 const BUMPS = new Map();
 function ymdAdd(d, n){ const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1, dd + n);
   return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
-function bumpDue(t, n){
-  if (!isYmd(t.due)) return;
-  let b = BUMPS.get(t.id); if (!b){ b = { old: t.due }; BUMPS.set(t.id, b); }
-  t.due = ymdAdd(t.due, n); render();
-  if (S.editing === t.id && $('#f-due')){ $('#f-due').value = t.due; updateSnapshotField('due', t.due); dueClearUI(); }
+function bumpDate(t, n){
+  let b = BUMPS.get(t.id);
+  if (!b){ const m = mainDate(t, today()); if (!m.d) return; b = { ...dateHandle(t, m.kind), n:0, old:{ due:t.due, remind:t.remind || [] } }; BUMPS.set(t.id, b); }
+  b.n += n; datesTo(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); render(); syncEditorDue(t);
   clearTimeout(b.timer);
-  b.timer = setTimeout(() => { BUMPS.delete(t.id); const to = t.due; t.due = b.old; if (to !== b.old) setDue(t, to, b.old); else render(); }, 700);
+  b.timer = setTimeout(() => { BUMPS.delete(t.id); t.due = b.old.due; t.remind = b.old.remind; if (b.n) setDate(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); else { render(); syncEditorDue(t); } }, 700);
 }
 /* ---------------- R2-26 … R2-30: the list view's bar, popups and gestures ----------------
    One popup component (lvSheet, on top of modal): a bottom sheet on the phone, centred on the PC. One tap applies a
@@ -2107,12 +2347,20 @@ function bumpDue(t, n){
    If-Match versions; a file the line edit can't handle is written whole, as before */
 const SAVEQ = new Map();
 function saveField(t, key){
-  const run = () => saveTask(t, { text: !t.isNew && t.raw != null ? fmSetKey(t.raw, key, key === 'due' ? t.due : t.collections) : null });
+  const run = () => {
+    let text = t.isNew || t.raw == null ? null : key === 'remind' ? t.raw : fmSetKey(t.raw, key, t[key]);
+    if (text != null && JSON.stringify(parseTask(t.file, t.raw, '').remind) !== JSON.stringify(t.remind)) text = remindPatch(text, t.remind);   // R3-1: the reminders that follow, in the same write
+    return saveTask(t, { text });
+  };
   const p = (SAVEQ.get(t.id) || Promise.resolve()).then(run, run);
   SAVEQ.set(t.id, p.catch(() => {}));
   return p;
 }
-function syncEditorDue(t){ if (S.editing === t.id && $('#f-due')){ $('#f-due').value = t.due; updateSnapshotField('due', t.due); dueClearUI(); } }
+function syncEditorDue(t){ if (S.editing !== t.id || !$('#f-due')) return;
+  const clean = S.snapshot && JSON.stringify(rmdDrawerList()) === JSON.stringify(JSON.parse(S.snapshot.fields).rmd);
+  $('#f-due').value = t.due;
+  if (clean){ rmdFill(t); updateSnapshotField('rmd', rmdDrawerList()); } else rmdRender();      // reminders you changed in the editor keep your changes
+  updateSnapshotField('due', t.due); dueClearUI(); }
 function syncEditorTags(t){                            // the open editor follows, unless its Tags box has your own unsaved typing
   if (S.editing !== t.id || !S.snapshot) return;
   if ($('#f-coll').value !== JSON.parse(S.snapshot.fields).coll) return;
@@ -2132,32 +2380,61 @@ function lvSheet(build, onAction, { onKey = null } = {}){
 }
 const shHead = (title, sub) => `<div class="sh-head"><div class="sh-hd"><h3 class="sh-title" id="modal-title">${esc(title)}</h3><div class="sh-sub">${sub}</div></div><button class="sh-x" data-a="x" aria-label="Close">✕</button></div>`;
 
-/* ---- R2-29: the date popup ---- */
-function datePopup(t){
-  const td = today(), d0 = isYmd(t.due) ? t.due : td, dow = pd(td).getDay();
+/* ---- R2-29 / R3-4: the date popup: all of the task's dates; the picked one is what the choices below change ---- */
+function datePopup(t, kind = 'due'){
+  const td = today(), dow = pd(td).getDay(), h0 = dateHandle(t, kind);
   const nextMon = ymdAdd(td, ((8 - dow) % 7) || 7), nextSat = ymdAdd(td, ((6 - dow + 7) % 7) || 7);
   const md = d => { const [y, m, dd] = d.split('-').map(Number); return m + '/' + dd + (y !== +td.slice(0, 4) ? '/' + String(y).slice(2) : ''); };
-  const opts = [['sh-big', '↑', '1 day later', ymdAdd(d0, 1)], ['sh-big', '●', 'Today', td], ['sh-big', '↓', '1 day earlier', ymdAdd(d0, -1)],
-    ['', '−1 week', '', ymdAdd(d0, -7)], ['', 'Tomorrow', '', ymdAdd(td, 1)], ['', '+1 week', '', ymdAdd(d0, 7)],
-    ['', 'Next Mon', '', nextMon], ['', 'Weekend', '', nextSat], ['', '+1 month', '', addMonth(d0, 1)]];
-  let cal = false, vy = +d0.slice(0, 4), vm = +d0.slice(5, 7);
+  const list = [...(t.remind || [])].filter(isRemind).sort();
+  let sel = kind === 'due' ? 'due' : h0.which.length ? list.indexOf([...h0.which].sort()[0]) : 'new', cal = false, vy, vm;      // sel: 'due', a reminder's place in the list, or 'new' (a remind date to add)
+  const cur = () => sel === 'due' ? (isYmd(t.due) ? t.due : '') : sel === 'new' ? '' : rmParse(list[sel]).d;
+  const calTo = () => { const d = cur() || td; vy = +d.slice(0, 4); vm = +d.slice(5, 7); }; calTo();
   const calHTML = () => {
     const first = new Date(vy, vm - 1, 1), n = new Date(vy, vm, 0).getDate();
     let cells = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => `<div class="rpk-dow">${w}</div>`).join('') + '<div></div>'.repeat(first.getDay());
     for (let i = 1; i <= n; i++){ const v = `${vy}-${String(vm).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
-      cells += `<button type="button" class="rpk-day${v === t.due ? ' rpk-on' : ''}${v === td ? ' rpk-today' : ''}" data-a="set:${v}">${i}</button>`; }
+      cells += `<button type="button" class="rpk-day${v === cur() ? ' rpk-on' : ''}${v === td ? ' rpk-today' : ''}" data-a="set:${v}">${i}</button>`; }
     return `<div class="sh-cal"><div class="rpk-nav"><button type="button" data-a="cm:-1" aria-label="Previous month">‹</button><span>${RPK_MON[vm - 1]} ${vy}</span><button type="button" data-a="cm:1" aria-label="Next month">›</button></div><div class="rpk-grid">${cells}</div></div>`;
   };
-  lvSheet(() => shHead(t.title, `Due ${t.due ? esc(dueText(t.due)) : 'no date'} · one tap changes it`) +
-    `<div class="sh-grid">${opts.map(([c, a, b, v]) => `<button type="button" class="sh-opt ${c}" data-a="set:${v}" title="${esc(niceDate(v))}">${a}${b ? `<small>${b}</small>` : ''}<small>${md(v)}</small></button>`).join('')}
+  const row = (k, icon, cls, text, extra = '') => `<div class="dp-item"><button type="button" class="dp-date${k === sel ? ' dp-on' : ''}" data-a="sel:${k}" aria-pressed="${k === sel}"><span class="${cls}">${icon}</span> ${esc(text)}</button>${extra}</div>`;
+  lvSheet(() => {
+    const d0 = cur() || td, p = typeof sel === 'number' ? rmParse(list[sel]) : null;
+    const opts = [['sh-big', '↑', '1 day later', ymdAdd(d0, 1)], ['sh-big', '●', 'Today', td], ['sh-big', '↓', '1 day earlier', ymdAdd(d0, -1)],
+      ['', '−1 week', '', ymdAdd(d0, -7)], ['', 'Tomorrow', '', ymdAdd(td, 1)], ['', '+1 week', '', ymdAdd(d0, 7)],
+      ['', 'Next Mon', '', nextMon], ['', 'Weekend', '', nextSat], ['', '+1 month', '', addMonth(d0, 1)]];
+    const canAnswer = e => rmdRingable(t) && remindTimed(e) && remindMs(e) <= Date.now();
+    return shHead(t.title, 'Its dates · pick one, then one tap below changes it') + `<div class="dp-list">
+      ${list.map((e, i) => row(i, BELL_SVG, dateCls(t, rmParse(e).d), remindWords(e), canAnswer(e) ? `<button type="button" class="dp-ans" data-a="ans:${i}">Answer…</button>` : '')).join('')}
+      ${row('new', BELL_SVG, 'due-nodue', '+ Remind date')}
+      ${row('due', CAL_SVG, isYmd(t.due) ? dateCls(t, t.due) : 'due-nodue', t.due ? 'Due ' + (isYmd(t.due) ? niceDate(t.due) : `“${t.due}” (not a real date)`) : '+ Due date')}</div>
+    ${p?.rel ? `<div class="sh-note dp-note">Moves this occurrence only: ${relWords(p.rel.n)} stays its rule.</div>` : sel === 'new' ? '<div class="sh-note dp-note">A date only. For a time, or before the due date: the editor’s Remind section.</div>' : ''}
+    <div class="sh-grid">${opts.map(([c, a, b, v]) => `<button type="button" class="sh-opt ${c}" data-a="set:${v}" title="${esc(niceDate(v))}">${a}${b ? `<small>${b}</small>` : ''}<small>${md(v)}</small></button>`).join('')}
       <button type="button" class="sh-opt sh-wide" data-a="cal" aria-expanded="${cal}">Pick a date…</button>${cal ? calHTML() : ''}
-      <button type="button" class="sh-opt sh-wide sh-none" data-a="set:"${t.due ? '' : ' disabled'}>No date</button></div>
-    <div class="btns"><button data-a="cancel">Cancel</button></div>`,
+      <button type="button" class="sh-opt sh-wide sh-none" data-a="set:"${(sel === 'due' ? t.due : p) ? '' : ' disabled'}>${sel === 'due' ? 'No due date' : p && (p.hm || p.rel) ? 'Remove this reminder' : 'No remind date'}</button></div>
+    <div class="btns"><button data-a="cancel">Cancel</button></div>`; },
   async a => {
+    if (a.startsWith('sel:')){ const v = a.slice(4); sel = v === 'due' || v === 'new' ? v : +v; calTo(); return 'redraw'; }
+    if (a.startsWith('ans:')){ const e = list[+a.slice(4)]; closeModal(); if ((get(t.id)?.remind || []).includes(e)) rmdPopup(get(t.id), e); return; }
     if (a === 'cal'){ cal = !cal; return 'redraw'; }
     if (a.startsWith('cm:')){ vm += +a.slice(3); if (vm < 1){ vm = 12; vy--; } if (vm > 12){ vm = 1; vy++; } return 'redraw'; }
-    if (a.startsWith('set:')){ const v = a.slice(4); closeModal(); if (v !== t.due) await setDue(t, v); }
+    if (a.startsWith('set:')){ const v = a.slice(4); closeModal(); await setDate(t, sel === 'due' ? 'due' : 'remind', v, typeof sel === 'number' ? [list[sel]] : []); }
   });
+}
+/* ---- R3-4: two files with one id: compare them (the conflict dialog's differences) and keep one ---- */
+function twinDialog(t){
+  const x = twinsOf(t)[0]; if (!x) return;
+  if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+  const rows = taskDiff(t, x), more = twinsOf(t).length - 1;
+  modal(`<h3>Two copies of one task</h3><p>These two files have the same id, often because the task was changed in two places at once. Keep one; the other goes to <b>Recently deleted</b>.${more ? ` (${more} more after this)` : ''}</p>
+    <div class="cf-diff"><p class="cf-src"><b>A:</b> <code>${esc(t.file)}</code><br><b>B:</b> <code>${esc(x.file)}</code></p>
+    ${rows.length ? rows.map(r => `<div class="cf-row${r.k === 'due' ? ' cf-due' : ''}"><div class="cf-k">${esc(r.name)}</div><div class="cf-v"><span class="cf-lbl">A</span>${esc(r.a) || '<i>none</i>'}</div><div class="cf-v"><span class="cf-lbl">B</span>${esc(r.b) || '<i>none</i>'}</div></div>`).join('') : '<p class="cf-same">No difference in the fields or notes.</p>'}</div>
+    <div class="btns cf-btns"><button data-a="cancel">Not now</button><button data-a="a">Keep A</button><button data-a="b">Keep B</button></div>`,
+    async a => { closeModal(); if (a !== 'a' && a !== 'b') return;
+      const lose = a === 'a' ? x : t, keep = a === 'a' ? t : x;
+      if (S.editing === lose.id || S.editing === keep.id) closeDrawer(true);
+      const r = await removeTask(lose); render(); if (!r) return;
+      toast(`Kept “${baseName(keep.file)}”. The other copy is in Recently deleted.`);
+    }, { sheet: IS_PHONE });
 }
 
 /* ---- R2-30: the tag editor ---- */
@@ -2261,11 +2538,12 @@ function tipHTML(){
   const pc = !IS_PHONE, tap = pc ? 'Click' : 'Tap';
   const today = S.view === 'due';
   return `<p><b>Sort · Manual:</b> your own order. ${pc ? 'Drag' : 'Hold, then drag'} a task to move it; the list opens a gap where it will land.${today ? ' In the Today view only the Today section drags, and the order counts for today on every device.' : ' Drag right = subtask of the task above, left = out a level.'}</p>
-    ${today ? '' : '<p><b>Sort · Date:</b> earliest due date first (overdue on top), no date last. Dragging is off.</p>'}
+    ${today ? '' : '<p><b>Sort · Date:</b> each task’s main date, earliest first (overdue on top), no date last. The main date is the due date once it’s today or past, else whichever comes first, remind or due. Dragging is off.</p>'}
     <p><b>Sort · Tags:</b> tasks sort by their tags: numbers first (1, 1a, 2, 10), then words, untagged last. Dragging is off; switch to <b>Manual</b> to drag.</p>
     <p><b>Filter:</b> show only tasks with the tags and folders you pick (this device only).</p>
     <p><b>Details:</b> show or hide each task's second line (tags and folder).</p>
-    <p><b>A task's date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move it a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
+    <p><b>The icons:</b> a bell is a remind date (when to start), a calendar the due date (the deadline), a red ! means due today.${pc ? '' : ' The phone shows the main one; tap it for all.'}</p>
+    <p><b>A task's date:</b> ${pc ? 'click for quick choices and a calendar, or drag it up (later) or down (earlier). The arrows move the main date a day.' : 'tap for quick choices and a calendar, or hold until it flashes, then slide up (later) or down (earlier) and let go.'}</p>
     <p><b>A task's tags:</b> ${pc ? 'click to add or remove tags, or drag up/down to change the task\'s number (up = higher in the day).' : 'tap to add or remove tags, or hold and slide up/down to change the task\'s number (up = higher in the day).'}</p>
     <p><b>Folder name</b> (Today view): ${tap.toLowerCase()} to open that folder or move the task.</p>`;
 }
@@ -2279,11 +2557,33 @@ document.addEventListener('click', e => { if (!$('#lv-tip').hidden && !e.target.
    in the day), a short buzz per step; let go to save, back at the start = no change. The list doesn't scroll while
    holding. PC (a mouse): press and drag up/down, starting after a 6 px dead zone; a plain click opens the popup.
    After a slide, the click that follows the lift-off is swallowed. */
+/* R3-11: a gesture must always end. A touch belongs to the element it started on: when that row is redrawn or removed, its
+   touchmove/touchend no longer reach the list or the document, only the old element. So the element itself is followed
+   (followTouch). And whatever is still going on when a new press starts, or when the app goes to the background or comes
+   back, is stuck: gestureReset ends it, changes nothing, and writes a line to the Diagnostics log. */
+function followTouch(e, move, end){
+  const n = e.target, off = () => { n.removeEventListener('touchmove', move); n.removeEventListener('touchend', up); n.removeEventListener('touchcancel', up); };
+  const up = ev => { off(); end(ev); };
+  n.addEventListener('touchmove', move, { passive:false }); n.addEventListener('touchend', up); n.addEventListener('touchcancel', up);
+  return off;
+}
+const gestureResets = [];                       // each: () => what was stuck ('' = nothing)
+function gestureReset(why){
+  const stuck = gestureResets.map(f => { try { return f(); } catch (e){ console.warn('gesture reset', e); return 'error'; } }).filter(Boolean);
+  if (S.dragging || S.gesture){ stuck.push('leftover flag'); S.dragging = false; S.moving = false; S.gesture = null; }
+  if (!stuck.length) return;
+  logNote(`gesture reset (${why}): ${stuck.join(', ')}`);
+  if (S.renderLater){ S.renderLater = false; render(); }
+}
+document.addEventListener('pointerdown', e => { if (e.isPrimary) gestureReset('new press'); }, true);
+document.addEventListener('visibilitychange', () => gestureReset(document.visibilityState === 'visible' ? 'app back' : 'app left'));
+window.addEventListener('pagehide', () => gestureReset('app left'));
+window.addEventListener('blur', () => gestureReset('window left'));
 const HOLD_MS = 450, STEP = 26, DEAD = 6, G_SLOP = 10;
 let noClickUntil = 0;
 /* the tasks a row is sorted with: the same due date (Today view), or the same folder and parent (a folder view) */
 function peersOf(t){
-  if (S.view === 'due') return all().filter(x => !x.isNew && x.due === t.due && visibleSelf(x));
+  if (S.view === 'due') { const d = mainDate(t, today()).d; return all().filter(x => !x.isNew && mainDate(x, today()).d === d && visibleSelf(x)); }
   const p = hasParent(t) ? t.parent : '';
   return all().filter(x => !x.isNew && x.list === t.list && (hasParent(x) ? x.parent : '') === p && visibleSelf(x));
 }
@@ -2306,13 +2606,13 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
 (() => {
   const rowsEl = $('#rows'), bub = $('#lv-bubble');
   let G = null;
-  const refind = () => rowsEl.querySelector(`.row[data-id="${CSS.escape(G.id)}"] [data-g="${G.kind}"]`);
+  const refind = () => rowsEl.querySelector(`.row[data-id="${CSS.escape(G.id)}"] [data-g="${G.kind}"]${G.dk ? `[data-k="${G.dk}"]` : ''}`);
   function bubble(){
     const t = get(G.id); if (!t) return;
     const Z = PAGE_ZOOM, r = G.b.getBoundingClientRect();
     if (G.kind === 'date'){
       const to = ymdAdd(G.base, G.steps), s = G.steps;
-      bub.innerHTML = `${esc(niceDate(to))}<small>${s ? (s > 0 ? '+' : '−') + Math.abs(s) + ' day' + (Math.abs(s) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
+      bub.innerHTML = `${G.dk === 'due' ? 'Due' : 'Remind'} ${esc(niceDate(to))}<small>${s ? (s > 0 ? '+' : '−') + Math.abs(s) + ' day' + (Math.abs(s) === 1 ? '' : 's') : 'up: later · down: earlier'}</small>`;
       bub.classList.remove('lv-bubble-r'); bub.style.left = (r.left / Z - 8) + 'px'; bub.style.top = ((r.top + r.height / 2) / Z) + 'px';
     } else {
       const n = numAt(G);
@@ -2330,7 +2630,7 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
     const row = b.closest('.row'), t = row && get(row.dataset.id); if (!t || t.isNew) return;
     if (G) end(null, false);
     G = { b, kind: b.dataset.g, id: t.id, y0: e.clientY, x0: e.clientX, held: false, steps: 0, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
-    if (G.kind === 'date') G.base = isYmd(t.due) ? t.due : today();
+    if (G.kind === 'date'){ G.dk = b.dataset.k; G.h = dateHandle(t, G.dk); G.base = G.h.d || today(); }
     else Object.assign(G, numStart(t));
     if (G.mouse){ try { b.setPointerCapture(e.pointerId); } catch {} }
     else G.timer = setTimeout(() => { if (G && !G.cancelled && !G.held) startHold(); }, HOLD_MS);
@@ -2357,13 +2657,12 @@ async function setNumTag(t, n){ return setTags(t, withNum(t.collections, n), `nu
     if (!apply || !g.held) return;
     const t = get(g.id); if (!t) return;
     if (!g.steps) return toast('No change');
-    if (g.kind === 'date') setDue(t, ymdAdd(g.base, g.steps));
+    if (g.kind === 'date') setDate(t, g.dk, ymdAdd(g.base, g.steps), g.h.which);
     else setNumTag(t, numAt(g));
   }
   document.addEventListener('pointerup', e => end(e, true));
   document.addEventListener('pointercancel', e => end(e, false));
-  window.addEventListener('blur', () => end(null, false));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') end(null, false); });
+  gestureResets.push(() => { if (!G) return ''; const held = G.held, k = G.kind; end(null, false); return held ? k + ' slide' : ''; });
   window.__lvGesture = () => G;      // tests
 })();
 
@@ -2378,17 +2677,18 @@ async function refreshAll(){
   let y0 = null, x0 = 0, pull = 0, busyRefresh = false;
   const set = h => { ptr.style.height = h + 'px'; };
   sc.addEventListener('touchstart', e => { if (busyRefresh || S.moving || sc.scrollTop > 0 || e.touches.length !== 1) { y0 = null; return; }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; pull = 0; }, { passive:true });
-  sc.addEventListener('touchmove', e => { if (y0 == null) return; if (S.moving || S.gesture?.held){ y0 = null; pull = 0; ptr.classList.remove('pulling','ready'); set(0); return; }   // R2-29: not during a date/number slide
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; pull = 0; followTouch(e, onMove, end); }, { passive:true });
+  const onMove = e => { if (y0 == null) return; if (S.moving || S.gesture?.held){ y0 = null; pull = 0; ptr.classList.remove('pulling','ready'); set(0); return; }   // R2-29: not during a date/number slide
     const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
     if (dy <= 0 || dx > dy || sc.scrollTop > 0){ if (pull){ pull = 0; ptr.classList.remove('pulling','ready'); set(0); } return; }
     pull = Math.min(MAX, dy * 0.5); ptr.classList.add('pulling'); set(pull);
     const ready = pull >= READY; ptr.classList.toggle('ready', ready); txt.textContent = ready ? 'Release to refresh' : 'Pull to refresh';
-    if (e.cancelable) e.preventDefault(); }, { passive:false });
+    if (e.cancelable) e.preventDefault(); };
+  sc.addEventListener('touchmove', () => {}, { passive:false });          // (keeps preventDefault possible for the followed element)
   const end = async () => { if (y0 == null) return; y0 = null; ptr.classList.remove('pulling');
     if (pull >= READY && S.store){ busyRefresh = true; txt.textContent = 'Refreshing…'; set(44); await refreshAll(); busyRefresh = false; }
     pull = 0; ptr.classList.remove('ready'); set(0); txt.textContent = 'Pull to refresh'; };
-  sc.addEventListener('touchend', end); sc.addEventListener('touchcancel', end);
+  gestureResets.push(() => { if (y0 == null) return ''; const was = pull; y0 = null; pull = 0; ptr.classList.remove('pulling', 'ready'); set(0); return was ? 'pull to refresh' : ''; });
 })();
 
 /* ---------------- long-press move (Phase 5, R1-12 #13; R2-36 gap preview; R2-38 Today order) ----------------
@@ -2401,7 +2701,7 @@ async function refreshAll(){
 (() => {
   const LONG_MS = 400, SLOP = 16, MOUSE_START = 6, INDENT = 40, EDGE = 56;   // touch: hold still ~0.4 s; mouse: press and drag
   const sc = $('#scroller'), rowsEl = $('#rows'), hint = $('#drag-hint');
-  let timer = null, start = null, drag = null, suppressClick = false, raf = null;
+  let timer = null, start = null, drag = null, suppressClick = false, raf = null, onLift = null, unfollow = null, mouseRow = null;
   const pt = e => e.touches ? e.touches[0] : e;
   const shown = n => n && n.style.display !== 'none';
   const isRow = n => n && n.classList.contains('row') && shown(n) && !(drag && n === drag.ph);
@@ -2409,7 +2709,7 @@ async function refreshAll(){
   function told(msg){
     if (!S.dragTold){ S.dragTold = true; toast(msg); setTimeout(() => { S.dragTold = false; }, 1500); }
     suppressClick = true; const clear = () => setTimeout(() => { suppressClick = false; }, 350);
-    rowsEl.addEventListener('touchend', clear, { once:true }); document.addEventListener('mouseup', clear, { once:true });
+    onLift = clear;
   }
   /* the rows the gap can move between: every shown task row (folder) or the Today section's rows (Today) */
   const cands = () => [...rowsEl.children].filter(n => isRow(n) && (!drag.today || n.dataset.sec === 'tod'));
@@ -2431,6 +2731,11 @@ async function refreshAll(){
     els.forEach((n, i) => { if (Math.abs(dys[i]) > 0.5){ n.style.transition = 'transform .14s ease-out'; n.style.transform = ''; } });
   }
   function begin(rowEl, p){
+    if (!rowEl.isConnected) rowEl = rowsEl.querySelector(`.row[data-id="${CSS.escape(rowEl.dataset.id)}"]`);       // redrawn since the touch
+    if (!rowEl || !get(rowEl.dataset.id)){ suppressClick = true; onLift = () => setTimeout(() => { suppressClick = false; }, 350); return; }   // its task is gone: lifting the finger must not open the one that moved up
+    try { lift(rowEl, p); } catch (e){ logNote('gesture: drag failed to start: ' + e.message); abort(); }
+  }
+  function lift(rowEl, p){
     const t = get(rowEl.dataset.id); if (!t || t.isNew) return;
     const today = S.view === 'due';
     if (today && rowEl.dataset.sec !== 'tod') return;                                  // Upcoming / Overdue don't drag
@@ -2514,21 +2819,27 @@ async function refreshAll(){
     raf = requestAnimationFrame(step);
   }
   async function end(){
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); timer = null; onLift?.(); onLift = null;
     if (!drag) return;
-    const d = drag; cancelAnimationFrame(raf);
-    let act = null;
-    if (d.today){ const A = prevRow(d.ph), B = nextRow(d.ph); act = () => moveToday(d.t, A ? A.dataset.id : null, B ? B.dataset.id : null); }
-    else { const plan = folderPlan(); act = () => placeAt(d.t, plan); }
-    drag = null;
+    const d = drag; let act = null;
+    try {
+      if (d.today){ const A = prevRow(d.ph), B = nextRow(d.ph); act = () => moveToday(d.t, A ? A.dataset.id : null, B ? B.dataset.id : null); }
+      else if (d.ph.isConnected){ const plan = folderPlan(); act = () => placeAt(d.t, plan); }
+      if (!d.rowEl.isConnected || !get(d.t.id)) act = null;                                // the task or its row went away meanwhile: nothing to place
+    } catch (e){ console.warn('drag end', e); act = null; }
+    drop();
+    suppressClick = true; setTimeout(() => { suppressClick = false; S.moving = false; }, 350);
+    try { await act?.(); } finally { if (S.renderLater || !act){ S.renderLater = false; render(); } }
+  }
+  /* put the screen back as it was (end, or a drag that's given up) */
+  function drop(){
+    const d = drag; drag = null; cancelAnimationFrame(raf); S.dragging = false; if (!d) return;
     d.ph.remove(); d.hidden.forEach(n => { n.style.display = ''; });
     for (const n of rowsEl.children){ n.style.transform = ''; n.style.transition = ''; }
     rowsEl.classList.remove('dragging'); hint.classList.remove('on');
-    S.dragging = false;
-    suppressClick = true; setTimeout(() => { suppressClick = false; S.moving = false; }, 350);
-    await act();
-    if (S.renderLater){ S.renderLater = false; render(); }
   }
+  function abort(){ cancel(); mouseRow = null; unfollow?.(); unfollow = null; onLift = null; suppressClick = false; const was = !!drag || S.dragging; drop(); if (was){ S.moving = false; S.renderLater = true; } return was; }
+  gestureResets.push(() => abort() ? 'drag' : '');
   function cancel(){ clearTimeout(timer); timer = null; }
 
   // touch
@@ -2536,16 +2847,16 @@ async function refreshAll(){
     if (e.touches.length !== 1) return cancel();
     const row = e.target.closest('.row'); if (!row || e.target.closest('button')) return;
     const p = pt(e); start = { x:p.clientX, y:p.clientY };
+    unfollow?.(); unfollow = followTouch(e, touchMove, () => { unfollow = null; end(); });
     timer = setTimeout(() => { timer = null; begin(row, { clientX:start.x, clientY:start.y }); }, LONG_MS);
   }, { passive:true });
-  rowsEl.addEventListener('touchmove', e => {
+  const touchMove = e => {
     const p = pt(e);
     if (timer && start && Math.hypot(p.clientX - start.x, p.clientY - start.y) > SLOP) return cancel();   // it's a scroll
     if (drag){ if (e.cancelable) e.preventDefault(); move(p); }
-  }, { passive:false });
-  rowsEl.addEventListener('touchend', end); rowsEl.addEventListener('touchcancel', end);
+  };
+  rowsEl.addEventListener('touchmove', () => {}, { passive:false });      // (keeps preventDefault possible for the followed element)
   // mouse (PC): press and drag starts at once; a press held still also lifts it
-  let mouseRow = null;
   rowsEl.addEventListener('mousedown', e => {
     if (e.button !== 0) return; const row = e.target.closest('.row'); if (!row || e.target.closest('button')) return;
     start = { x:e.clientX, y:e.clientY }; mouseRow = row;
@@ -2612,7 +2923,7 @@ function moveId(ids, id, afterId, beforeId){
   const out = ids.filter(x => x !== id), a = afterId == null ? -1 : out.indexOf(afterId), b = beforeId == null ? -1 : out.indexOf(beforeId);
   out.splice(a >= 0 ? a + 1 : b >= 0 ? b : afterId == null ? 0 : out.length, 0, id); return out; }
 const todayCmp = day => dayCmp(dayRank(S.cfgExtra?.today, day), byOrder);
-const todayIds = day => all().filter(x => x.due === day && !x.isNew).sort(todayCmp(day)).map(x => x.id);
+const todayIds = day => all().filter(x => mainDate(x, day).d === day && !x.isNew && !x.dupOf).sort(todayCmp(day)).map(x => x.id);
 async function moveToday(t, afterId, beforeId){
   const day = today(), cur = todayIds(day), next = moveId(cur, t.id, afterId, beforeId);
   if (next.join() === cur.join()) return;
@@ -2642,7 +2953,7 @@ $('#rows').addEventListener('click', async e => {
   const tg = e.target.closest('[data-tday]'); if (tg){ todayToggle(tg.dataset.tday); return; }
   const lv = e.target.closest('[data-g], [data-fold]');           // R2-29/R2-30: the date, tags and folder controls
   if (lv){ if (Date.now() < noClickUntil) return; const r = lv.closest('.row'), x = r && get(r.dataset.id); if (!x || x.isNew) return;
-    return lv.dataset.fold ? folderPopup(x) : lv.dataset.g === 'date' ? datePopup(x) : tagPopup(x); }
+    return lv.dataset.fold ? folderPopup(x) : lv.dataset.g === 'date' ? datePopup(x, lv.dataset.k) : tagPopup(x); }
   const actEl = e.target.closest('[data-act]'); if (!actEl) return;
   if (actEl.dataset.act === 'addsub-ed') return addSubToEditor(actEl.closest('.addsub'));
   if (actEl.dataset.act === 'strays'){ const r = actEl.closest('.row'), x = r && get(r.dataset.id); if (x) straysDialog(x); return; }
@@ -2651,10 +2962,10 @@ $('#rows').addEventListener('click', async e => {
   else if (act === 'expand'){ S.expanded.has(t.id) ? S.expanded.delete(t.id) : S.expanded.add(t.id); persistExpanded(); render(); }
   else if (act === 'toggle') toggleDone(t);
   else if (act === 'menu') rowMenu(t, actEl);
-  else if (act === 'q-dot') setDue(t, today());
-  else if (act === 'q-up') bumpDue(t, 1);
-  else if (act === 'q-down') bumpDue(t, -1);
-  else if (act === 'rmd'){ const n = rmdNext(t); if (n && n.past && !S.rmdOpen) rmdPopup(t, n.at); }   // R2-22: answer a missed reminder
+  else if (act === 'q-dot'){ const h = dateHandle(t, mainDate(t, today()).kind); setDate(t, h.kind, today(), h.which); }
+  else if (act === 'q-up') bumpDate(t, 1);
+  else if (act === 'q-down') bumpDate(t, -1);
+  else if (act === 'twins') twinDialog(t);
 });
 /* R2-11: the inline add line. Enter saves a subtask (title only) at the end of the parent's subtasks and keeps the line
    ready; Enter on an empty line stops. A failed save puts the text back. */
@@ -2770,21 +3081,27 @@ const resetChecks = body => (body || '').replace(/^(\s*[-*+] )\[[xX]\]/gm, '$1[ 
 const niceDate = s => pd(s).toLocaleDateString(undefined, { weekday:'short', day:'numeric', month:'short' });
 const ymdCompact = s => String(s).replace(/-/g, '');
 
+const daysBetween = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+/* R3-2, a repeating family rolls forward: the parent's due date moves to the next one, a subtask's own due date by as many
+   days; fixed reminders go, relative ones are rebuilt from the new due date */
+function rollDates(x, due){ x.remind = remindDone(x.remind, due); if (due) x.due = due; }
 /* Recycle: the same file moves to the next date; everything unchecked (task, subtasks, notes); nothing logged */
+/* a save failed: what wasn't written goes back to how it was (a file the save did reach keeps its new state) */
+function unsaved(before){ for (const { version, ...s } of before){ const x = get(s.id); if (x && x.version === version && !x.diskChanged) Object.assign(x, s); } }
 async function recycleTask(t, r){
   const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))];
-  const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind }));
-  const next = nextDue(r, t.due);
-  for (const x of fam) x.remind = remindShift(x.remind, t.due, next);   // R2-22: the family's reminders move with the due date, keeping their time
-  t.due = next;
+  const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind, version:x.version }));
+  const next = nextDue(r, t.due), days = daysBetween(t.due, next);
+  for (const x of fam) rollDates(x, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');
   for (const x of fam){ x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); }
   render();
-  if (!(await saveMany(fam.filter(x => !x.isNew)))) { render(); return; }
+  if (!(await saveMany(fam.filter(x => !x.isNew)))) { unsaved(before); render(); return false; }
   render(); syncEditorStatus(fam);
   showUndo(`“${t.title}” — next: ${niceDate(next)}`, async () => {
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, due:s.due, remind:s.remind }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 /* Copy (keep a record): the original is completed like any task and stops repeating; a copy carries the series */
 function datedFile(title, ymd, taken, dir = ''){                // R2-5: in the task's own folder
@@ -2797,46 +3114,52 @@ async function copyTask(t, r, { checkAll = false } = {}){
   const next = nextDue(r, t.due), stamp = today(), series = t.series || t.id;
   const subs = descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status));
   const doneNow = checkAll ? [t, ...subs.filter(s => s.status !== 'done')] : [t];
-  const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind }));
+  const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind, version:x.version }));
+  const days = daysBetween(t.due, next);
   // the copy (and fresh copies of its subtasks), all unchecked
   const idMap = new Map(), taken = [], copies = [];
   for (const x of [t, ...subs]){
     const c = { ...x, extra:{ ...x.extra }, collections:[...x.collections], id:newId(), version:null, isNew:true, status:'open', completed:'',
       body: resetChecks(x.body), repeat:'', series: x.series || '', remind:[...(x.remind || [])], remindOrig:undefined, raw:undefined };
     idMap.set(x.id, c.id);
-    c.remind = remindShift(x.remind, t.due, next);           // R2-22: the copies get the reminders, moved with the due date
-    if (x === t){ c.due = next; c.repeat = t.repeat; c.series = series; }
+    rollDates(c, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');   // the copies get the relative reminders, rebuilt (R3-2)
+    c.remind = c.remind.filter(isRemind);
+    if (x === t){ c.repeat = t.repeat; c.series = series; }
     c.parent = x === t ? t.parent : (idMap.get(x.parent) || x.parent);
-    c.file = datedFile(x.title, x === t ? next : (x.due || next), taken, x.list);
+    c.file = datedFile(x.title, c.due || next, taken, x.list);
     c.unknown = unknownBits(c);
     copies.push(c);
   }
   // the original: completed like any task; its repeat moves to the copy
-  for (const x of doneNow){ x.status = 'done'; x.completed = x.completed || stamp; if (checkAll) x.body = (x.body || '').replace(/^(\s*[-*+] )\[ \]/gm, '$1[x]'); }
-  t.repeat = ''; t.series = series; t.remind = [];          // R2-22: the completed original stops reminding
+  for (const x of doneNow){ x.status = 'done'; x.completed = x.completed || stamp; x.remind = remindDone(x.remind); if (checkAll) x.body = (x.body || '').replace(/^(\s*[-*+] )\[ \]/gm, '$1[x]'); }
+  t.repeat = ''; t.series = series;
   for (const c of copies) S.tasks.set(c.id, c);
   render();
   let ok = await saveMany([t, ...doneNow.filter(x => x !== t)]);
   for (const c of copies) if (ok) ok = await saveTask(c);
+  if (!ok){ unsaved(before); for (const c of copies) if (c.isNew) S.tasks.delete(c.id); render(); return false; }
   render(); syncEditorStatus([t]);
-  if (!ok) return;
   showUndo(`Done — copy for ${niceDate(next)} created`, async () => {
     for (const c of [...copies].reverse()) { const x = get(c.id); if (x) await removeTask(x, { trash:false }); }   // its own just-made copy: no trash
     const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, repeat:s.repeat, series:s.series, remind:s.remind }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 
 /* ---------------- check-off (Phase 4: R1-12 #3, #8, #14) ---------------- */
 const openLinesIn = body => (body || '').split('\n').filter(l => { const m = l.match(CK_RE); return m && m[2] === ' '; }).length;
-function snap(t){ return { id:t.id, status:t.status, completed:t.completed, body:t.body }; }
+function snap(t){ return { id:t.id, status:t.status, completed:t.completed, body:t.body, remind:t.remind }; }
+/* The one Done, from everywhere in HTA (list, status button, reminder popup). → true when it was done, false when it was
+   cancelled, refused or not saved */
 async function toggleDone(t){
-  if (!STATUSES.includes(t.status)) return toast('Unrecognized status — fix it in the editor first.');
-  if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+  const no = m => { toast(m); return false; };
+  if (!STATUSES.includes(t.status)) return no('Unrecognized status — fix it in the editor first.');
+  if (S.editing && isDirty()) return no('Save or close the open editor first.');
   if (t.status === 'done') return setDone([t], false, { label:`Unchecked “${t.title}”` });
-  const rule = t.repeat && (!t.due || isYmd(t.due)) ? parseRepeat(t.repeat) : null;   // T1-4: an unreadable due (⚠) checks off like a normal task
+  const rule = remindRepeats(t) ? parseRepeat(t.repeat) : null;   // R3-2: repeating needs a due date; without one, or with an unreadable one (T1-4), it checks off like a normal task
   if (rule && !rule.keep) return recycleTask(t, rule);                      // R2-1 Recycle: no dialog, everything resets
-  const openSubs = descendants(t.id).filter(d => STATUSES.includes(d.status) && d.status !== 'done' && d.status !== 'archived');
+  const openSubs = descendants(t.id).filter(d => !d.dupOf && STATUSES.includes(d.status) && d.status !== 'done' && d.status !== 'archived');
   const openLines = openLinesIn(t.body);
   if (rule && rule.keep && !openSubs.length && !openLines) return copyTask(t, rule);
   if (!openSubs.length && !openLines) return setDone([t], true, { label:`Checked “${t.title}”` });
@@ -2844,7 +3167,8 @@ async function toggleDone(t){
   /* R2-8 Checked off D: "Check all" needs a second, deliberate tap (≥ 300 ms later, within 4 s); the button says what it will tick */
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const armText = 'Tap again to check all ' + [openSubs.length ? plural(openSubs.length, 'subtask') : '', openLines ? plural(openLines, 'item') : ''].filter(Boolean).join(' and ');
-  let armedAt = 0, armTimer = null;
+  let armedAt = 0, armTimer = null, busyNow = false;
+  return new Promise(resolve => {
   modal(`<h3>Check off “${esc(t.title)}”?</h3><p>It still has ${esc(what)}.</p>
     <div class="btns"><button data-a="cancel">Cancel</button><button data-a="one">Check only this</button><button class="primary" data-a="all">Check all</button></div>`,
     async a => {
@@ -2853,34 +3177,38 @@ async function toggleDone(t){
           armTimer = setTimeout(() => { armedAt = 0; if (b.isConnected){ b.textContent = 'Check all'; b.classList.remove('ck-armed'); } }, 4000); return; }
         if (Date.now() - armedAt < 300) return;        // a double-tap bounce doesn't count
       }
-      clearTimeout(armTimer); closeModal();
-      if (rule && rule.keep){ if (a === 'all' || a === 'one') await copyTask(t, rule, { checkAll: a === 'all' }); return; }   // R2-1 Copy: original handled like a regular task
-      if (a === 'all') await setDone([t, ...openSubs], true, { lines:[t, ...openSubs], label:`Checked “${t.title}” and everything under it` });
-      else if (a === 'one') await setDone([t], true, { label:`Checked “${t.title}”` + (openSubs.length && !S.showDone ? ` — its ${openSubs.length} open subtask${openSubs.length>1?'s are':' is'} hidden with it` : '') });
+      clearTimeout(armTimer); busyNow = true; closeModal();
+      if (a !== 'all' && a !== 'one') return resolve(false);
+      if (rule && rule.keep) return resolve(await copyTask(t, rule, { checkAll: a === 'all' }));   // R2-1 Copy: original handled like a regular task
+      if (a === 'all') return resolve(await setDone([t, ...openSubs], true, { lines:[t, ...openSubs], label:`Checked “${t.title}” and everything under it` }));
+      resolve(await setDone([t], true, { label:`Checked “${t.title}”` + (openSubs.length && !S.showDone ? ` — its ${openSubs.length} open subtask${openSubs.length>1?'s are':' is'} hidden with it` : '') }));
     });
+  S.modalClosed = () => { if (!busyNow) resolve(false); };       // Escape or a tap outside
+  });
 }
 async function setDone(tasks, done, { lines = [], label = '' } = {}){
   const before = tasks.map(snap);
   for (const x of tasks){
-    if (done){ x.status = 'done'; x.completed = x.completed || today(); }
+    if (done){ x.status = 'done'; x.completed = x.completed || today(); x.remind = remindDone(x.remind); }   // R3-2: Done removes every reminder
     else { x.status = 'open'; x.completed = ''; }                 // finding 1: unchecking clears completed
     if (lines.includes(x)) x.body = (x.body || '').split('\n').map(l => l.replace(/^(\s*[-*+] )\[ \]/, '$1[x]')).join('\n');
   }
   render();
   const ok = await saveMany(tasks.filter(x => !x.isNew));
-  if (!ok){ for (const s of before){ const x = get(s.id); if (x && x.status !== s.status && !x.diskChanged) Object.assign(x, s); } render(); return; }
+  if (!ok){ for (const s of before){ const x = get(s.id); if (x && x.status !== s.status && !x.diskChanged) Object.assign(x, s); } render(); return false; }
   render(); syncEditorStatus(tasks);
   showUndo(label || (done ? 'Checked' : 'Unchecked'), async () => {
-    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body }); return x; }).filter(Boolean);
+    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, ...(done ? { remind:s.remind } : {}) }); return x; }).filter(Boolean);
     render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
   });
+  return true;
 }
 /* After a check-off, Recycle, Copy or Undo changed the open task: refill a clean drawer with everything (status, due,
    notes), so a later save can't write the old notes back (T2-1). A drawer edited meanwhile keeps its text; the banner
    offers the saved version. */
 function syncEditorStatus(tasks){ const t = tasks.find(x => x.id === S.editing); if (!t || get(S.editing) !== t) return;
   if (!isDirty()){ fillDrawer(t); return; }
-  fillStatusSelect(t.status); $('#f-status').value = t.status; updateSnapshotField('status', t.status);
+  fillStatus(t.status); updateSnapshotField('status', t.status);
   if ((t.body || '') !== S.snapshot.body){ t.diskChanged = true; $('#d-banner').classList.add('on'); } }
 
 /* Undo bar: 5 s (deletes 15 s, R2-8 Deleted D), one at a time (a new action replaces the previous offer) */
@@ -2908,7 +3236,8 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop') &&
 
 function rowMenu(t, anchor){
   const items = [ { label:'Edit', fn:() => openDrawer(t.id) },
-    { label:'Change due date…', fn:() => datePopup(t) },
+    { label:'Change due date…', fn:() => datePopup(t, 'due') },
+    { label:'Change remind date…', fn:() => datePopup(t, 'remind') },
     { label:'Move to folder…', fn:() => moveToListDialog(t) },
     { label:'Change prefix…', fn:() => prefixDialog(t) },
     { label:'Add subtask', fn:() => addSubtask(t) } ];
@@ -3066,7 +3395,7 @@ $('#qa-list').onclick = () => {
 };
 $('#qa-date').onclick = () => {
   const cur = qaDate();
-  modal(`<h3>Due date for new tasks</h3>
+  modal(`<h3>Remind date for new tasks</h3>
     ${[[today(), 'Today'], [addDays(1), 'Tomorrow'], [addDays(7), `In a week (${esc(niceDate(addDays(7)))})`], ['', 'No date']].map(([d, l]) =>
       `<div class="pick ${d===cur?'on':''}"><button class="go" data-a="d:${d}">${l}</button></div>`).join('')}
     <p><input type="date" id="qa-pick" value="${esc(cur)}" style="width:100%"></p>
@@ -3081,14 +3410,14 @@ $('#qa').addEventListener('keydown', async e => {
   const title = $('#qa').value.trim(); if (!title || !S.store || S.firstFill) return;
   e.preventDefault();
   const inToday = S.view === 'due';
-  const list = inToday ? qaList() : S.list, due = inToday ? qaDate() : '';
+  const list = inToday ? qaList() : S.list, on = inToday ? qaDate() : '';       // R3-4: a remind date without a time
   const t = { file:'', version:null, id:newId(), title, status:'open', prefix:'', list, collections:[], parent:'',
-    order: nextOrder(all().filter(x => x.list === list && !hasParent(x))), due, repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true };
+    order: nextOrder(all().filter(x => x.list === list && !hasParent(x))), due:'', remind: on ? [on] : [], repeat:'', series:'', completed:'', demoted_into:'', body:'', extra:{}, unknown:[], isNew:true };
   S.tasks.set(t.id, t); $('#qa').value = ''; render();
   const row = document.querySelector(`.row[data-id="${CSS.escape(t.id)}"]`); row?.scrollIntoView({ block:'nearest' });
   if (!(await saveTask(t))){ S.tasks.delete(t.id); $('#qa').value = title; }
-  else if (inToday && due !== today())                          // it landed out of sight: say where
-    toast(!due ? `Added to ${fname(list)}, no date` : `Added to ${fname(list)} — ${niceDate(due)}, in ${due > today() ? 'Upcoming' : 'Overdue'}`);
+  else if (inToday && on !== today())                          // it landed out of sight: say where
+    toast(!on ? `Added to ${fname(list)}, no date` : `Added to ${fname(list)} — ${niceDate(on)}, in ${on > today() ? 'Upcoming' : 'Overdue'}`);
   render();
   $('#qa').focus();
 });
@@ -3117,11 +3446,52 @@ function expandButton(){
   b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setNotesBig(!$('#drawer').classList.contains('notes-big')); });
   return b;
 }
+/* R3-9: the fields' summary line. Folding only hides them: nothing is saved, lost or marked as changed */
+function setFieldsOpen(on){ $('#drawer').classList.toggle('fld-min', !on); sumRender(); }
+$('#d-sum').onclick = () => setFieldsOpen($('#drawer').classList.contains('fld-min'));
+function sumRender(){
+  const t = get(S.editing); if (!t) return;
+  const open = !$('#drawer').classList.contains('fld-min'), it = [], add = (html, warn) => it.push(`<span class="sum-it${warn ? ' sum-warn' : ''}">${html}</span>`);
+  if (hasParent(t)) add('↳ ' + esc(get(t.parent).title)); else if (t.isNew) add(esc(fname($('#f-list').value === '__new' ? t.list : $('#f-list').value)));
+  const list = rmdDrawerList(), r = remindCount(list, today()), due = $('#f-due').value, n = list.filter(isRemind).length;
+  if (list.some(e => !isRemind(e))) add('⚠ reminder', true);
+  if (r) add(`${BELL_SVG} ${esc(mdText(r))}${n > 1 ? ` +${n - 1}` : ''}`);
+  if (due) add(`${CAL_SVG} ${esc(mdText(due))}`); else if (t.due && !isYmd(t.due) && !S.dueTouched) add(`⚠ due “${esc(t.due)}”`, true);
+  const phrase = !$('#f-rep').value ? '' : repControlsKey() === S.repKey ? t.repeat : repPhrase();
+  if (phrase) add(`↻ ${esc(phrase)}${due ? '' : ' (needs a due date)'}`, !parseRepeat(phrase) || !due);
+  const tags = cleanTags(asArr($('#f-coll').value)); if (tags.length) add(esc(tags.join(', ')));
+  const b = $('#d-sum'); b.setAttribute('aria-expanded', String(open)); b.title = open ? 'Show less' : 'Show all fields';
+  b.innerHTML = `<span class="sum-items">${it.join('') || 'Dates, repeat, folder, tags'}</span><span class="sum-chev" aria-hidden="true">${open ? '▴' : '▾'}</span>`;
+}
 function setNotesBig(on){
   $('#drawer').classList.toggle('notes-big', on);
   const b = document.querySelector('#editor .app-expand'); if (b) b.setAttribute('aria-label', on ? 'Show the fields again' : 'Bigger notes');
   if (on) $('#drawer').scrollTop = 0;
 }
+/* R3-10: Checklist or Bullet on a line that already is one turns it back into plain text (the library would swap the two,
+   or do nothing). Formatted: the line is lifted out of its list(s); Raw: its marker goes. → true when it did that. */
+function plainLine(kind){
+  const ed = S.editor; if (!ed) return false;
+  if (ed.isMarkdownMode()){
+    const [[l1], [l2]] = ed.getSelection(), a = Math.min(l1, l2), b = Math.max(l1, l2), lines = ed.getMarkdown().split('\n');
+    const RE = kind === 'task' ? /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\](?:\s+|$)/ : /^\s*[-*+](?:\s+|$)(?!\[[ xX]\](?:\s|$))/;
+    if (!RE.test(lines[a - 1] ?? '')) return false;
+    for (let i = a - 1; i < b; i++) lines[i] = lines[i].replace(RE, '');
+    let e = b; while (/^\s+\S/.test(lines[e] ?? '')) e++;                                        // its nested lines come out with it, or they'd become part of its text
+    const ind = l => l.match(/^\s*/)[0].length, cut = ind(lines[b] ?? ''); for (let i = b; i < e; i++) lines[i] = lines[i].slice(Math.min(cut, ind(lines[i])));
+    const gap = a > 1 && lines[a - 2].trim() ? 1 : 0; if (gap) lines.splice(a - 1, 0, '');         // else it would run on from the line above
+    ed.setMarkdown(lines.join('\n'), false); const at = [b + gap, lines[b - 1 + gap].length + 1]; ed.setSelection(at, at);
+    return true;
+  }
+  const item = () => { const f = ed.wwEditor.view.state.selection.$from; for (let d = f.depth; d > 0; d--) if (f.node(d).type.name === 'listItem') return { task: !!f.node(d).attrs.task, bullet: f.node(d - 1).type.name === 'bulletList' }; return null; };
+  const it = item(); if (!it || !(kind === 'task' ? it.task : it.bullet && !it.task)) return false;
+  for (let i = 0; i < 12 && item(); i++) ed.exec('outdent');
+  return true;
+}
+$('#editor').addEventListener('click', e => {
+  const b = e.target.closest?.('.toastui-editor-toolbar-icons.task-list, .toastui-editor-toolbar-icons.bullet-list'); if (!b || b.disabled) return;
+  if (plainLine(b.classList.contains('task-list') ? 'task' : 'bullet')){ e.preventDefault(); e.stopPropagation(); S.editor.focus(); onDirtyCheck(); }
+}, true);
 function edExec(cmd, payload){ const ed = S.editor; if (!ed) return; ed.focus(); ed.exec(cmd, payload); }
 /* Toolbar (R1-12 #17, #18): always Checklist, Bullet, Outdent, Indent, Inline code … More. On a PC, as many of the
    EXTRAS as fit go between them (in this order); whatever doesn't fit is listed under More, grouped by type. */
@@ -3205,61 +3575,95 @@ function isDirty(){ if (!S.editing || !S.snapshot || !S.editor) return false; co
   return fieldState() !== S.snapshot.fields || S.editor.getMarkdown() !== S.snapshot.md; }
 function onDirtyCheck(){ const d = isDirty(); $('#d-dirty').classList.toggle('on', d); $('#d-save').disabled = !d; $('#d-saveclose').classList.toggle('sc-idle', !d);
   if (d){ const t = get(S.editing); if (t) t.editedAt = Date.now(); }      // R2-8 Overwritten A: "yours, edited …"
-  if (S.editing) scheduleAutoDraft(); }
+  if (S.editing){ scheduleAutoDraft(); sumRender(); } }
 function updateSnapshotField(k, v){ if (!S.snapshot) return; const f = JSON.parse(S.snapshot.fields); f[k] = v; S.snapshot.fields = JSON.stringify(f); onDirtyCheck(); }
-['#f-title','#f-status','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
+['#f-title','#f-prefix','#f-list','#f-due','#f-coll','#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-rmd-text'].forEach(s => $(s).addEventListener('input', onDirtyCheck));
 ['#f-rep','#f-rep-custom','#f-rep-mode','#f-rep-next','#f-due'].forEach(s => $(s).addEventListener('input', repUI));
+$('#f-due').addEventListener('change', repUI);
 ['input', 'change'].forEach(ev => $('#f-due').addEventListener(ev, () => { S.dueTouched = true; dueClearUI(); }));
 /* R2-13: ✕ clears the due date (Android's date picker has no Clear); saved with Save as usual */
 function dueClearUI(){ $('#f-due-clear').hidden = !$('#f-due').value; }
 $('#f-due-clear').onclick = () => { const f = $('#f-due'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles:true })); f.dispatchEvent(new Event('change', { bubbles:true })); $('#f-title').focus({ preventScroll:true }); };
-/* ---------------- R2-22: HTA's date + time picker (Geoff, 2026-12-21) ----------------
-   The same on phone and PC, like Android's: a month calendar (Cancel / Next), then a round 12-hour clock: tap the
-   hour, then the minutes (5-minute steps, −1 / +1 for the rest), AM / PM (Back / Cancel / OK). Nothing is changed
-   until OK. → 'YYYY-MM-DD HH:MM', or null when cancelled. */
+/* ---------------- HTA's date + time picker (R2-22; reminder kinds R3-3) ----------------
+   The same on phone and PC, like Android's: a month calendar, then a round 12-hour clock: tap the hour, then the minutes
+   (5-minute steps, −1 / +1 for the rest), AM / PM. Nothing is changed until OK.
+   pickWhen(start) → 'YYYY-MM-DD HH:MM', or null when cancelled (the popup's Reschedule).
+   pickReminder(start, { due, relative }) → a whole entry (rmFormat): On a date, or days before / after the due date (only
+   with a due date); No time, or a time that's Spoken or Silent. start = an existing entry, or '' for a new one, which is
+   relative by default when `relative` says so (repeating tasks, R3-2). OK without touching anything gives start back. */
+/* a reminder in words: "Tue, Dec 29, 12:00 PM · 2 days before due · silent" */
+const relWords = n => n === 0 ? 'on the due date' : `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'before' : 'after'} due`;
+function remindWords(e){ const p = rmParse(e); if (!p) return String(e);
+  const y = +p.d.slice(0, 4) !== new Date().getFullYear() ? { year:'numeric' } : {};
+  return pd(p.d).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', ...y }) + (p.hm ? ', ' + hm12(p.hm) : '')
+    + (p.rel ? ' · ' + relWords(p.rel.n) + (p.rel.hm && p.rel.hm !== p.hm ? ' at ' + hm12(p.rel.hm) : '') : '') + (p.silent ? ' · silent' : ''); }
 const RPK_MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const hm12 = hm => { const [h, m] = String(hm).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-function pickWhen(start){
+const pickWhen = start => rpkOpen(start, null);
+const pickReminder = (start, opts) => rpkOpen(start, opts);
+function rpkOpen(start, kinds){
   return new Promise(resolve => {
-    const s0 = isRemind(start) ? start : remindAt(Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
-    let { d: day, hm } = remindParts(s0), H = +hm.slice(0, 2), M = +hm.slice(3, 5);
+    const due = kinds && isYmd(kinds.due) ? kinds.due : '', p0 = isRemind(start) ? rmParse(start) : null;
+    const next = remindParts(remindAt(Math.ceil((Date.now() + 60000) / 3600000) * 3600000));       // a new one starts at the next full hour
+    let rel = !!due && (p0 ? !!p0.rel : !!kinds?.relative), n = p0?.rel ? p0.rel.n : 0, silent = !!p0?.silent, touched = !p0;
+    let day = p0 ? p0.d : next.d;
+    const hm = (p0 && (p0.rel ? p0.rel.hm : p0.hm)) || (p0 || rel ? '09:00' : next.hm); let H = +hm.slice(0, 2), M = +hm.slice(3, 5);
     let vy = +day.slice(0, 4), vm = +day.slice(5, 7), step = 'date', hand = 'h';
     const bg = $('#rpk-bg'), box = $('#rpk'), back = document.activeElement;
     const done = v => { bg.classList.remove('on'); box.innerHTML = ''; S.rpkCancel = null; try { back?.focus?.({ preventScroll:true }); } catch {} resolve(v); };
     S.rpkCancel = () => done(null);
+    const hhmm = () => String(H).padStart(2, '0') + ':' + String(M).padStart(2, '0');
+    const result = hm => { if (!kinds) return `${day} ${hm}`;
+      if (!touched && hm === (p0.rel ? p0.rel.hm : p0.hm)) return start;
+      return rel ? remindDue([rmFormat({ d:due, hm:'', silent: silent && !!hm, rel:{ n, hm } })], due)[0] : rmFormat({ d:day, hm, silent: silent && !!hm, rel:null }); };
     const dial = (vals, on, key, lbl) => vals.map((v, i) => { const a = i * Math.PI / 6, x = 50 + 39 * Math.sin(a), y = 50 - 39 * Math.cos(a);
       return `<button type="button" data-p="${key}:${v}" class="${v === on ? 'rpk-on' : ''}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">${lbl(v)}</button>`; }).join('');
+    const seg = (items, on, label) => `<div class="rpk-seg" role="group" aria-label="${label}">${items.map(([k, l, off]) => `<button type="button" data-p="${k}" class="${k === on ? 'rpk-on' : ''}" aria-pressed="${k === on}"${off ? ` disabled title="${off}"` : ''}>${l}</button>`).join('')}</div>`;
     function draw(){
-      const dt = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+      const keep = box.contains(document.activeElement) ? document.activeElement.dataset.p || document.activeElement.id : '';
+      const actual = rel ? ymdAdd(due, n) : day, dt = pd(actual), dayText = dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
       const head = `<div class="rpk-head"><div class="rpk-year">${dt.getFullYear()}</div>`;
       if (step === 'date'){
-        const first = new Date(vy, vm - 1, 1), n = new Date(vy, vm, 0).getDate(), td = today();
+        const first = new Date(vy, vm - 1, 1), nd = new Date(vy, vm, 0).getDate(), td = today();
         let cells = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => `<div class="rpk-dow">${w}</div>`).join('') + '<div></div>'.repeat(first.getDay());
-        for (let i = 1; i <= n; i++){ const ymd = `${vy}-${String(vm).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+        for (let i = 1; i <= nd; i++){ const ymd = `${vy}-${String(vm).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
           cells += `<button type="button" class="rpk-day${ymd === day ? ' rpk-on' : ''}${ymd === td ? ' rpk-today' : ''}" data-p="d:${ymd}">${i}</button>`; }
-        box.innerHTML = `${head}<div class="rpk-big">${dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}</div></div>
-          <div class="rpk-body"><div class="rpk-nav"><button type="button" data-p="m:-1" aria-label="Previous month">‹</button><span>${RPK_MON[vm - 1]} ${vy}</span><button type="button" data-p="m:+1" aria-label="Next month">›</button></div>
-          <div class="rpk-grid">${cells}</div></div>
-          <div class="rpk-btns"><button type="button" data-p="cancel">Cancel</button><button type="button" class="primary" data-p="next">Next</button></div>`;
+        const cal = `<div class="rpk-nav"><button type="button" data-p="m:-1" aria-label="Previous month">‹</button><span>${RPK_MON[vm - 1]} ${vy}</span><button type="button" data-p="m:+1" aria-label="Next month">›</button></div>
+          <div class="rpk-grid">${cells}</div>`;
+        const relBody = `<div class="rpk-rel"><button type="button" data-p="n-1" aria-label="A day earlier">−</button><input type="number" id="rpk-n" min="0" max="999" inputmode="numeric" value="${Math.abs(n)}" aria-label="Number of days"><button type="button" data-p="n+1" aria-label="A day later">+</button><span>day${Math.abs(n) === 1 ? '' : 's'}</span></div>
+          ${seg([['side:-', 'Before'], ['side:0', 'On the due date'], ['side:+', 'After']], n < 0 ? 'side:-' : n ? 'side:+' : 'side:0', 'Before or after the due date')}
+          <p class="rpk-relnote"><b id="rpk-relwords">${relWords(n)}</b> (due ${esc(dueText(due))}). It moves along when the due date changes.</p>`;
+        box.innerHTML = `${head}<div class="rpk-big">${dayText}</div></div>
+          <div class="rpk-body">${kinds ? seg([['on:date', 'On a date'], ['on:rel', 'Relative to due', due ? '' : 'Needs a due date']], rel ? 'on:rel' : 'on:date', 'Which kind of date') + (due ? '' : '<p class="rpk-relnote">Relative needs a due date.</p>') : ''}${rel ? relBody : cal}</div>
+          <div class="rpk-btns"><button type="button" data-p="cancel">Cancel</button>${kinds ? '<button type="button" data-p="notime" title="Only the date: it shows in the lists and never rings">No time</button>' : ''}<button type="button" class="primary" data-p="next">${kinds ? 'Set a time' : 'Next'}</button></div>`;
       } else {
         const h12 = H % 12 || 12, ap = H < 12 ? 'AM' : 'PM';
         box.innerHTML = `${head}<div class="rpk-big"><button type="button" data-p="hand:h" class="${hand === 'h' ? 'rpk-on' : ''}">${h12}</button>:<button type="button" data-p="hand:m" class="${hand === 'm' ? 'rpk-on' : ''}">${String(M).padStart(2, '0')}</button>
           <span class="rpk-ap"><button type="button" data-p="ap:AM" class="${ap === 'AM' ? 'rpk-on' : ''}">AM</button><button type="button" data-p="ap:PM" class="${ap === 'PM' ? 'rpk-on' : ''}">PM</button></span></div>
-          <div class="rpk-year">${dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}</div></div>
+          <div class="rpk-year">${dayText}${rel ? ' · ' + relWords(n) : ''}</div></div>
           <div class="rpk-body"><div class="rpk-dial"><span class="rpk-dot"></span>${hand === 'h'
             ? dial([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], h12, 'h', v => v)
             : dial([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], M - M % 5 === M ? M : -1, 'mi', v => String(v).padStart(2, '0'))}</div>
-          ${hand === 'm' ? '<div class="rpk-fine"><button type="button" data-p="mi-1">−1 min</button><button type="button" data-p="mi+1">+1 min</button></div>' : ''}</div>
-          <div class="rpk-btns"><button type="button" class="rpk-back" data-p="back">‹ Date</button><button type="button" data-p="cancel">Cancel</button><button type="button" class="primary" data-p="ok">OK</button></div>`;
+          ${hand === 'm' ? '<div class="rpk-fine"><button type="button" data-p="mi-1">−1 min</button><button type="button" data-p="mi+1">+1 min</button></div>' : ''}
+          ${kinds ? seg([['snd:on', '🔊 Spoken'], ['snd:off', '🔇 Silent']], silent ? 'snd:off' : 'snd:on', 'Sound') : ''}</div>
+          <div class="rpk-btns"><button type="button" class="rpk-back" data-p="back">‹ Date</button><button type="button" data-p="cancel">Cancel</button>${kinds ? '<button type="button" data-p="notime">No time</button>' : ''}<button type="button" class="primary" data-p="ok">OK</button></div>`;
       }
+      if (keep){ const k = keep === 'rpk-n' ? $('#rpk-n') : box.querySelector(`[data-p="${CSS.escape(keep)}"]`); (k && !k.disabled ? k : box.querySelector('.primary')).focus({ preventScroll:true }); }   // keyboard: the focus survives the redraw
     }
-    box.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const [k, v] = b.dataset.p.split(':');
+    const setN = v => { n = Math.max(-999, Math.min(999, v)); touched = true; };
+    box.onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled) return; const [k, v] = b.dataset.p.split(':');
       if (k === 'cancel') return done(null);
-      if (k === 'ok') return done(`${day} ${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`);
+      if (k === 'ok') return done(result(hhmm()));
+      if (k === 'notime') return done(result(''));
       if (k === 'next'){ step = 'time'; hand = 'h'; }
       else if (k === 'back') step = 'date';
       else if (k === 'm'){ vm += +v; if (vm < 1){ vm = 12; vy--; } if (vm > 12){ vm = 1; vy++; } }
-      else if (k === 'd') day = v;
+      else if (k === 'd'){ day = v; touched = true; }
+      else if (k === 'on'){ if (rel !== (v === 'rel')){ if (rel) day = ymdAdd(due, n); rel = v === 'rel'; vy = +day.slice(0, 4); vm = +day.slice(5, 7); touched = true; } }
+      else if (k === 'n-1') setN(n - 1);
+      else if (k === 'n+1') setN(n + 1);
+      else if (k === 'side') setN(v === '0' ? 0 : (v === '-' ? -1 : 1) * (Math.abs(n) || 1));
+      else if (k === 'snd'){ silent = v === 'off'; touched = true; }
       else if (k === 'hand') hand = v;
       else if (k === 'h'){ H = (+v % 12) + (H >= 12 ? 12 : 0); hand = 'm'; }
       else if (k === 'ap') H = (H % 12) + (v === 'PM' ? 12 : 0);
@@ -3267,6 +3671,17 @@ function pickWhen(start){
       else if (k === 'mi-1') M = (M + 59) % 60;
       else if (k === 'mi+1') M = (M + 1) % 60;
       draw(); };
+    box.oninput = e => { if (e.target.id !== 'rpk-n' || e.target.value === '') return;                 // typing a number of days: before the due date, unless After is on
+      setN((n > 0 ? 1 : -1) * Math.abs(Math.round(+e.target.value) || 0) || 0);
+      $('#rpk-relwords').textContent = relWords(n);                                                     // (not a full redraw: the typing goes on)
+      box.querySelector('.rpk-big').textContent = pd(ymdAdd(due, n)).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+      for (const b of box.querySelectorAll('[data-p^="side:"]')){ const on = b.dataset.p === (n < 0 ? 'side:-' : n ? 'side:+' : 'side:0'); b.classList.toggle('rpk-on', on); b.setAttribute('aria-pressed', String(on)); } };
+    box.onkeydown = e => {
+      if (e.key === 'Enter' && e.target.id === 'rpk-n'){ e.preventDefault(); step = 'time'; hand = 'h'; draw(); box.querySelector('.primary').focus(); }
+      else if (e.key === 'Tab'){ const f = [...box.querySelectorAll('button:not([disabled]),input')], a = f[0], z = f[f.length - 1];     // the focus stays inside the picker
+        if (e.shiftKey && (document.activeElement === a || document.activeElement === box)){ e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z){ e.preventDefault(); a.focus(); } }
+    };
     draw(); bg.classList.add('on'); box.focus({ preventScroll:true });
   });
 }
@@ -3276,16 +3691,19 @@ $('#rpk-bg').addEventListener('mousedown', e => { if (e.target.id === 'rpk-bg') 
    S.rmdList = the drawer's entries as strings, in the file's order (new ones appended); an untouched list is written
    back exactly as it was read. Valid entries are buttons that open HTA's picker; invalid ones (⚠) are shown and kept until ✕. */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
-function rmdDrawerList(){ return S.rmdList ? S.rmdList.filter(e => e !== '') : []; }
-function rmdFill(t){ S.rmdList = [...(t.remind || [])]; $('#f-rmd-text').value = t.remind_text || ''; rmdRender(); }
+/* S.rmdDue = the due date S.rmdList belongs to: while the Due field shows another one, the relative reminders are shown
+   (and saved) rebuilt for it; setting the old date back brings them back exactly. rmdSet takes over a changed list. */
+function rmdDrawerList(){ const l = (S.rmdList || []).filter(e => e !== ''), due = $('#f-due').value; return due === S.rmdDue ? l : remindDue(l, due); }
+function rmdSet(list){ S.rmdList = list; S.rmdDue = $('#f-due').value; rmdRender(); onDirtyCheck(); }
+function rmdFill(t){ S.rmdList = [...(t.remind || [])]; S.rmdDue = $('#f-due').value; $('#f-rmd-text').value = t.remind_text || ''; rmdRender(); }
 function rmdRender(){
-  const list = S.rmdList || [];
+  const list = rmdDrawerList();
   $('#rmd-list').innerHTML = list.map((e, i) => isRemind(e)
-    ? `<div class="rmd-entry"><button type="button" class="rmd-in" data-i="${i}" data-v="${esc(e)}" aria-label="Reminder ${i + 1}: ${esc(whenText(remindMs(e)))} (tap to change)">${esc(whenText(remindMs(e)))}</button><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
-    : `<div class="rmd-entry"><span class="rmd-bad-val" title="Not a date and time (YYYY-MM-DD HH:MM): kept as is, never rings">⚠ ${esc(e)}</span><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove it" aria-label="Remove it">✕</button></div>`).join('');
+    ? `<div class="rmd-entry"><button type="button" class="rmd-in" data-i="${i}" data-v="${esc(e)}" aria-label="Reminder ${i + 1}: ${esc(remindWords(e))} (tap to change)">${esc(remindWords(e))}</button><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove this reminder" aria-label="Remove this reminder">✕</button></div>`
+    : `<div class="rmd-entry"><span class="rmd-bad-val" title="Not a reminder HTA can read: kept as is, never rings">⚠ ${esc(e)}</span><button type="button" class="rmd-x" data-rmdx="${i}" title="Remove it" aria-label="Remove it">✕</button></div>`).join('');
   const now = new Date(), h = now.getHours(), dueV = $('#f-due').value;
-  const picks = [['add', '+ Add reminder…'], ['1h', 'In 1 hour'], ['eve', (h < 18 ? 'This evening ' : 'Tomorrow ') + hm12('18:00')], ['tmr', 'Tomorrow ' + hm12('09:00')]];
-  if (isYmd(dueV)) picks.push(['due', `At the due date ${hm12('09:00')}`]);
+  const picks = [['add', '+ Reminder'], ['1h', 'In 1 hour'], ['eve', (h < 18 ? 'This evening ' : 'Tomorrow ') + hm12('18:00')], ['tmr', 'Tomorrow ' + hm12('09:00')]];
+  if (isYmd(dueV)) picks.splice(1, 0, ['due', `On the due date ${hm12('09:00')}`]);
   $('#rmd-picks').innerHTML = picks.map(([k, l]) => `<button type="button" class="rmd-pick" data-rq="${k}">${l}</button>`).join('');
   const any = list.length > 0;
   $('#rmd-tl').hidden = !any && !$('#f-rmd-text').value; $('#rmd-note').hidden = !any;
@@ -3293,32 +3711,31 @@ function rmdRender(){
   rmdWarn();
 }
 function rmdWarn(){
-  const now = Date.now(), valid = (S.rmdList || []).filter(isRemind), w = [];
+  const now = Date.now(), valid = rmdDrawerList().filter(remindTimed), w = [];
   if (valid.some(e => remindMs(e) <= now)) w.push('⚠ A reminder time has already passed — it shows as missed right away.');
   if (!IS_ANDROID && valid.some(e => remindMs(e) > now && remindMs(e) - now < 15 * 60000))
     w.push('⚠ Less than 15 minutes ahead: the phone checks on the quarter hours, so HTA Alarms may ring up to 15 minutes late. Set it on the phone for exact timing.');
   $('#rmd-warn').textContent = w.join(' ');
 }
+const rmdKinds = () => ({ due: $('#f-due').value, relative: !!$('#f-rep').value });     // R3-2: on a repeating task new ones are relative by default
 async function rmdQuick(k){
   const now = Date.now(), d0 = today();
   const at = k === '1h' ? snoozeTo('1h', '', now) : k === 'eve' ? (new Date().getHours() < 18 ? d0 : addDays(1)) + ' 18:00'
-    : k === 'tmr' ? addDays(1) + ' 09:00' : k === 'due' ? $('#f-due').value + ' 09:00'
-    : await pickWhen(remindAt(Math.ceil((now + 60000) / 3600000) * 3600000));   // + Add: the picker, starting at the next full hour
+    : k === 'tmr' ? addDays(1) + ' 09:00' : k === 'due' ? remindDue([$('#f-due').value + ' 09:00 due+0@09:00'], $('#f-due').value)[0]
+    : await pickReminder('', rmdKinds());                                      // + Reminder: the picker
   if (!isRemind(at)) return;                                                     // (Cancel: nothing added)
-  S.rmdList = [...(S.rmdList || [])]; if (!S.rmdList.includes(at)) S.rmdList.push(at);
-  rmdRender(); onDirtyCheck();
+  const cur = rmdDrawerList(); rmdSet(cur.includes(at) ? cur : [...cur, at]);
 }
 $('#rmd-picks').addEventListener('click', e => { const b = e.target.closest('[data-rq]'); if (b) rmdQuick(b.dataset.rq); });
 $('#rmd-list').addEventListener('click', async e => {
   const x = e.target.closest('[data-rmdx]');
-  if (x){ S.rmdList = S.rmdList.filter((_, i) => i !== +x.dataset.rmdx); rmdRender(); onDirtyCheck(); return; }
+  if (x) return rmdSet(rmdDrawerList().filter((_, i) => i !== +x.dataset.rmdx));
   const b = e.target.closest('.rmd-in'); if (!b) return;
-  const i = +b.dataset.i, old = S.rmdList[i], v = await pickWhen(old);
-  if (!isRemind(v) || v === old || S.rmdList[i] !== old) return;                 // cancelled, unchanged, or the list changed meanwhile
-  S.rmdList = [...S.rmdList]; S.rmdList[i] = v; S.rmdList = S.rmdList.filter((e2, k) => k === i || e2 !== v);
-  rmdRender(); onDirtyCheck(); });
+  const i = +b.dataset.i, old = rmdDrawerList()[i], v = await pickReminder(old, rmdKinds()), cur = rmdDrawerList();
+  if (!isRemind(v) || v === old || cur[i] !== old) return;                       // cancelled, unchanged, or the list changed meanwhile
+  rmdSet([...new Set(cur.map((e2, k) => k === i ? v : e2))]); });
 $('#f-rmd-text').addEventListener('input', () => { if (!$('#f-rmd-text').value) rmdRender(); });
-$('#f-due').addEventListener('change', () => rmdRender());
+['input', 'change'].forEach(ev => $('#f-due').addEventListener(ev, () => rmdRender()));
 $('#rmd-send').onclick = () => pokeAlarms(false);
 
 /* ---------------- R2-22: handoff to HTA Alarms (Android) ----------------
@@ -3340,27 +3757,38 @@ window.addEventListener('hashchange', () => { if (location.hash !== '#no-hta-ala
   toast('HTA Alarms isn’t installed on this phone (or Android blocked the link).'); });
 if (location.hash === '#no-hta-alarms') history.replaceState(null, '', location.href.split('#')[0]);
 
+/* ---------------- R3-6 / R3-7: open one task from a link (…/app/#task=<id>) ----------------
+   HTA Alarms uses it for a Done it can't do itself (repeating, or with open subtasks or checklist lines). It only opens
+   the task: any web page could contain such a link, so nothing is ever completed or changed by it. The link waits until
+   the tasks are loaded (sign-in, Reconnect). */
+let linkedTask = null;
+function readTaskLink(url){ const m = /#task=([A-Za-z0-9_-]{1,80})$/.exec(url || location.href); if (!m) return false;
+  linkedTask = m[1]; if (/^#task=/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]); return true; }
+async function openLinked(){
+  const id = linkedTask; if (!id || !S.store || S.store.ready !== true || S.firstFill) return;
+  linkedTask = null;
+  if (S.editing === id) return;
+  if (S.editing && isDirty()) return toast('Save or close the open task first, then tap the reminder again.', 5000);
+  if (!get(id)) await poll(true);
+  const t = get(id); if (!t) return toast('The task from the reminder isn’t in this folder.', 5000);
+  if (S.editing) closeDrawer(true);
+  openDrawer(id);
+}
+readTaskLink();
+window.addEventListener('hashchange', () => { if (readTaskLink()) openLinked(); });
+try { window.launchQueue?.setConsumer(p => { if (p?.targetURL && readTaskLink(p.targetURL)) openLinked(); }); } catch {}     // the installed app, already open: no reload (manifest: launch_handler)
+
 /* ---------------- R2-22: the in-app reminder popup (any device, while HTA is open) ----------------
    Every 10 s: entries whose time has come, on open/active tasks, not yet shown on this device. localStorage
    todo.remindSeen = { "<scope>|<task id>|<entry>": { at, tab } } keeps another tab (or a reload) from showing it again;
-   a short claim-then-check stops two tabs racing. A shown, unanswered reminder stays in the file (🔔 greyed on the row,
-   tap to answer it). Repeating tasks: Dismiss and Snooze stay on this device (todo.remindSnooze), so the schedule keeps
-   moving with the due date. Otherwise Dismiss removes the entry and Snooze/Pick replaces it, through saveTask. */
+   a short claim-then-check stops two tabs racing. A shown, unanswered reminder stays in the file; the date popup offers
+   Answer… for it (R3-4). Every answer goes to the task file (remindAnswer), repeating tasks included (R3-1): the rule of a
+   relative reminder keeps the schedule. Two reminders of a task at the same minute are one popup. */
 const RMD_LATE_LIMIT = 24 * 3600000;                  // a reminder found past pops up late only within a day
-const RMD_SEEN = 'todo.remindSeen', RMD_SNOOZE = 'todo.remindSnooze', TAB_ID = Math.random().toString(36).slice(2, 10);
+const RMD_SEEN = 'todo.remindSeen', TAB_ID = Math.random().toString(36).slice(2, 10);
 const rmdRingable = t => (t.status === 'open' || t.status === 'active') && !t.isNew && !t.readonly && !t.dupOf;
-const rmdKeyOf = (t, e) => (S.draftScope || 'demo') + '|' + t.id + '|' + e;
-function rmdNext(t){                                   // { at: entry, past } for the row marker, or null
-  if (!rmdRingable(t)) return null;
-  const v = (t.remind || []).filter(isRemind).sort(); if (!v.length) return null;
-  const now = Date.now(), fut = v.find(e => remindMs(e) > now);
-  return fut ? { at:fut, past:false } : { at:v[v.length - 1], past:true };
-}
-function rmdSig(){ let s = ''; for (const t of all()){ const n = rmdNext(t); if (n) s += t.id + (n.past ? '!' : ' ') + n.at + ','; } return s; }
-function rmdIcon(t){ const n = rmdNext(t); if (!n) return '';
-  const when = whenText(remindMs(n.at));
-  return n.past ? `<span class="rmd-ico rmd-past" data-act="rmd" role="button" tabindex="0" title="Reminder passed: ${esc(when)} — tap to answer it">🔔</span>`
-    : `<span class="rmd-ico" title="Reminder: ${esc(when)}">🔔</span>`; }
+const rmdKeyOf = (t, e) => { const p = rmParse(e); return (S.draftScope || 'demo') + '|' + t.id + '|' + p.d + ' ' + p.hm; };
+try { localStorage.removeItem('todo.remindSnooze'); } catch {}         // R3-1: format 5's device-only snoozes are gone
 function rmdPrune(){
   const seen = ls.get(RMD_SEEN, {}), cut = Date.now() - 30 * 864e5; let n = 0;
   for (const k of Object.keys(seen)) if (!(seen[k]?.at > cut)){ delete seen[k]; n++; }
@@ -3368,21 +3796,18 @@ function rmdPrune(){
 }
 S.rmdQueue = [];
 async function remindTick(){
-  if (!S.store || S.firstFill || S.tooNew) return;
-  if (S.rmdSig !== rmdSig() && !S.moving) render();                    // a 🔔 went grey (its time passed) or its next time changed
-  const now = Date.now(), seen = ls.get(RMD_SEEN, {}), snz = ls.get(RMD_SNOOZE, {}); let snzDirty = false;
+  if (!S.store || S.firstFill || S.tooNew || !ls.get('todo.remindPopups', true)) return;      // R3-7: off where HTA Alarms for Windows does the popups
+  const now = Date.now(), seen = ls.get(RMD_SEEN, {});
   for (const t of all()){
     if (!rmdRingable(t)) continue;
     for (const e of (t.remind || [])){
-      if (!isRemind(e) || remindMs(e) > now) continue;
-      const k = rmdKeyOf(t, e), z = snz[k];
-      if (!z && now - remindMs(e) > RMD_LATE_LIMIT) continue;           // older than a day: only the greyed 🔔 (HTA Alarms: the same)
-      if (z){ if (z.until > now) continue; delete snz[k]; snzDirty = true; S.rmdQueue.push({ id:t.id, entry:e, k, snoozed:true }); continue; }
+      if (!remindTimed(e) || remindMs(e) > now) continue;
+      const k = rmdKeyOf(t, e);
+      if (now - remindMs(e) > RMD_LATE_LIMIT) continue;                 // older than a day: not popped up any more (HTA Alarms: the same)
       if (seen[k] || S.rmdQueue.some(q => q.k === k)) continue;
       seen[k] = { at:now, tab:TAB_ID }; S.rmdQueue.push({ id:t.id, entry:e, k, claim:true });
     }
   }
-  if (snzDirty) ls.set(RMD_SNOOZE, snz);
   const claimed = S.rmdQueue.filter(q => q.claim);
   if (claimed.length){ const cur = ls.get(RMD_SEEN, {}); for (const q of claimed) if (!cur[q.k]) cur[q.k] = seen[q.k]; ls.set(RMD_SEEN, cur);
     await new Promise(r => setTimeout(r, 150));                         // another tab may have claimed the same entry
@@ -3395,24 +3820,32 @@ function rmdShowNext(){
   if (S.rmdOpen || $('#modal-bg').classList.contains('on')) return;
   while (S.rmdQueue.length){
     const q = S.rmdQueue.shift(), t = get(q.id);
-    if (t && rmdRingable(t) && (t.remind || []).includes(q.entry)) return rmdPopup(t, q.entry, { snoozed:q.snoozed, more:S.rmdQueue.length });
+    if (t && rmdRingable(t) && (t.remind || []).includes(q.entry)) return rmdPopup(t, q.entry, { more:S.rmdQueue.length });
   }
 }
-function rmdPopup(t, entry, { snoozed = false, more = 0 } = {}){
+function rmdPopup(t, entry, { more = 0 } = {}){
   S.rmdOpen = true;
-  const late = Date.now() - remindMs(entry) > 2 * 60000, rep = remindRepeats(t);
+  const late = Date.now() - remindMs(entry) > 2 * 60000;
   const text = t.remind_text || t.title;
-  modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the 🔔)" aria-label="Close">✕</button>
+  modal(`<div class="rmd-pop"><button type="button" class="rmd-pop-x" data-a="close" title="Close (answer it later from the task’s date)" aria-label="Close">✕</button>
     <h3>🔔 Reminder${more ? ` <span style="font-weight:400;color:var(--muted)">(+${more} more)</span>` : ''}</h3>
     <p class="rmd-pop-text">${esc(text)}</p>
     <p class="rmd-pop-meta">${t.remind_text ? esc(t.title) + ' · ' : ''}${esc(fname(t.list))}${t.due ? ' · due ' + esc(dueText(t.due)) : ''}</p>
-    <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}${snoozed ? ' · snoozed' : ''}${rep ? ' · repeating: Dismiss and Snooze apply on this device; it moves on when you check the task off' : ''}</p>
-    <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Pick…</button></div>
-    <div class="btns"><button data-a="open">Open task</button><button class="primary" data-a="dismiss">Dismiss</button></div></div>`,
+    <p class="rmd-pop-meta">${esc(whenText(remindMs(entry)))}${late ? ' · <span class="rmd-pop-late">late</span>' : ''}</p>
+    <div class="rmd-pop-snz"><button data-a="s:10m">Snooze 10 min</button><button data-a="s:1h">1 hour</button><button data-a="s:tomorrow">Tomorrow</button><button data-a="pick">Snooze until…</button></div>
+    <div class="btns"><button data-a="open">Open task</button><button data-a="dismiss">Dismiss</button><button class="primary" data-a="done">Done</button></div></div>`,
     async a => {
-      if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: the 🔔 stays (greyed) to answer later
+      if (a === 'done'){                                                     // R3-5: the same Done as the list's checkbox
+        const x = get(t.id); if (!x){ closeModal(); S.rmdOpen = false; return; }
+        if (S.editing && isDirty()) return toast('Save or close the open editor first.');
+        closeModal(); S.rmdOpen = false;
+        if (await toggleDone(x)){ if (S.editing === x.id && !isDirty()) closeDrawer(true); rmdShowNext(); }
+        else if ((get(t.id)?.remind || []).includes(entry) && !$('#modal-bg').classList.contains('on')) rmdPopup(get(t.id), entry, { more });    // cancelled or not saved: still waiting for an answer
+        return;
+      }
+      if (a === 'close'){ closeModal(); S.rmdOpen = false; return; }        // nothing changes: answer it later from the task's date (R3-4)
       let to = null;
-      if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!isRemind(to)) return; }   // Cancel: back to the popup
+      if (a === 'pick'){ to = await pickWhen(snoozeTo('1h', entry)); if (!remindTimed(to)) return; }   // Cancel: back to the popup
       else if (a.startsWith('s:')) to = snoozeTo(a.slice(2), entry);
       closeModal(); S.rmdOpen = false;
       if (a === 'open'){ openDrawer(t.id); return; }
@@ -3424,13 +3857,7 @@ function rmdPopup(t, entry, { snoozed = false, more = 0 } = {}){
 }
 /* dismiss (to = null) or move (to = the new entry) one reminder */
 async function rmdAct(t, entry, to){
-  const k = rmdKeyOf(t, entry);
-  if (remindRepeats(t) && (to === null || remindMs(to) > Date.now())){          // repeating: this device only
-    if (to){ const z = ls.get(RMD_SNOOZE, {}); z[k] = { until: remindMs(to), at: Date.now() }; ls.set(RMD_SNOOZE, z); toast(`Snoozed on this ${DEVICE.toLowerCase()} until ${whenText(remindMs(to))}`); }
-    else toast('Dismissed — it comes back with the next repeat');
-    return true;
-  }
-  const r = await remindEdit(t, list => { if (!list.includes(entry)) return null; const out = list.filter(e => e !== entry); if (to) out.push(to); return out; });
+  const r = await remindEdit(t, list => remindAnswer(list, entry, to));
   if (r === 'gone'){ toast('That reminder was already changed elsewhere.'); return false; }
   if (r) toast(to ? `Reminder moved to ${whenText(remindMs(to))}` : 'Reminder dismissed');
   return r;
@@ -3453,7 +3880,7 @@ async function remindEdit(t0, edit){
       const p = parseTask(t.file, t.raw, t.version); p.id = t.id;
       if (S.editing === t.id && isDirty()){
         p.diskChanged = true; $('#d-banner').classList.add('on'); S.tasks.set(t.id, p);
-        if (JSON.stringify(rmdDrawerList()) === JSON.stringify(before.remind || [])){ S.rmdList = [...p.remind]; rmdRender(); }   // reminders untouched in the editor: show the change, so Save can't bring a dismissed one back
+        if (JSON.stringify(S.rmdList || []) === JSON.stringify(before.remind || [])){ S.rmdList = [...p.remind]; rmdRender(); }   // reminders untouched in the editor: show the change, so Save can't bring a dismissed one back
       }
       else { S.tasks.set(t.id, p); if (S.editing === t.id) fillDrawer(p); }
       render(); pokeAlarms(true); return true;
@@ -3492,10 +3919,13 @@ function repPhrase(){
 }
 function repControlsKey(){ return JSON.stringify([$('#f-rep').value, $('#f-rep-custom').value, $('#f-rep-mode').value, $('#f-rep-next').value]); }
 function repUI(){
-  const on = !!$('#f-rep').value;
+  const on = !!$('#f-rep').value, noDue = !$('#f-due').value;            // R3-2: repeating needs a due date; the phrase is kept, inactive, without one
+  for (const s of ['#f-rep', '#f-rep-custom', '#f-rep-mode', '#f-rep-next']) $(s).disabled = noDue;
+  $('#f-rep-need').hidden = !noDue;
   $('#f-rep-custom').style.display = $('#f-rep').value === 'custom' ? '' : 'none';
   document.querySelectorAll('#drawer .rep-opt').forEach(e => e.style.display = on ? '' : 'none');
   if (!on) return;
+  if (noDue){ $('#f-rep-hint').textContent = `“${get(S.editing)?.repeat || repPhrase()}” is kept, but does nothing until there's a due date.`; return; }
   const phrase = repPhrase(), r = parseRepeat(phrase);
   $('#f-rep-hint').textContent = !phrase ? 'Type a schedule, e.g. “every 3 days”.' : r ? `Repeats: ${phrase} — next after checking off: ${niceDate(nextDue(r, $('#f-due').value || today()))}` : `⚠ Not understood: “${phrase}”. Try e.g. “weekly on mon, thu” or “monthly on last day”.`;
 }
@@ -3516,12 +3946,71 @@ $('#f-list').addEventListener('change', () => { if ($('#f-list').value === '__ne
   const keep = get(S.editing)?.list ?? ''; fillListSelect(keep);
   addListDialog(n => { fillListSelect(n); $('#f-list').value = n; onDirtyCheck(); }); } });
 function fillListSelect(sel){ $('#f-list').innerHTML = S.lists.map(l => `<option value="${esc(l)}" ${l===sel?'selected':''}>${esc(fname(l))}</option>`).join('') + '<option value="__new">＋ New folder…</option>'; }
-function fillStatusSelect(cur){
-  const opts = ['open','active','done']; if (cur === 'archived') opts.push('archived');
-  let html = opts.map(s => `<option value="${s}">${s}</option>`).join('');
-  if (!STATUSES.includes(cur)) html = `<option value="${esc(cur)}">${esc(cur)} (unrecognized)</option>` + html;
-  $('#f-status').innerHTML = html; $('#f-status').value = cur;
+/* ---- R3-5: the status button. Tap = done exactly like the list's checkbox (edits saved first, then the editor closes);
+   hold = Active on/off, saved with the other edits (also in the editor's ⋯). Done or archived: a tap reopens the task. ---- */
+function fillStatus(cur){
+  $('#f-status').value = cur;
+  const b = $('#d-status'), known = STATUSES.includes(cur), done = cur === 'done';
+  b.className = 'sts-btn' + (done ? ' sts-done' : known ? '' : ' sts-unk');
+  b.innerHTML = `<span class="sts-ico"><span class="sts-box">${done ? '✓' : ''}</span>${cur === 'active' ? '<span class="sts-dot"></span>' : ''}</span>` +
+    ({ open:'', active:'<span>Active</span>', done:'<span>Done</span>', archived:'<span>Archived</span>' }[cur] ?? `<span>⚠ ${esc(cur || 'no status')}</span>`);
+  const tip = !known ? 'Status not recognized: choose one' : done || cur === 'archived' ? 'Reopen the task' : 'Mark done: saves your edits, then closes. Hold: Active on/off';
+  b.title = tip; b.setAttribute('aria-label', (known ? cur[0].toUpperCase() + cur.slice(1) : 'Unrecognized status') + '. ' + tip);
+  $('#d-stshint').textContent = !known ? 'Tap to choose a status' : done || cur === 'archived' ? 'Tap to reopen' : IS_PHONE ? 'Tap = done · hold = active' : 'Click = done · hold = active';
 }
+function statusSet(v){ fillStatus(v); onDirtyCheck(); }
+const statusToggleActive = () => { const c = $('#f-status').value;
+  if (c === 'open' || c === 'active') statusSet(c === 'active' ? 'open' : 'active');
+  else if (STATUSES.includes(c)) toast('Reopen the task first.'); else statusAsk(); };
+function statusAsk(){
+  modal(`<h3>Which status?</h3><p>This task's file says “${esc($('#f-status').value)}”, which HTA doesn't know.</p>
+    <div class="btns"><button data-a="cancel">Cancel</button><button data-a="open">Open</button><button data-a="active">Active</button><button data-a="done">Done</button></div>`,
+    a => { closeModal(); if (a === 'cancel') return; statusSet(a === 'done' ? 'open' : a); if (a === 'done') statusTap(); });
+}
+let statusBusy = false;
+async function statusTap(){
+  const t = get(S.editing); if (!t || statusBusy) return;
+  const cur = $('#f-status').value;
+  if (!STATUSES.includes(cur)) return statusAsk();
+  if (t.isNew && !$('#f-title').value.trim()){ $('#f-title').focus(); return toast('Give the task a title first.'); }
+  statusBusy = true;
+  try {
+    if ((t.isNew || isDirty()) && !(await saveDrawer({ quiet:true }))) return;     // not saved: the editor stays, nothing is marked done
+    const x = get(t.id); if (!x || S.editing !== x.id) return;
+    if (cur === 'done' || cur === 'archived'){ await setDone([x], false, { label:`Reopened “${x.title}”` }); return; }
+    if (await toggleDone(x) && S.editing === x.id && !isDirty()) closeDrawer(true);
+  } finally { statusBusy = false; }
+}
+$('#d-status').onclick = statusTap;
+/* a hold on a control (finger or mouse): fn runs after HOLD_MS, and the click that follows the lift-off does nothing.
+   The end is watched on the document, so redrawing the row under the finger can't leave it stuck. */
+function onHold(root, sel, fn){
+  let h = null, swallow = false;
+  const stop = () => { if (h){ clearTimeout(h.timer); h = null; } };
+  root.addEventListener('pointerdown', e => {
+    const b = e.target.closest(sel); if (!b || b.disabled || (e.pointerType === 'mouse' && e.button !== 0) || e.isPrimary === false) return;
+    h = { x:e.clientX, y:e.clientY, pid:e.pointerId, timer:setTimeout(() => { h = null; swallow = true; navigator.vibrate?.(30); fn(b); }, HOLD_MS) };
+  });
+  document.addEventListener('pointermove', e => { if (h && e.pointerId === h.pid && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stop(); });
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { stop(); if (swallow) setTimeout(() => { swallow = false; }, 400); });
+  gestureResets.push(() => { stop(); swallow = false; return ''; });
+  root.addEventListener('click', e => { if (swallow){ swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  root.addEventListener('contextmenu', e => { if ((h || swallow) && e.target.closest(sel)) e.preventDefault(); });
+}
+onHold($('#d-stsbar'), '#d-status', statusToggleActive);
+/* the list: hold the checkbox = Active on/off, one write of the status: line */
+async function toggleActive(t){
+  if (t.status !== 'open' && t.status !== 'active') return toast('Reopen the task first.');
+  if (S.editing === t.id && isDirty()) return toast('Save or close the open editor first.');
+  const was = t.status, set = async v => { const old = t.status; t.status = v; render(); const ok = await saveField(t, 'status'); if (!ok) t.status = old; render(); syncEditorStatus([t]); return ok; };
+  if (await set(was === 'active' ? 'open' : 'active')) showUndo(`“${t.title}” ${was === 'active' ? 'is no longer active' : 'is active'}`, () => set(was));
+}
+onHold($('#rows'), '.ck[data-act=toggle]', b => { const r = b.closest('.row'), t = r && get(r.dataset.id); if (t && !t.isNew) toggleActive(t); });
+/* a phone's on-screen keyboard: the visible part of the page is much lower than the most it has been at this width */
+(() => { const vv = window.visualViewport; if (!IS_PHONE || !vv) return; let w = 0, max = 0;
+  const upd = () => { const h = vv.height * vv.scale, ae = document.activeElement; if (innerWidth !== w){ w = innerWidth; max = 0; } max = Math.max(max, h);
+    document.documentElement.classList.toggle('kb-up', h < max * 0.78 && !!ae && (ae.isContentEditable || /^(INPUT|TEXTAREA)$/.test(ae.tagName))); };
+  vv.addEventListener('resize', upd); document.addEventListener('focusin', upd); document.addEventListener('focusout', () => setTimeout(upd, 50)); upd(); })();
 
 function openDrawer(id){
   if (S.editing && S.editing !== id && isDirty()){
@@ -3529,12 +4018,14 @@ function openDrawer(id){
   }
   if (S.editing && S.editing !== id) discardNew();      // R2-12: a blank new task isn't "dirty" any more, but mustn't linger
   const t = get(id); if (!t) return;
-  if (S.editing !== id) setNotesBig(false);          // another task opens with its fields showing
+  const fresh = S.editing !== id || !$('#drawer').classList.contains('open');
+  if (S.editing !== id) setNotesBig(false);          // another task opens with ⤢ off
   S.editing = id; ensureEditor(); fillDrawer(t);
+  if (fresh) setFieldsOpen(false);                   // R3-9: the fields start folded, every time
   $('#drawer').classList.add('open');
 }
 function fillDrawer(t){
-  $('#f-title').value = t.title; fillStatusSelect(t.status); fillListSelect(t.list);
+  $('#f-title').value = t.title; fillStatus(t.status); fillListSelect(t.list);
   $('#f-prefix').value = PREFIXES.includes(prefixOf(t)) ? prefixOf(t) : 'checkbox';
   $('#f-due').value = t.due; $('#f-coll').value = t.collections.join(', '); dueClearUI();
   rmdFill(t);
@@ -3571,14 +4062,13 @@ function readDrawerInto(t){
   if ($('#f-coll').value !== JSON.parse(S.snapshot.fields).coll) t.collections = cleanTags(asArr($('#f-coll').value));   // R2-26: a typed # is dropped; an untouched box changes nothing
   t.remind = rmdDrawerList(); t.remind_text = $('#f-rmd-text').value.trim();     // R2-22 (an untouched list writes the value back as it was)
   if (repControlsKey() !== S.repKey){ t.repeat = repPhrase(); }              // only rewrite repeat: when its controls changed
-  if (t.repeat && !t.due && !S.dueTouched) t.due = today();             // R2-13: a date cleared on purpose stays cleared
   const md = S.editor.getMarkdown();
   if (md !== S.snapshot.md) t.body = normBody(md);                          // T1-2: an untouched body is written back byte for byte
   const changed = [t];
   if (t.list !== oldList) for (const d of descendants(t.id)){ d.list = t.list; changed.push(d); }
   return changed;
 }
-async function saveDrawer(){
+async function saveDrawer({ quiet = false } = {}){
   const t = get(S.editing); if (!t) return false;
   const rmdKey = () => JSON.stringify([t.remind || [], t.remind_text || '', t.status, t.due]), rmdHad = (t.remind || []).length > 0, rmdBefore = rmdKey();
   const changed = readDrawerInto(t);
@@ -3588,13 +4078,14 @@ async function saveDrawer(){
     ok = await conflictDialog(t);
     if (ok) ok = await saveMany(changed.filter(x => x !== t));
   } else ok = await saveMany(changed);
-  if (ok && get(S.editing) === t){ takeSnapshot(t); dropAutoDraft(t.id); $('#d-file').textContent = t.file; $('#d-demote').disabled = false;
-    $('#d-unknown').textContent = t.unknown?.length ? '⚠ Unrecognized frontmatter (kept as is): ' + t.unknown.join(' · ') : ''; toast('Saved'); }
+  if (ok && get(S.editing) === t){ if (JSON.stringify(rmdDrawerList()) !== JSON.stringify(t.remind)) rmdFill(t);      // tidied by the save (R3-4)
+    takeSnapshot(t); dropAutoDraft(t.id); $('#d-file').textContent = t.file; $('#d-demote').disabled = false;
+    $('#d-unknown').textContent = t.unknown?.length ? '⚠ Unrecognized frontmatter (kept as is): ' + t.unknown.join(' · ') : ''; if (!quiet) toast('Saved'); }
   onDirtyCheck(); syncLists(); render();
   if (ok && rmdChanged) pokeAlarms(true);             // R2-22: tell HTA Alarms (Android, if switched on in Settings)
   return ok;
 }
-$('#d-save').onclick = saveDrawer;
+$('#d-save').onclick = () => saveDrawer();
 $('#d-saveclose').onclick = async () => { if (!isDirty()) return closeDrawer(); if (await saveDrawer()) closeDrawer(true); };   // R1-3
 $('#d-close').onclick = () => closeDrawer();
 function discardNew(){ const t = S.editing && get(S.editing); if (t?.isNew) S.tasks.delete(t.id); }
@@ -3629,7 +4120,9 @@ function renameTarget(t){
 $('#d-more').onclick = () => {
   const t = get(S.editing); if (!t) return;
   const to = renameTarget(t);
-  const items = to ? [{ label:'Rename file to match title…', fn:() => renameDialog(t) }] : [{ hdr: t.isNew ? 'Save the task first' : 'The file name matches the title' }];
+  const st = $('#f-status').value, items = [];
+  if (st === 'open' || st === 'active') items.push({ label: st === 'active' ? 'Not active any more' : 'Mark as active', fn:statusToggleActive }, { sep:true });
+  items.push(to ? { label:'Rename file to match title…', fn:() => renameDialog(t) } : { hdr: t.isNew ? 'Save the task first' : 'The file name matches the title' });
   popover($('#d-more'), items);
 };
 async function renameDialog(t){
@@ -3740,11 +4233,11 @@ function restoreDraft(){
   toast('Restored your unsaved edit from before sign-in');
 }
 function fillFromDraft(f, md){                        // put a saved draft's fields and notes into the open editor (dirty)
-  $('#f-title').value = f.title; fillStatusSelect(f.status); $('#f-prefix').value = f.prefix; $('#f-due').value = f.due; $('#f-coll').value = f.coll;
+  $('#f-title').value = f.title; fillStatus(f.status); $('#f-prefix').value = f.prefix; $('#f-due').value = f.due; $('#f-coll').value = f.coll;
   if (!$('#f-list').disabled && S.lists.includes(f.list)) $('#f-list').value = f.list;
   if (f.due !== S.snapshot?.due) S.dueTouched = true;
   if (f.rep){ try { const [a, b, c, e] = JSON.parse(f.rep); $('#f-rep').value = a; $('#f-rep-custom').value = b; $('#f-rep-mode').value = c; $('#f-rep-next').value = e; repUI(); } catch {} }
-  if (Array.isArray(f.rmd)){ S.rmdList = [...f.rmd]; rmdRender(); } if (typeof f.rmdText === 'string') $('#f-rmd-text').value = f.rmdText;
+  if (Array.isArray(f.rmd)){ S.rmdList = [...f.rmd]; S.rmdDue = $('#f-due').value; rmdRender(); } if (typeof f.rmdText === 'string') $('#f-rmd-text').value = f.rmdText;
   S.editor.setMarkdown(md, false); onDirtyCheck();
 }
 
@@ -3945,6 +4438,7 @@ async function doDemote(t, target, o){
 function modal(html, onAction, { sheet = false, noDismiss = false, full = false } = {}){
   const ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
   if (!$('#modal-bg').classList.contains('on')) S.modalReturn = typing ? null : ae;      // T1-11: focus goes back here on close
+  { const f = S.modalClosed; S.modalClosed = null; f?.(); }           // another dialog takes this one's place: that counts as cancelled
   $('#modal').dataset.lv = ''; $('#modal').onkeydown = null;          // (R2-26 popups set their own after this)
   $('#modal').innerHTML = html; $('#modal-bg').classList.add('on'); $('#modal-bg').classList.toggle('sheet', sheet); $('#modal-bg').classList.toggle('full', full);
   const h = $('#modal h3'); if (h){ h.id = 'modal-title'; $('#modal').setAttribute('aria-labelledby', 'modal-title'); } else $('#modal').removeAttribute('aria-labelledby');
@@ -3953,23 +4447,24 @@ function modal(html, onAction, { sheet = false, noDismiss = false, full = false 
   $('#modal').onclick = e => { const b = e.target.closest('[data-a]'); if (b) onAction(b.dataset.a); };
 }
 function closeModal(){ $('#modal-bg').classList.remove('on'); $('#modal').innerHTML = ''; $('#modal').dataset.lv = ''; $('#modal').onkeydown = null; S.modalNoDismiss = false;
-  const r = S.modalReturn; S.modalReturn = null; if (r && r.isConnected && r !== document.body) try { r.focus({ preventScroll:true }); } catch {} }
+  const f = S.modalClosed; S.modalClosed = null; f?.(); const r = S.modalReturn; S.modalReturn = null; if (r && r.isConnected && r !== document.body) try { r.focus({ preventScroll:true }); } catch {} }
 $('#modal-bg').addEventListener('mousedown', e => { if (e.target.id === 'modal-bg' && !S.modalNoDismiss) closeModal(); });
-let toastTimer; function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+let toastTimer; function toast(msg, ms = 2800){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms); }
 /* R2-35: swipe the Undo bar or a message sideways (finger or mouse, over 40 px) to dismiss it at once. Swiping away the
    Undo bar keeps the change; the click that ends a swipe is swallowed, so it can't press Undo. */
 function swipeAway(el, hide){
   let s = null, swallow = false;
   const reset = (anim) => { el.style.transition = anim ? 'translate .15s, opacity .15s' : ''; el.style.translate = ''; el.style.opacity = ''; };
   el.addEventListener('pointerdown', e => { s = { x: e.clientX, id: e.pointerId, dx: 0 }; });
-  el.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.dx = e.clientX - s.x;
+  document.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.dx = e.clientX - s.x;
     if (Math.abs(s.dx) > 8){ try { el.setPointerCapture(s.id); } catch {} el.style.transition = 'none'; el.style.translate = s.dx + 'px 0'; el.style.opacity = String(Math.max(.2, 1 - Math.abs(s.dx) / 220)); } });
-  const up = () => { if (!s) return; const dx = s.dx; s = null;
-    if (Math.abs(dx) <= 40){ reset(true); return; }
+  const up = e => { if (!s || e.pointerId !== s.id) return; const dx = s.dx; s = null;
+    if (Math.abs(dx) <= 40 || e.type === 'pointercancel'){ reset(true); return; }
     swallow = true; setTimeout(() => { swallow = false; }, 400);
     el.style.transition = 'translate .15s ease-out, opacity .15s'; el.style.translate = (dx > 0 ? 420 : -420) + 'px 0'; el.style.opacity = '0';
     setTimeout(() => { hide(); reset(false); }, 160); };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);       // R3-11: on the document, so hiding or redrawing the bar mid-swipe can't leave it off to the side
+  gestureResets.push(() => { swallow = false; if (!s) return ''; const was = Math.abs(s.dx) > 8; s = null; reset(false); return was ? 'swipe' : ''; });
   el.addEventListener('click', e => { if (swallow){ e.stopPropagation(); e.preventDefault(); } }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => e.stopPropagation(), { passive:true });   // never reaches the list's gestures
 }
@@ -4142,9 +4637,11 @@ function settingsDialog(){
     <fieldset><legend>Network lock</legend>
       <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-netlock" ${window.__NETLOCK__?'checked':''}> <span><b>Block all network access</b> — the browser stops this page from connecting anywhere (OneDrive sign-in is off; use a local folder). Applies on reload.</span></label>
     </fieldset>
-    ${IS_ANDROID ? `<fieldset><legend>Reminders on this phone (R2-22)</legend>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-alarmspoke" ${ls.get('todo.alarmsPoke', false)?'checked':''}> <span><b>Tell HTA Alarms right away</b> after a reminder is set, changed or removed here (turn on once HTA Alarms is installed). Without it, HTA Alarms picks changes up by the next quarter hour.</span></label>
-    </fieldset>` : ''}
+    <fieldset><legend>Reminders on this device</legend>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-rmdpop" ${ls.get('todo.remindPopups', true)?'checked':''}> <span><b>Reminder popups in HTA</b> while it's open. Turn this off where HTA Alarms runs, or you get two popups.</span></label>
+    ${IS_ANDROID ? `
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" id="m-alarmspoke" ${ls.get('todo.alarmsPoke', false)?'checked':''}> <span><b>Tell HTA Alarms right away</b> after a reminder is set, changed or removed here (turn on once HTA Alarms is installed). Without it, HTA Alarms picks changes up by the next quarter hour.</span></label>` : ''}
+    </fieldset>
     <fieldset><legend>Where your task files are</legend>
       <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="src" value="onedrive" ${src==='onedrive'?'checked':''} ${window.__NETLOCK__?'disabled':''}> OneDrive (phone + PC)${window.__NETLOCK__?' — off while the network lock is on':''}</label>
       <label style="display:block;font-size:12px;color:var(--muted);margin:4px 0 8px 24px">Folder (from the top of your OneDrive)<input type="text" id="m-folder" value="${esc(ls.get('todo.folder', DEFAULT_FOLDER))}"></label>
@@ -4158,6 +4655,7 @@ function settingsDialog(){
       if (a !== 'ok'){ applyTextSize(textSize()); return closeModal(); }          // cancel: undo the size preview
       const size = +document.querySelector('input[name=tsz]:checked').value;
       ls.set('todo.textSize', size); applyTextSize(size);
+      ls.set('todo.remindPopups', $('#m-rmdpop').checked); if (!$('#m-rmdpop').checked) S.rmdQueue = [];
       if ($('#m-alarmspoke')) ls.set('todo.alarmsPoke', $('#m-alarmspoke').checked);
       const nsrc = document.querySelector('input[name=src]:checked').value; const folder = $('#m-folder').value.trim().replace(/^\/+|\/+$/g, '') || DEFAULT_FOLDER;
       const lock = $('#m-netlock').checked; const lockChanged = lock !== !!window.__NETLOCK__;
@@ -4177,6 +4675,8 @@ function settingsDialog(){
 /* ---------------- start-up / storage choice ---------------- */
 async function useStore(store){
   if (S.editing) closeDrawer(true);
+  let noRoot = null;                                                              // R3-8: the folder's id first (by name, only when this device doesn't know it yet)
+  if (store.kind === 'onedrive' && store.rootId && !store._rootId){ try { await store.rootId(); } catch (e){ noRoot = e; } }
   const scope = store.snapshot && ls.get('todo.deviceCopy', true) && window.indexedDB ? await deviceCopyScope(store) : null;
   if (scope){                                                                     // R2-7 A: keep a copy on this device
     store = new CachedStore(store, scope);
@@ -4184,14 +4684,15 @@ async function useStore(store){
   }
   guardWrites(store); S.tooNew = 0; $('#ro-bar').hidden = true;
   S.store = store; S.signedOut = false; S.list = ls.get('todo.list', '');
-  S.draftScope = scope || (store.kind === 'demo' ? 'demo' : store.kind === 'onedrive' ? `onedrive|${S.auth?.user?.() || ''}|${store.folder.toLowerCase()}` : `local|${store.name}`);   // R2-8 Overwritten C
+  S.draftScope = scope || (store.kind === 'demo' ? 'demo' : store.kind === 'onedrive' ? `onedrive|${S.auth?.user?.() || ''}|${store._rootId ? 'id:' + store._rootId : store.folder.toLowerCase()}` : `local|${store.name}`);   // R2-8 Overwritten C
   let fromCopy = false;
   if (store.warm){ const recs = await store.warm(); if (recs.length){ buildFrom(recs); syncLists(); render(); fromCopy = true; } }
   if (store.cachedLayer && !fromCopy){                // T2-4: nothing on this device yet — say what's happening while every file downloads once
     S.firstFill = { n:0, total:0 };                   // T3-2: until it's done the half-loaded list can't be acted on (render, quick-add, list picker)
     store.onProgress = (n, total) => { if (S.store !== store || !S.firstFill) return; S.firstFill = { n, total }; render(); };
   }
-  try { await loadAll(); }
+  S.folderGone = false;
+  try { if (noRoot && !(noRoot instanceof OfflineError)) throw noRoot; await loadAll(); }
   catch (e){
     if (store.cachedLayer) store.onProgress = null;
     S.firstFill = null;
@@ -4204,7 +4705,7 @@ async function useStore(store){
       S.signedOut = true; showStart('Your sign-in expired — tap Sign in to continue.');
       return;
     }
-    showStart(e instanceof FolderError ? e.message : e instanceof OfflineError ? "You're offline — connect and reload." : 'Could not load the task files: ' + e.message); return; }
+    showStart(e instanceof FolderError ? e.message : e instanceof OfflineError ? "You're offline — connect and reload." : 'Could not load the task files: ' + e.message); if (e instanceof FolderGone) folderGoneAsk(e); return; }
   if (store.cachedLayer) store.onProgress = null;
   if (store.kind !== 'demo' && S.tasks.size === 0 && !S.cfgVersion) offerSeed();
   restoreDraft();
@@ -4256,7 +4757,7 @@ async function afterSignIn(account){
   ls.set('todo.everSignedIn', true); if (account?.username) ls.set('todo.lastUser', account.username);
   S.signedOut = false;
   if (S.store?.kind === 'onedrive'){ setStat(); toast('Signed in again'); poll(true); }      // mid-session: carry on where you were
-  else await useStore(new GraphStore(S.auth, ls.get('todo.folder', DEFAULT_FOLDER)));
+  else await useStore(oneDriveStore());
 }
 /* T1-8: signing out also removes this account's task files from the device copy (they'd otherwise stay in the browser) */
 async function signOut(){
@@ -4273,7 +4774,6 @@ function reauth(){                       // session gone mid-use (S-5): the task
   toast('Sign-in expired — tap the status icon to sign in again.');
 }
 async function startOneDrive(){
-  const folder = ls.get('todo.folder', DEFAULT_FOLDER);
   S.auth = window.__TEST_AUTH__ || new MsalAuth(ls.get('todo.clientId', DEFAULT_CLIENT_ID));
   let account = null, redirectReturn = false;
   try { ({ account, redirectReturn } = await S.auth.init()); }
@@ -4285,7 +4785,7 @@ async function startOneDrive(){
   }
   if (account){
     ls.set('todo.everSignedIn', true); if (account.username) ls.set('todo.lastUser', account.username);
-    await useStore(new GraphStore(S.auth, folder));
+    await useStore(oneDriveStore());
   } else if (ls.get('todo.everSignedIn', false)){
     S.signedOut = true; showStart('Your sign-in expired — tap Sign in to continue.');   // no automatic redirect (R2-6 C)
   } else { S.signedOut = true; showStart(); }
@@ -4406,10 +4906,10 @@ function sampleFiles(){
 }
 
 /* ---------------- boot ---------------- */
-window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, ReadOnlyError,
-  useStore, parseTask, serializeTask, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
+window.__todo = { taskDiff, CachedStore, devCache, TokenExpired, buildFrom, deviceReport, suggestedLocalPath, pickLocalFolder, QA, TODAY_OPEN, setDue, S, MemStore, FsStore, GraphStore, MsalAuth, ConflictError, ExistsError, NotFoundError, OfflineError, AuthError, FolderError, FolderGone, ReadOnlyError, oneDriveStore,
+  useStore, parseTask, serializeTask, taskText, slug, uniqueFile, checklistBlocks, demoteLines, doDemote, promote, saveTask, saveConfig, get, all,
   trashPut, trashEntries, trashRestore, trashDrop, recentlyDeleted, folderNameError, fname, isFolderPath, dirOf, moveFile, offerDrafts, autoDraft, overdueCount, isTaskPath, TRASH, conflictDialog, removeTask,
-  openDrawer, saveDrawer, closeDrawer, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindShift, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, rmdPopup, rmdNext, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
+  openDrawer, saveDrawer, closeDrawer, toggleDone, toggleActive, sampleFiles, loadAll, poll, applyChanges, render, listDiff, stashDraft, reauth, refreshAll, setDone, placeAt, moveToday, dayRank, dayCmp, moveId, toast, showUndo, hideUndo, numAt, parseRepeat, nextDue, BUILD, IS_PHONE, PAGE_ZOOM, APP_VERSION, DATA_FORMAT, BASE_FORMAT, remindPatch, remindMs, rmParse, rmFormat, remindAnswer, remindMoveDate, remindDue, remindDone, remindCount, remindTidy, remindWords, donePatch, fmSetKey, setDue, snoozeTo, isRemind, remindValue, cfgFormat, remindTick, pickReminder, pickWhen, rmdPopup, mainDate, setDate, bumpDate, twinDialog, newDayCheck, toggleDone, toggleActive, statusTap, remindEdit, pokeAlarms, alarmsIntent, toggleDone, IS_ANDROID };
 /* installable app (home-screen icon, own window): register the no-cache service worker */
 if ('serviceWorker' in navigator && !window.__NETLOCK__ && !window.__TEST_AUTH__ && !window.__TEST_NO_BOOT__ && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e));

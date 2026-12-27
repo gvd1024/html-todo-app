@@ -20,6 +20,8 @@ object Frontmatter {
     private val KEY = Regex("^([A-Za-z_][A-Za-z0-9_-]*)[ \\t]*:(?:[ \\t]|$)")
     private val FENCE = Regex("^---[ \\t]*$")
     private val BEFORE = listOf("id", "title", "status", "prefix", "collections", "parent", "order", "due")
+    private val ORDER = BEFORE + listOf("remind", "remind_text", "repeat", "series", "completed", "demoted_into")   // the contract's key order
+    private val OPEN_LINE = Regex("^\\s*[-*+] \\[ \\]", RegexOption.MULTILINE)
 
     /**
      * A trailing YAML comment removed: a # at the start or after a space/tab, outside quotes. A quote opens a quoted
@@ -196,11 +198,45 @@ object Frontmatter {
         return d.bom + lines.joinToString("") { it.text + it.eol }
     }
 
+    /**
+     * The same kind of edit for one other key with a plain value (HTA's fmSetKey): only that key's line changes; a new
+     * key goes after the last one that comes before it in the contract's order. null when it can't be done safely.
+     */
+    fun setKey(text: String, key: String, value: String): String? {
+        val d = doc(text) ?: return null
+        val ks = d.keys.filter { it.key == key }
+        if (ks.size > 1 || !plainOk(value)) return null
+        val old = if (ks.isEmpty()) emptyList() else value(ks[0].rest, d.cont(ks[0])) ?: return null
+        val tok = old.firstOrNull { it.value == value }?.raw ?: value
+        val lines = d.lines
+        val eol = if (ks.isEmpty()) d.eol else lines[ks[0].end - 1].eol.ifEmpty { d.eol }
+        val prev = ORDER.take(maxOf(0, ORDER.indexOf(key)))
+        val at = if (ks.isNotEmpty()) ks[0].start else d.keys.lastOrNull { it.key in prev }?.end ?: d.close
+        if (ks.isNotEmpty()) repeat(ks[0].end - ks[0].start) { lines.removeAt(at) }
+        lines.add(at, Line("$key: $tok", eol))
+        return d.bom + lines.joinToString("") { it.text + it.eol }
+    }
+
+    /**
+     * Done on one plain task, line by line (HTA's donePatch, the same bytes): status, completed, and the reminders go.
+     * The caller makes sure it is a plain task ([Task.plain], no open subtasks). null when it can't be done safely.
+     */
+    fun donePatch(text: String, today: String): String? {
+        val t = readTask("x.md", text) ?: return null
+        var out = remindPatch(text, Remind.onDone(t.remind ?: return null)) ?: return null
+        out = setKey(out, "status", "done") ?: return null
+        return setKey(out, "completed", t.completed.ifEmpty { today })
+    }
+
     /** What HTA Alarms needs from a task file. `remind` is null when the value can't be read (never rings, ⚠ in HTA). */
     data class Task(
         val id: String, val title: String, val status: String, val due: String,
         val remind: List<String>?, val remindText: String, val repeat: String,
-    )
+        val parent: String = "", val completed: String = "", val openLines: Int = 0,
+    ) {
+        /** Done can be written straight away: it doesn't repeat and has no unchecked checklist lines. */
+        val plain: Boolean get() = !Remind.repeats(repeat, due) && openLines == 0
+    }
 
     fun titleFromName(path: String): String {
         val base = path.substringAfterLast('/').removeSuffix(".md").replace(Regex("[-_]+"), " ")
@@ -226,6 +262,9 @@ object Frontmatter {
             remind = remind,
             remindText = one("remind_text") ?: "",
             repeat = one("repeat") ?: "",
+            parent = one("parent") ?: "",
+            completed = one("completed") ?: "",
+            openLines = OPEN_LINE.findAll(d.lines.drop(d.close + 1).joinToString("\n") { it.text }).count(),
         )
     }
 }

@@ -40,6 +40,10 @@ class Graph(private val token: () -> String) : FileApi {
     /** The task folder's item id (the folder path from the top of OneDrive, e.g. "HTML-ToDo-App"). */
     fun folderId(folder: String): String = JSONObject(get("$G/me/drive/root:/${enc(folder)}?select=id,name,folder")).getString("id")
 
+    /** The task folder by its id (R3-8): its path now, or null when it was deleted. Never creates anything. */
+    fun folderPath(id: String): String? = try { GraphJson.rootPath(JSONObject(get("$G/me/drive/items/$id?select=id,name,folder,deleted,parentReference"))) }
+        catch (e: HttpError) { if (e.code == 404) null else throw e }
+
     fun me(): String = JSONObject(get("$G/me?select=userPrincipalName,mail")).let { it.optString("userPrincipalName").ifEmpty { it.optString("mail") } }
 
     /** One round of the change feed: from [link] (a saved deltaLink) or from the start. → all items + the new deltaLink.
@@ -86,6 +90,7 @@ class Graph(private val token: () -> String) : FileApi {
             return when (c.responseCode) {
                 412 -> throw FileApi.PreconditionFailed()
                 404 -> throw FileApi.NotFound()
+                409, 423 -> throw FileApi.PreconditionFailed()      // being changed right now
                 else -> JSONObject(body(c)).optString("eTag")
             }
         } finally { c.disconnect() }
