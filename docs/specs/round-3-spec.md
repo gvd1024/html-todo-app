@@ -5,8 +5,8 @@
 | **App** | HTML-ToDo-App (`app/index.html`), HTA Alarms (`android/`), HTA Alarms for Windows (new) |
 | **Baseline** | v0.2.0-dev, build 2026-12-22c, data format 5 |
 | **Theme** | Due date = deadline, remind date = when to start; finishing a task in one tap, everywhere; reminders on the PC |
-| **Spec status** | **R3-1 to R3-11 are built on the branch `claude/affectionate-meitner-9hays4`** (build 2026-12-26c), waiting for Geoff's tests. **No merge or release until Geoff has tested.** |
-| **Last updated** | 2026-12-26 |
+| **Spec status** | **Released 2026-12-27:** R3-1 to R3-11 are on `main` (build 2026-12-26c, data format 6). Further work on R3-7, HTA Alarms for Windows, is parked at low priority |
+| **Last updated** | 2027-01-01 |
 
 ## Ground rules
 Same as rounds 1 and 2:
@@ -19,17 +19,17 @@ Same as rounds 1 and 2:
 
 | # | Item | Status | In short |
 |---|---|---|---|
-| R3-1 | Reminder model and data format 6 | **Built** (branch) | Date-only, spoken, silent; fixed or relative to the due date; any number |
-| R3-2 | Repeats, Done and reminders | **Built** (branch) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
-| R3-3 | Setting reminders in the editor | **Built** (branch) | One picker: date, optional time, spoken/silent, or days before/after due |
-| R3-4 | Dates in the list and Today view | **Built** (branch) | One main date per task; old remind dates tidied up; one row per task |
-| R3-5 | Status button, and one Done everywhere | **Built** (branch) | Tap = done, save, close; hold = Active; same in the list |
-| R3-6 | HTA Alarms (Android) | **Built** (branch) | Done, Mute, silent popups, popup waits until answered |
-| R3-7 | HTA Alarms for Windows | **Built** (branch) | New app on the same Kotlin `core`; starts at sign-in |
-| R3-8 | Survive a renamed task folder (R2-39, option A) | **Built** (branch) | Remember the folder by its id, in HTA and HTA Alarms |
-| R3-9 | Collapsible fields in the editor | **Built** (branch) | Collapsed by default, with a one-line summary |
-| R3-10 | Small editor fixes | **Built** (branch) | Larger notes font, checkbox alignment, toolbar toggles off |
-| R3-11 | Bug: gestures stop working until a restart | **Built** (branch) | Reproduce, self-reset, log |
+| R3-1 | Reminder model and data format 6 | **Built** (released) | Date-only, spoken, silent; fixed or relative to the due date; any number |
+| R3-2 | Repeats, Done and reminders | **Built** (released) | Repeat needs a due date; Done clears reminders; relative ones are rebuilt |
+| R3-3 | Setting reminders in the editor | **Built** (released) | One picker: date, optional time, spoken/silent, or days before/after due |
+| R3-4 | Dates in the list and Today view | **Built** (released) | One main date per task; old remind dates tidied up; one row per task |
+| R3-5 | Status button, and one Done everywhere | **Built** (released) | Tap = done, save, close; hold = Active; same in the list |
+| R3-6 | HTA Alarms (Android) | **Built** (released) | Done, Mute, silent popups, popup waits until answered |
+| R3-7 | HTA Alarms for Windows | **Built** (released) | New app on the same Kotlin `core`; starts at sign-in |
+| R3-8 | Survive a renamed task folder (R2-39, option A) | **Built** (released) | Remember the folder by its id, in HTA and HTA Alarms |
+| R3-9 | Collapsible fields in the editor | **Built** (released) | Collapsed by default, with a one-line summary |
+| R3-10 | Small editor fixes | **Built** (released) | Larger notes font, checkbox alignment, toolbar toggles off |
+| R3-11 | Bug: gestures stop working until a restart | **Built** (released) | Reproduce, self-reset, log |
 
 ---
 
@@ -457,6 +457,7 @@ None. The **(default)** lines stand unless Geoff objects.
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R3-7 | Further work on HTA Alarms for Windows is lower priority, for some time later (Geoff) | HTA Alarms on his phone is working well |
 | 2026-12-26 | R3-1, R3-6 | HTA Alarms must work with both format 5 and format 6 folders (Geoff) | So only HTA raises a folder's format |
 | 2026-12-26 | R3-1 to R3-11 | Built on the branch; small details chosen by Claude are marked **(choices)** in each section | Geoff hasn't reviewed the choices yet |
 | 2026-12-25 | R3-1 to R3-11 | **Approved for build, on a branch.** No merge or release until Geoff has tested | Building can start now, in a separate cloud session |
@@ -474,6 +475,7 @@ None. The **(default)** lines stand unless Geoff objects.
 | 2026-12-25 | R3-8 | R2-39 option A, along with the HTA Alarms work | |
 
 ## Change history of this spec
+- 2027-01-01 — v5: round 3 marked released (merged to `main` on 2026-12-27); R3-7 follow-up work parked.
 - 2026-12-26 — v4: HTA Alarms follows format 5 rules in a format 5 folder; HTA's saves change only the lines they need.
 - 2026-12-26 — v3: all items built on the branch; each section has a **Built** note, with the choices made while building marked **(choices)**.
 - 2026-12-25 — v2: R3-1 to R3-11 approved for build on a branch; R3-2 subtasks decided (A); step 13 test moved to before the release.
