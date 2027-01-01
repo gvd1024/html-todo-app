@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is built on a branch, tested by Geoff, waiting for his yes to release.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is being built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -30,8 +30,8 @@ For every step in this round:
 | # | Item | Status | Visible to Geoff? | Needed from Geoff before it starts |
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
-| R4-8 | Done without the "Changed elsewhere" box | **Built** (branch `r4-8-done`, build 2027-01-01b), tested by Geoff | yes | A yes to release |
-| R4-12 | Show that Done worked on a repeating task | Open | yes | Which option, and when |
+| R4-8 | Done without the "Changed elsewhere" box | **Verified**, released 2027-01-01 (build 2027-01-01b) | yes | Nothing, done |
+| R4-12 | Show that Done worked on a repeating task | Approved for build (option B) | yes | His test, then a yes to release |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
@@ -131,7 +131,7 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 
 **R2-23 impact:** none on the data. "Read, apply the change, write with `If-Match`" is also the pattern the connector's own tools need.
 
-**Built (2027-01-01, branch `r4-8-done`, build 2027-01-01b).** One new file, `src/saving/save-action.js`; details and limits in `docs/briefs/r4-8-report.md`. The three **(suggested)** rules are built as written. Choices made while building **(choices)**:
+**Built, tested by Geoff and released (2027-01-01, build 2027-01-01b).** One new file, `src/saving/save-action.js`; details and limits in `docs/briefs/r4-8-report.md`. The three **(suggested)** rules are built as written. Choices made while building **(choices)**:
 - **Marking a task Active** from the list works the same way; it used the same saving code.
 - **"Keep copies" has the same question** as a one-time task when new open subtasks or lines turn up.
 - **Done that became a different Done stops too:** if the repeat was changed elsewhere.
@@ -486,6 +486,8 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-12 | Approved for build: option B, right after R4-8 and before R4-2 | |
+| 2027-01-01 | R4-8 | Released after his PC test | |
 | 2027-01-01 | R4-12 | Idea added: show on the row that Done worked on a repeating task | Not approved for build |
 | 2027-01-01 | R4-8 | Approved for build, with the three suggested rules as written | |
 | 2027-01-01 | R4-9 | Approved for build: the suggested layout, before R4-8 | |
@@ -508,6 +510,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v13: R4-8 released; R4-12 approved for build.
 - 2027-01-01 — v12: R4-12 added from the R4-8 test; Geoff's R4-8 test passed.
 - 2027-01-01 — v11: R4-9 merged; R4-8 approved and built on a branch.
 - 2027-01-01 — v10: R4-9 approved, moved before R4-8 and built on a branch.

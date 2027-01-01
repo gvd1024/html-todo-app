@@ -1,6 +1,6 @@
 # R4-8 — build report (2027-01-01): no "Changed elsewhere" box after Done, a date or a tag
 
-**Branch:** `r4-8-done`, build **2027-01-01b**, data format 6 (unchanged). Not merged, not released. `HTA-Data` wasn't touched.
+**Released 2027-01-01** (built on the branch `r4-8-done`), build **2027-01-01b**, data format 6 (unchanged). `HTA-Data` wasn't touched.
 
 ## What changes for Geoff
 - **Done, Undo, a date, tags and Active** no longer bring up the box when the file was changed somewhere else. HTA reads the newest version, makes only that change and saves. The other change stays.
