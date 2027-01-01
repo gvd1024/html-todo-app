@@ -82,7 +82,7 @@ function guardWrites(store){                       // R2-5 step 0: no writes whi
     }
   }
 }
-/* Two files with the same id (an OneDrive conflict copy, or Keep both): the one with the shorter name holds the id, the
+/* Two files with the same id (a sync program's conflict copy, or Keep both): the one with the shorter name holds the id, the
    other gets `<id>~<file>` and dupOf. The lists show one row for them, with ⚠ "2 copies" (R3-4). */
 function addParsed(map, t){
   const x = map.get(t.id);
@@ -153,7 +153,7 @@ async function saveConfig(reapply = null){            // reapply: re-apply this 
   finally { busy(-1); }
 }
 
-/* R2-5: put a task's file into folder `dir` with the store's own move (OneDrive keeps its identity and history).
+/* R2-5: put a task's file into folder `dir` with the store's own move (a cloud service can then keep its identity and history).
    The name stays when it's free there, otherwise the unique-name rule. */
 async function moveFile(t, dir, name = null){              // R2-32: name = a new file name (without .md) in that folder
   const pre = dir ? dir + '/' : '', stem = name ?? baseName(t.file).replace(/\.md$/i, ''); const tried = [];

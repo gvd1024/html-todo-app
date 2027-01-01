@@ -11,7 +11,7 @@ function nextOrder(siblings){ return siblings.length ? Math.max(...siblings.map(
 function today(){ const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function addDays(n){ const d = new Date(); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function newId(){ return 't-' + today().replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6); }
-/* S-11 naming rules: one-way slug with dashes; Windows/OneDrive safe; the exact title lives in frontmatter. */
+/* S-11 naming rules: one-way slug with dashes; safe on Windows and in cloud storage; the exact title lives in frontmatter. */
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 function slug(s){
   let x = String(s || '').normalize('NFKC').toLowerCase()

@@ -1,8 +1,8 @@
 /* ---------------- device copy (R2-7 A) ----------------
    Layers:  app  ⇄  CachedStore (a copy of every file on this device)  ⇄  source store
    A source is anything with the store interface plus snapshot() [every file + a change bookmark] and, optionally,
-   changesSince(bookmark) [only what changed]. Today: GraphStore (OneDrive) and FsStore (local folder). Later sources
-   (an index file in OneDrive, a backend) plug in the same way; drawing speed-ups (R2-7 B) don't touch this layer.
+   changesSince(bookmark) [only what changed]. Later sources
+   (an index file, a backend) plug in the same way; drawing speed-ups (R2-7 B) don't touch this layer.
    Rules: writes always go to the source first, with the same conditional writes as before. A cached file is used only
    when its version equals the version the source reports. Files and the bookmark are saved in one transaction, so the
    bookmark never runs ahead of the files. If the copy can't be used, everything works as before, just slower. */

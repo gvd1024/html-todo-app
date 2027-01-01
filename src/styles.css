@@ -58,7 +58,7 @@ html.phone #app-menu{min-width:calc(30px*var(--z));text-align:right;padding:0 8p
 /* list: whole list scrolls sideways together; prefix + actions stay pinned */
 main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 #scroller{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-/* pull to refresh (in-app): re-reads the file list from OneDrive */
+/* pull to refresh (in-app): reads the file list again */
 #ptr{height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;color:var(--muted);font-size:calc(13px*var(--z));flex:0 0 auto;transition:height .15s ease}
 #ptr.pulling{transition:none} #ptr.ready{color:var(--accent)} #ptr span{padding-bottom:8px}
 #rows{width:max-content;min-width:100%;padding-bottom:12px}

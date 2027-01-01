@@ -6,7 +6,10 @@
    `path` is relative to the location's folder; `version` is opaque (compare for equality only).
    R2-5 folders: move(from, to, expected) → version (ConflictError / ExistsError), folders() → folder paths known from
    the last listing or check (null = not known yet), createFolder(path), renameFolder(path, newPath), removeFolder(path)
-   (only when empty). */
+   (only when empty).
+   For what this device keeps: scopeName() → the label for this folder; copyScope() → the same, when a device copy can be
+   kept (see cache.js), or null. prepare() (optional) runs once before the first load.
+   `caps` says what this storage can do. What people read about it comes from its place (places.js). */
 function baseName(p){ return String(p).split('/').pop(); }
 const TRASH = '.trash';                       // R2-8 Deleted A: the hidden trash folder inside the task folder (every store)
 /* R2-5 folders: a task's folder is the folder its file is in ('' = the task folder itself, shown as "/ (root)").

@@ -1,7 +1,6 @@
 /* ---------------- app menu + settings ---------------- */
-$('#stat').onclick = () => { if (S.signedOut || (!S.store && S.auth)) signIn(); else toast($('#stat').title); };
+$('#stat').onclick = () => { if (S.signedOut || (!S.store && S.place?.canSignIn?.())) signIn(); else toast($('#stat').title); };
 $('#app-menu').onclick = () => {
-  const src = ls.get('todo.source', 'onedrive');
   const items = [
     { label: (S.showDone ? '✓ ' : '') + 'Show done', fn:() => { S.showDone = !S.showDone; ls.set('todo.showDone', S.showDone); render(); } },
     { label: (S.showArchived ? '✓ ' : '') + 'Show archived', fn:() => { S.showArchived = !S.showArchived; render(); } },
@@ -11,7 +10,7 @@ $('#app-menu').onclick = () => {
     { sep:true },
     { label: 'Settings…', fn: settingsDialog },
   ];
-  if (src === 'onedrive' && S.auth?.user()) items.push({ label:'Sign out', fn: signOut });
+  if (S.place?.user?.()) items.push({ label:'Sign out', fn: () => S.place.signOut() });
   popover($('#app-menu'), items);
 };
 function searchDialog(){

@@ -1,5 +1,5 @@
 /* ---------------- R2-22: handoff to HTA Alarms (Android) ----------------
-   An intent: link opens HTA Alarms' invisible "sync now" screen, which checks OneDrive at once and closes. Chrome
+   An intent: link opens HTA Alarms' invisible "sync now" screen, which checks the task files at once and closes. Chrome
    only follows it right after a tap. When the app isn't installed, Chrome goes to the fallback, which is this same
    page with #no-hta-alarms (a same-page jump, no reload) → a short note. Automatic after each reminder change only
    when switched on in Settings (once HTA Alarms is installed); the button in the Remind section always works. */

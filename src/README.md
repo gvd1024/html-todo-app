@@ -11,9 +11,9 @@ HTA is one web page that shows a folder of task files. Each task is a plain text
 | `startup/` | Basic settings, and opening the app |
 | `tasks/` | The rules for tasks: reading a task file, dates, repeats, reminders, Done, trash |
 | `saving/` | Loading and saving tasks, and noticing changes made somewhere else |
-| `storage/shared/` | What every type of storage must be able to do |
+| `storage/shared/` | What every type of storage must be able to do, and the list of types |
 | `storage/pc-folder/` | Task files in a folder on the PC |
-| `storage/onedrive/` | Task files in OneDrive, and the Microsoft sign-in |
+| `storage/onedrive/` | Everything about OneDrive, with the Microsoft sign-in. No other folder mentions it |
 | `storage/demo/` | Sample tasks for trying HTA out; nothing is saved |
 | `screens/list/` | The task list |
 | `screens/editor/` | The screen for editing one task |
@@ -39,7 +39,7 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 
 ### `startup/`
 - `setup.js`: version numbers, phone or PC, text size, the app's shared state, the types of errors
-- `start.js`: choosing and opening a storage, signing in and out
+- `start.js`: the start screen, and opening a storage
 - `links.js`: links that open a task, and the link to HTA Alarms on Android
 - `boot.js`: the last file to run; it starts everything
 
@@ -62,11 +62,17 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 ### `storage/`
 - `shared/contract.js`: the list of things every storage can do, and which files count as tasks
 - `shared/cache.js`: the copy of the task files kept in the browser, for a quick start
-- `shared/scope.js`: which copy belongs to which folder or account
-- `pc-folder/folder.js`: a folder on the PC
-- `onedrive/onedrive.js`: OneDrive
-- `onedrive/auth-microsoft.js`: the Microsoft sign-in
+- `shared/places.js`: the list of storage types, and what each one tells HTA about itself (name, settings, messages, sign-in)
+- `shared/scope.js`: moves what this device keeps for a folder to a new label
+- `pc-folder/folder.js`: reads and writes files in a folder on the PC
+- `pc-folder/pc-folder-place.js`: choosing that folder, and its settings and messages
+- `onedrive/onedrive.js`: reads and writes files in OneDrive
+- `onedrive/onedrive-place.js`: opening it, signing in and out, and its settings and messages
+- `onedrive/auth-microsoft.js`: talks to Microsoft's sign-in library
+- `onedrive/sign-in-window.js`: runs first in the page, for the small sign-in window
+- `onedrive/libraries.html`: loads Microsoft's sign-in library
 - `demo/mem.js`: the demo storage, in memory only
+- `demo/demo-place.js`: opening the demo, and its messages
 - `demo/sample-data.js`: the sample tasks
 
 ### `screens/list/`
@@ -101,5 +107,8 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 - `recently-deleted.js`: Recently deleted, with Restore
 - `reminder-popup.js`: the reminder popup
 
-## Not finished yet
-Some OneDrive code is still in shared files, mostly in `startup/start.js`, `storage/shared/scope.js` and `screens/dialogs/settings.js`. Moving it into `storage/onedrive/` is the next restructuring step (R4-2 in `docs/specs/round-4-spec.md`).
+## Adding another storage service
+1. Make a folder for it in `storage/`, with a store (the list in `shared/contract.js`) and a place (the list in `shared/places.js`).
+2. Add its files to `page.html`, next to the other storage files.
+
+Nothing else changes. `tools/build.py` can also leave a storage folder out of the page.

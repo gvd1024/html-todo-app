@@ -1,6 +1,21 @@
 class FsStore {                               // a local folder (desktop Chrome/Edge, File System Access API)
   constructor(dir){ this.dir = dir; this.name = dir.name; this.kind = 'local'; this.demo = false;
     this.caps = { trueConditionalWrite:false, recoverableDelete:true, trash:'.trash', watch:'list' }; }
+  scopeName(){ return `local|${this.name}`; }
+  /* T1-3: many folders share a name (every build root has a "data"), so each picked folder gets its own id for the device
+     copy, found again with isSameEntry(). null → no copy. */
+  async copyScope(){
+    if (!this.dir?.isSameEntry) return null;
+    devCache.dropScopes(s => /^local\|[^|]*$/.test(s)).catch(() => {});          // copies from build 2026-10-23a (keyed by name only)
+    try {
+      const known = (await idb.get('copyIds')) || [];
+      for (const k of known){ let same = false; try { same = !!(k && k.dir && await k.dir.isSameEntry(this.dir)); } catch {}
+        if (same) return `local|${k.id}|${this.name}`; }
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      known.push({ dir:this.dir, id }); await idb.set('copyIds', known.slice(-50));
+      return `local|${id}|${this.name}`;
+    } catch (e){ console.warn('device copy: no folder id', e); return null; }
+  }
   static ver(f){ return f.lastModified + ':' + f.size; }
   async _dir(path, create){ let d = this.dir; const parts = path.split('/'); parts.pop();
     for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; }

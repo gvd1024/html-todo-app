@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is released (2027-01-01, build 2027-01-01d); R4-2 is being built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is released (2027-01-01, build 2027-01-01d); R4-2 is built on a branch, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -32,7 +32,7 @@ For every step in this round:
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box | **Verified**, released 2027-01-01 (build 2027-01-01b) | yes | Nothing, done |
 | R4-12 | Show that Done worked on a repeating task | **Verified**, released 2027-01-01 (build 2027-01-01d) | yes | Nothing, done |
-| R4-2 | OneDrive in its own module | Approved for build | no | His test (PC and phone), then a yes to release |
+| R4-2 | OneDrive in its own module | **Built** (branch `r4-2-onedrive-module`, build 2027-01-01e) | no | His test (PC and phone), then a yes to release |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
 | R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
@@ -195,7 +195,11 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 - **Existing devices keep working:** the same `localStorage` keys, the same IndexedDB copy and scopes, the same sign-in.
 - HTA Alarms is not part of this step.
 
-### Open question: two storage places at once (Q2)
+### Two storage places at once (Q2): answered, B
+**Geoff, 2027-01-01:** "I do eventually plan to modify it so (when using onedrive and possibly other cloud drives), we can have a family shared folder that contains things like a shopping list, etc. but for the "HTA No Cloud" version I will use at work, there is no need to handle shared folders / files."
+
+So the contract leaves room for a shared family folder, in cloud storage only, and HTA opens one place for now. The family folder itself is a later round and needs its own design first (ids, moving tasks between places, Today and reminders across places, who may change what). HTA No Cloud Service (R4-10) never needs it.
+
 For example Geoff's own folder plus a shared family folder.
 - **A. One place at a time, as now.**
     - *Pros:* the simplest contract.
@@ -214,6 +218,8 @@ For example Geoff's own folder plus a shared family folder.
 - An upgrade test shows that an existing device copy and existing settings still work: no new sign-in, no full download.
 
 **R2-23 impact:** none on the data. Keep the Graph calls plain (rule 15).
+
+**Built (2027-01-01, branch `r4-2-onedrive-module`, build 2027-01-01e).** What changed, the choices and what isn't checked yet: `docs/briefs/r4-2-report.md`.
 
 ---
 
@@ -484,7 +490,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | # | Item | Question | When |
 |---|---|---|---|
-| Q2 | R4-2 | Can one device use two storage places at once? Suggested: B, the contract allows it but the app still opens one | Before R4-2 |
+| Q2 | R4-2 | Can one device use two storage places at once? **Answered 2027-01-01: B.** Room for a shared family folder later, cloud storage only; HTA No Cloud Service doesn't need it | Done |
 | Q6 | R4-10 | Which license does HTA get? It has none today, so by default nobody else has permission to use or copy it. Suggested: MIT, like the libraries. It also lets anyone reuse the code, which matters if he wants to sell HTA later | Before R4-10, in a later round |
 | Q3 | R4-4 | Which starter queries? | Before R4-4 |
 | Q4 | R4-4 | Move the line that collapses Upcoming to right above Today, as part of Planner? | Before R4-4 |
@@ -493,7 +499,8 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
-| 2027-01-01 | R4-2 | Approved for build, after R4-12 is live. Two storage places (Q2): built as suggested, B | Claude told him B is used unless he objects; not confirmed by him |
+| 2027-01-01 | R4-2 | Q2: a shared family folder (a shopping list, etc.) is planned for later, with OneDrive and maybe other cloud drives. HTA No Cloud Service doesn't need shared folders. So R4-2 is built as B | The family folder itself: a later round, own design first |
+| 2027-01-01 | R4-2 | Approved for build, after R4-12 is live | |
 | 2027-01-01 | R4-12 | The checkmark shows for half a second, or until the task is saved if that takes longer | He likes that it waits for the save. His test passed |
 | 2027-01-01 | R4-12 | Approved for build: option B, right after R4-8 and before R4-2 | |
 | 2027-01-01 | R4-8 | Released after his PC test | |
@@ -519,6 +526,8 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v18: R4-2 built on a branch.
+- 2027-01-01 — v17: Q2 answered (B; a shared family folder later, cloud storage only).
 - 2027-01-01 — v16: R4-12 released; R4-2 approved for build.
 - 2027-01-01 — v15: R4-12 shows for half a second.
 - 2027-01-01 — v14: R4-12 built on a branch.

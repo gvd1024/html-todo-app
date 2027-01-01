@@ -1,6 +1,8 @@
 /* ---------------- sign-in (storage-spec S-5) ---------------- */
+const SCOPES = ['Files.ReadWrite', 'User.Read'];
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 class MsalAuth {
-  constructor(clientId){ this.clientId = clientId; this.pca = null; this.account = null; }
+  constructor(clientId, lastUser = () => ''){ this.clientId = clientId; this.lastUser = lastUser; this.pca = null; this.account = null; }
   async init(){
     if (!window.msal) throw new Error('Sign-in library failed to load');
     this.pca = new msal.PublicClientApplication({ auth:{ clientId:this.clientId, authority:'https://login.microsoftonline.com/common',
@@ -17,7 +19,7 @@ class MsalAuth {
     try { return (await this.pca.acquireTokenSilent({ scopes:SCOPES, account:this.account })).accessToken; }
     catch (e){ throw new AuthError(e.errorCode || e.message); }
   }
-  hint(){ const h = ls.get('todo.lastUser', ''); return h ? { loginHint:h } : {}; }   // pre-fill the account so Microsoft can skip the picker
+  hint(){ const h = this.lastUser(); return h ? { loginHint:h } : {}; }   // pre-fill the account so Microsoft can skip the picker
   /* R2-6 C: renew without leaving the app window — first in the background, then in a popup on a tap. The redirect
      (the whole window goes to Microsoft and back) is only the last resort: it's what drops the phone into desktop mode. */
   async silent(){ const h = this.hint(); if (!h.loginHint) return null;

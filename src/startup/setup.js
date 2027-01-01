@@ -8,19 +8,13 @@
    Specs: docs/specs/storage-spec.md (storage) and round-1-spec.md R1-12 (list view).
    ===================================================================== */
 const APP_VERSION = '0.2.0-dev';
-const BUILD = '2027-01-01d';            // bump on every build — shown in Settings so we can tell which version a device runs
+const BUILD = '2027-01-01e';            // bump on every build — shown in Settings so we can tell which version a device runs
 const DATA_FORMAT = 6;   // 3 adds repeat + series (R2-1); 4 = folders (R2-5): the folder is where a task is, no list: line; 5 adds remind + remind_text (R2-22); 6 = date-only, silent and relative reminders (R3-1)
 const BASE_FORMAT = 4;   // R2-22: what _todo.json says until the first reminder is written in that folder (so older builds keep working)
 const CONFIG_FILE = '_todo.json';
 const KNOWN = ['id','title','status','prefix','collections','parent','order','due','remind','remind_text','repeat','series','completed','demoted_into'];
 const STATUSES = ['open','active','done','archived'];
 const PREFIXES = ['checkbox','bullet','none'];
-const DEFAULT_CLIENT_ID = '18f50dc2-e8ba-4b12-8735-1cf7d6c873cd';   // Azure registration "HTML-ToDo-App PoC" (not a secret)
-const DEFAULT_FOLDER = 'HTML-ToDo-App';
-const LOCAL_FOLDER = 'data';             // R2-4: from disk, the task folder sits next to the build folder: <root>\data
-const GRAPH = 'https://graph.microsoft.com/v1.0';
-const SCOPES = ['Files.ReadWrite', 'User.Read'];
-const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 /* Phone or PC? (R1-15) The browser's label says "phone" normally, but Chrome's "Desktop site" mode sends a PC label.
    So also check the hardware: touch-only (no mouse/trackpad) + a phone-sized screen = phone. Touch laptops have a
    trackpad or mouse, so they stay PCs. R2-6: some Android phones report a fine pointer too (any-pointer: fine), but
@@ -76,7 +70,7 @@ function applyTextSize(pct){ document.documentElement.style.setProperty('--z', S
 applyTextSize(textSize());
 
 const S = {
-  tasks: new Map(), lists: [], tooNew: 0, cfgVersion: null, cfgExtra: {}, store: null, auth: null,
+  tasks: new Map(), lists: [], tooNew: 0, cfgVersion: null, cfgExtra: {}, store: null, place: null,
   view: ls.get('todo.view2', 'list'), list: ls.get('todo.list', ''), showDone: ls.get('todo.showDone', false), showArchived: false, q: '',
   expanded: new Set(ls.get('todo.expanded', [])), editing: null, snapshot: null, addSub: null,
   busy: 0, syncing: false, offline: false, conflict: false, signedOut: false, redirecting: false, editor: null,

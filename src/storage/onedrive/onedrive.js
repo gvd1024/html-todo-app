@@ -1,3 +1,4 @@
+const GRAPH = 'https://graph.microsoft.com/v1.0';
 /* R3-8: the task folder is remembered by its item id. Its name is used once, to find it; after that every call goes to
    items/{id}…, so a renamed or moved folder keeps working and nothing is ever created under an old name. onRoot(id, path,
    oldPath) tells the app when the folder is found or its path changed. */
@@ -30,6 +31,12 @@ class GraphStore {                            // OneDrive through Microsoft Grap
       modified:it.lastModifiedDateTime || null, by:it.lastModifiedBy?.user?.displayName || null }); this.byId.set(it.id, key); }   // modified/by: R2-8 Overwritten A
   forget(key){ const e = this.items.get(key); if (e){ this.byId.delete(e.id); this.items.delete(key); } }
   /* ---- the task folder itself (R3-8) ---- */
+  async prepare(){ if (!this._rootId) await this.rootId(); }      // the folder's id first (by name, only when this device doesn't know it yet)
+  /* the label for what this device keeps of this folder: account + the folder's id (its name while the id isn't known, offline) */
+  scopeName(byName = !this._rootId){ return `onedrive|${this.auth?.user?.() || ''}|` + (byName ? this.folder.toLowerCase() : 'id:' + this._rootId); }
+  async copyScope(){ const now = this.scopeName();
+    if (this._rootId && !ls.get('todo.scopeIds', {})[now]) await scopeToId(this.scopeName(true), now);
+    return now; }
   at(rel){ return `/me/drive/items/${this._rootId}` + (rel ? `:/${this.pp(rel)}` : ''); }      // + ':/children' or ':/content' for a path, '/children' for the folder
   setFolder(path){ this.folder = path; this.name = 'OneDrive · ' + path; }
   static pathOf(it){ let d = it.parentReference?.path || ''; try { d = decodeURIComponent(d); } catch {}

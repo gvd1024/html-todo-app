@@ -2,7 +2,7 @@
 function titleFromName(n){ return baseName(n).replace(/\.md$/,'').replace(/[-_]+/g,' ').replace(/^\w/, c=>c.toUpperCase()); }
 function asArr(v){ return v == null || v === '' ? [] : Array.isArray(v) ? v.map(String) : String(v).split(',').map(s=>s.trim()).filter(Boolean); }
 function parseTask(path, text, version){
-  const raw = text, eol = /\r\n/.test(text) ? '\r\n' : '\n';   // T1-5: CRLF files (Notepad, OneDrive web) are read as LF, written back as CRLF
+  const raw = text, eol = /\r\n/.test(text) ? '\r\n' : '\n';   // T1-5: CRLF files (Notepad, web editors) are read as LF, written back as CRLF
   const bom = text.charCodeAt(0) === 0xFEFF; if (bom) text = text.slice(1);   // R2-22: a BOM (Notepad's "UTF-8 with BOM") is kept, not read as part of the frontmatter
   text = text.replace(/\r\n/g, '\n');
   let fm = {}, body = text, bad = false;

@@ -2,6 +2,7 @@ class MemStore {
   constructor(files){ this.name = 'Demo data'; this.kind = 'demo'; this.demo = true; this.tick = 1; this.files = new Map();
     this.caps = { trueConditionalWrite:true, recoverableDelete:true, trash:TRASH, watch:'list' };
     for (const [n, t] of Object.entries(files)) this.files.set(n, { text:t, version:'m' + this.tick++ }); }
+  scopeName(){ return 'demo'; }
   async list(){ return [...this.files].filter(([p]) => isStorePath(p)).map(([path, f]) => ({ path, version:f.version })); }
   allDirs(){ const s = new Set(this.dirs || []); for (const p of this.files.keys()){ let d = dirOf(p); while (d){ s.add(d); d = dirOf(d); } } return s; }
   hasDir(d){ const l = d.toLowerCase(); return [...this.allDirs()].some(x => x.toLowerCase() === l); }

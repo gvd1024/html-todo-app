@@ -38,7 +38,7 @@
 | Destination | Purpose | Where in code |
 |---|---|---|
 | `gvd1024.github.io` | Serves the app's own static files | hosting |
-| `login.microsoftonline.com` | Microsoft sign-in (MSAL) | `MsalAuth`, `vendor/msal-browser.min.js` |
+| `login.microsoftonline.com` | Microsoft sign-in (MSAL) | `MsalAuth`, `vendor/onedrive/msal-browser.min.js` |
 | `graph.microsoft.com` | List, read, write and delete files in the chosen OneDrive folder | `GraphStore.req()` (`app/index.html`) |
 | OneDrive's pre-authenticated download URLs (returned by Graph) | Read file contents | `GraphStore.read()` |
 
@@ -69,7 +69,7 @@
 | `app/vendor/Sortable.min.js` | SortableJS 1.15.2 (not loaded yet) | ✅ **Byte-identical** to npm `sortablejs@1.15.2` `Sortable.min.js` | `ca68430703c4f5960e90735867c6e94d29b5a3de37107d8100e5a301007e9e6e` |
 | `app/vendor/toastui-editor.css` | Toast UI Editor 3.2.2 | ✅ **Byte-identical** to npm `@toast-ui/editor@3.2.2` `dist/toastui-editor.css` | `c0ceb967b8c97038dccaa2a35c2222ec35b53a0022febbb6a22715c23ead9211` |
 | `app/vendor/toastui-editor-dark.css` | Toast UI Editor 3.2.2 | ✅ **Byte-identical** to npm `dist/theme/toastui-editor-dark.css` | `ed442a29f63a60567231efb1d17293e2b1e0ba8bdf8bc5176f9b55e01ad22001` |
-| `app/vendor/msal-browser.min.js` (= `poc/vendor/…`) | MSAL Browser 5.22.0 | ⚠ **Not byte-identical** (bundled with esbuild earlier). Reports version 5.22.0; scan found only Microsoft sign-in domains. **See F2.** | `4e11fe5efa6d1b09257e8269054c24e6b9755a745445936aab4c2dc8ea876675` |
+| `app/vendor/onedrive/msal-browser.min.js` (= `poc/vendor/…`) | MSAL Browser 5.22.0 | ⚠ **Not byte-identical** (bundled with esbuild earlier). Reports version 5.22.0; scan found only Microsoft sign-in domains. **See F2.** | `4e11fe5efa6d1b09257e8269054c24e6b9755a745445936aab4c2dc8ea876675` |
 | `app/vendor/toastui-editor-all.min.js` | Toast UI Editor 3.2.2 + ProseMirror + DOMPurify | ⚠ **Not byte-identical** (bundled with esbuild, since npm has no single-file "all" build). Scan: no `eval`/`new Function`/`sendBeacon`; the only external URL in code is the Google Analytics usage-statistics endpoint, **disabled** (see F3). | `b5a27d149ef87cf315857b199459b5b600c035c3fbf1c5e0fcff7f8e1c11b7bf` |
 
 The official npm `@azure/msal-browser@5.22.0` `lib/msal-browser.min.js` has SHA-256 `5ce42b98842c06a0d00233253f46684f43dd398b46cb7dd5e1441f1bfd9caa6d`.
@@ -115,7 +115,7 @@ mkdir /tmp/v && cd /tmp/v && for p in js-yaml@4.1.0 sortablejs@1.15.2 @toast-ui/
 for t in *.tgz; do mkdir -p "${t%.tgz}" && tar -xzf "$t" -C "${t%.tgz}"; done
 sha256sum */package/dist/js-yaml.min.js */package/Sortable.min.js */package/dist/toastui-editor.css */package/dist/theme/toastui-editor-dark.css */package/lib/msal-browser.min.js
 # 3) domains inside the two bundled libraries
-grep -oE "https?://[a-zA-Z0-9.-]+\.[a-z]{2,}" app/vendor/toastui-editor-all.min.js app/vendor/msal-browser.min.js | sort | uniq -c
+grep -oE "https?://[a-zA-Z0-9.-]+\.[a-z]{2,}" app/vendor/toastui-editor-all.min.js app/vendor/onedrive/msal-browser.min.js | sort | uniq -c
 # 4) the automated tests, including hostile task files (needs Python + Playwright)
 python tests/run_tests.py
 ```

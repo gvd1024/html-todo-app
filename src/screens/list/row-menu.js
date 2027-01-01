@@ -63,7 +63,7 @@ const dueText = d => isYmd(d) ? niceDate(d) : String(d);
 function deleteDialog(t){
   const subs = descendants(t.id);
   const where = !S.store ? '' : ' A copy is kept in <b>Recently deleted</b> (⋯ menu), so it can be restored.' +
-    (S.store.kind === 'onedrive' ? ' OneDrive\'s recycle bin has it too.' : '');
+    S.place.deleteNote;
   const MAX = 10;                                 // R2-8 Deleted D: name the subtasks (with due dates), not just a count
   const subList = subs.length ? `<ul class="dl-subs">${subs.slice(0, MAX).map(s => `<li>${esc(s.title)}${s.due ? ` <span class="dl-sdue">· due ${esc(dueText(s.due))}</span>` : ''}</li>`).join('')}${subs.length > MAX ? `<li class="dl-more">and ${subs.length - MAX} more</li>` : ''}</ul>` : '';
   modal(`<h3>Delete task?</h3><p><b>${esc(t.title)}</b> — <code>${esc(t.file || '(unsaved)')}</code> will be deleted.${where}</p>

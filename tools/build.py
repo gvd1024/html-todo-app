@@ -40,8 +40,8 @@ def checksum(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
-def joined():
-    """The page without the "generated" note."""
+def joined(without=None):
+    """The page without the "generated" note. without="storage/onedrive" leaves that folder's files out."""
     out, used = [], []
     for line in read(SRC / "page.html").splitlines(keepends=True):
         m = INCLUDE.fullmatch(line.strip())
@@ -54,8 +54,9 @@ def joined():
         if not (SRC / name).is_file():
             raise BuildError(f"src/page.html includes {name}, but src/{name} doesn't exist.")
         used.append(name)
-        out.append(read(SRC / name))
-    found = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*") if p.suffix in (".js", ".css")}
+        if not (without and name.startswith(without + "/")):
+            out.append(read(SRC / name))
+    found = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*") if p.suffix in (".js", ".css", ".html") and p != SRC / "page.html"}
     if found - set(used):
         raise BuildError("Not in src/page.html, so not in the app: " + ", ".join(sorted(found - set(used))))
     return "".join(out)

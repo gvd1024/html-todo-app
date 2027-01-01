@@ -24,7 +24,7 @@ function folderGone(before){
     logDevice(`folder "${l}" disappeared (${gone.length} tasks)`);
     modal(`<h3>The folder “${esc(l)}” is gone</h3><p>It was deleted or moved outside the app, with <b>${gone.length} task${gone.length > 1 ? 's' : ''}</b>${dated ? ` (${dated} with a due date)` : ''}:</p>
       <ul class="dl-subs">${gone.slice(0, 10).map(x => `<li>${esc(x.title)}${x.due ? ` <span class="dl-sdue">· due ${esc(dueText(x.due))}</span>` : ''}</li>`).join('')}${gone.length > 10 ? `<li class="dl-more">and ${gone.length - 10} more</li>` : ''}</ul>
-      <p style="font-size:13px;color:var(--muted)">${S.store?.kind === 'onedrive' ? 'To get it back: OneDrive → Recycle bin (on the web or in the OneDrive app) → restore the folder. It comes back here on its own.' : 'To get it back: restore the folder from the Recycle Bin (Windows) and it comes back here on its own.'}</p>
+      <p style="font-size:13px;color:var(--muted)">${S.place?.restoreHint || ''}</p>
       <div class="btns"><button class="primary" data-a="ok">OK</button></div>`, () => closeModal());
   }
 }
@@ -41,7 +41,7 @@ async function poll(force){
   } catch (e){
     if (e instanceof OfflineError){ S.offline = true; }
     else if (e instanceof AuthError){ reauth(); }
-    else if (e instanceof FolderGone){ if (!S.folderGone){ S.folderGone = true; logNote('task folder: deleted'); toast(e.message, 12000); } folderGoneAsk(e); }     // the list stays on screen; saving says the same
+    else if (e instanceof FolderGone){ if (!S.folderGone){ S.folderGone = true; logNote('task folder: deleted'); toast(e.message, 12000); } S.place.folderGone?.(e); }     // the list stays on screen; saving says the same
     else console.warn('poll', e);
   } finally { polling = false; S.syncing = false; setStat(); }
 }
@@ -53,7 +53,7 @@ async function applyChanges(ch){
   }
   let changed = false;
   const seen = new Set();
-  /* deletions first: a file moved outside the app (Explorer, local folder or work OneDrive's listing) arrives as
+  /* deletions first: a file moved outside the app (Explorer, or any storage without a change feed) arrives as
      "new at B" + "gone from A". Seen in the other order, the new file looked like a second file with the same id (⚠,
      id renamed), and the deletion then dropped the real id, so its subtasks lost their parent (2026-11-11, W6). */
   ch = [...ch.filter(c => c.deleted), ...ch.filter(c => !c.deleted)];

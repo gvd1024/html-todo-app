@@ -22,7 +22,7 @@ async function renameDialog(t){
   if (isDirty()){ if (!await saveDrawer()) return; }
   const to = renameTarget(t); if (!to){ toast('The file name already matches the title.'); return; }
   modal(`<h3>Rename the file?</h3><p><code>${esc(baseName(t.file))}</code> → <code>${esc(baseName(to))}</code></p>
-    <p style="font-size:12px;color:var(--muted)">Same folder, same content; only the file's name changes${S.store?.kind === 'onedrive' ? ' (OneDrive keeps its history)' : ''}.</p>
+    <p style="font-size:12px;color:var(--muted)">Same folder, same content; only the file's name changes${S.place?.renameNote || ''}.</p>
     <div class="btns"><button data-a="cancel">Cancel</button><button class="primary" data-a="ok">Rename</button></div>`,
     async a => { closeModal(); if (a === 'ok') await renameFile(t); }, { sheet: IS_PHONE });
 }

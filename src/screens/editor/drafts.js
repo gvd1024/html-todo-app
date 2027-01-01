@@ -26,8 +26,8 @@ function fillFromDraft(f, md){                        // put a saved draft's fie
 
 /* R2-8 Overwritten C: unsaved editor changes are saved on this device (~2 s after typing stops, and at once when the
    app goes to the background), so a closed app, a dead battery or Android ending the app loses nothing.
-   localStorage key: todo.autodraft|<store scope>|<task id> — the scope is the device copy's (OneDrive account + folder,
-   local folder id) or "demo" — value { id, file, version, isNew, list, parent, order, fields, body, title, due, savedAt }.
+   localStorage key: todo.autodraft|<store scope>|<task id> — the scope is the device copy's (account + folder,
+   or local folder id) or "demo" — value { id, file, version, isNew, list, parent, order, fields, body, title, due, savedAt }.
    Cleared on a successful save, Discard, or closing with no changes. The sign-in stash (todo.draft) is separate. */
 const DRAFT_PFX = 'todo.autodraft|';
 let draftTimer = null;
