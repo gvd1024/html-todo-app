@@ -41,6 +41,13 @@ function remindMoveDate(list, which, d, now = Date.now()){
   return [...new Set((list || []).map(e => { const p = which.includes(e) ? rmParse(e) : null; if (!p || p.d === d) return e;
     const o = { ...p, d }; if (o.hm && remindMs(d + ' ' + o.hm) <= now){ o.hm = ''; if (!o.rel) o.silent = false; } return rmFormat(o); }))];
 }
+/* A change of some reminders (was → want), made again on the newest list (R4-8). One that was answered or snoozed elsewhere
+   counts as the same reminder when it's on the same day. */
+function remindMerge(now, was, want){
+  const gone = was.filter(e => !want.includes(e)), added = want.filter(e => !was.includes(e)), out = [...(now || [])];
+  for (const e of gone){ const d = rmParse(e)?.d; let i = out.indexOf(e); if (i < 0) i = out.findIndex(x => d && rmParse(x)?.d === d && !was.includes(x)); if (i >= 0) out.splice(i, 1); }
+  return [...new Set([...out, ...added])];
+}
 /* the due date changed: relative reminders are rebuilt from their rule (one that lands in the past keeps only its date,
    so nothing rings late); without a due date they become fixed at their current dates. Fixed ones never move. */
 function remindDue(list, due, now = Date.now()){

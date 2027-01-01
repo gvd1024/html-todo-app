@@ -196,15 +196,16 @@ function datesTo(t, kind, to, which, old){
   if (kind === 'due'){ applyDue(t, to, old.remind); return; }
   t.remind = !to ? old.remind.filter(e => !which.includes(e)) : which.length ? remindMoveDate(old.remind, which, to) : [...new Set([...old.remind, to])];
 }
-async function setDate(t, kind, to, which = [], old = { due:t.due, remind:t.remind || [] }){
-  const back = () => { t.due = old.due; t.remind = old.remind; render(); syncEditorDue(t); };
-  datesTo(t, kind, to, which, old);
-  if (t.due === old.due && JSON.stringify(t.remind) === JSON.stringify(old.remind)) return back();
-  render(); syncEditorDue(t);
-  if (!(await saveField(t, kind))) return back();             // R2-29: only the due: and remind: lines change
-  render();
+async function setDate(t, kind, to, which = []){
+  const old = { due:t.due, remind:[...(t.remind || [])] }, want = { ...t }, sync = () => syncEditorDue(get(t.id) || t);
+  datesTo(want, kind, to, which, old);
+  if (want.due === old.due && JSON.stringify(want.remind) === JSON.stringify(old.remind)){ render(); return sync(); }
+  const steps = [{ id:t.id, change: x => { if (kind === 'due') applyDue(x, to); else x.remind = remindMerge(x.remind, old.remind, want.remind); } }];
+  const saving = saveAction(steps); sync();                   // R2-29: only the due: and remind: lines change
+  const { ok } = await saving; sync();
+  if (!ok) return;
   const what = kind === 'due' ? 'Due date' : 'Remind date';
-  showUndo((to ? `${what} → ${mdText(to)}` : `${what} removed`) + ` · “${t.title}”`, async () => { back(); await saveField(t, kind); render(); syncEditorDue(t); });
+  showUndo((to ? `${what} → ${mdText(to)}` : `${what} removed`) + ` · “${t.title}”`, async () => { const back = await undoAction(steps); sync(); return back; });
 }
 const setDue = (t, due) => setDate(t, 'due', due);
 /* what a swipe, drag or arrow on the shown date moves: the due date, or every reminder on the shown remind date */
@@ -222,5 +223,5 @@ function bumpDate(t, n){
   if (!b){ const m = mainDate(t, today()); if (!m.d) return; b = { ...dateHandle(t, m.kind), n:0, old:{ due:t.due, remind:t.remind || [] } }; BUMPS.set(t.id, b); }
   b.n += n; datesTo(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); render(); syncEditorDue(t);
   clearTimeout(b.timer);
-  b.timer = setTimeout(() => { BUMPS.delete(t.id); t.due = b.old.due; t.remind = b.old.remind; if (b.n) setDate(t, b.kind, ymdAdd(b.d, b.n), b.which, b.old); else { render(); syncEditorDue(t); } }, 700);
+  b.timer = setTimeout(() => { BUMPS.delete(t.id); t.due = b.old.due; t.remind = b.old.remind; if (b.n) setDate(t, b.kind, ymdAdd(b.d, b.n), b.which); else { render(); syncEditorDue(t); } }, 700);
 }

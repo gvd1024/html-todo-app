@@ -164,9 +164,9 @@ async function moveFile(t, dir, name = null){              // R2-32: name = a ne
     catch (e){ if (e instanceof ExistsError && i < 5){ tried.push(to); to = uniqueFile(stem, pre, tried); continue; } throw e; }
   }
 }
-async function saveTask(t, { force = false, text: given = null, conflict = 'ask' } = {}){
+async function saveTask(t, { force = false, text: given = null, conflict = 'ask', tidy = true } = {}){
   if (t.readonly){ toast(`"${t.title}" has unreadable frontmatter — fix the file by hand first.`); return false; }
-  const kept = remindTidy(t.remind, today(), remindRepeats(t));      // R3-4: the one place that tidies old remind dates
+  const kept = tidy ? remindTidy(t.remind, today(), remindRepeats(t)) : t.remind || [];      // R3-4: the one place that tidies old remind dates
   if (kept.length !== (t.remind || []).length){ t.remind = kept; if (given != null) given = remindPatch(given, kept) ?? given; }
   const text = given ?? taskText(t);              // R2-22: a reminder action passes its line-level edit (remindPatch)
   busy(1);

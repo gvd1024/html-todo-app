@@ -77,21 +77,15 @@ const daysBetween = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
    days; fixed reminders go, relative ones are rebuilt from the new due date */
 function rollDates(x, due){ x.remind = remindDone(x.remind, due); if (due) x.due = due; }
 /* Recycle: the same file moves to the next date; everything unchecked (task, subtasks, notes); nothing logged */
-/* a save failed: what wasn't written goes back to how it was (a file the save did reach keeps its new state) */
-function unsaved(before){ for (const { version, ...s } of before){ const x = get(s.id); if (x && x.version === version && !x.diskChanged) Object.assign(x, s); } }
 async function recycleTask(t, r){
-  const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))];
-  const before = fam.map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, due:x.due, remind:x.remind, version:x.version }));
+  const fam = [t, ...descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status))], ids = fam.map(x => x.id);
   const next = nextDue(r, t.due), days = daysBetween(t.due, next);
-  for (const x of fam) rollDates(x, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');
-  for (const x of fam){ x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); }
-  render();
-  if (!(await saveMany(fam.filter(x => !x.isNew)))) { unsaved(before); render(); return false; }
-  render(); syncEditorStatus(fam);
-  showUndo(`“${t.title}” — next: ${niceDate(next)}`, async () => {
-    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, due:s.due, remind:s.remind }); return x; }).filter(Boolean);
-    render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
-  });
+  const change = x => { rollDates(x, x.id === t.id ? next : isYmd(x.due) ? ymdAdd(x.due, days) : ''); x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); };
+  const steps = fam.map(x => x === t ? { id:x.id, change, stop:doneStop(x) } : { id:x.id, change, optional:true, skip:notUnder(t.id) });
+  const { ok } = await saveAction(steps, { nothing:'nothing was marked done' });
+  syncEditors(ids);
+  if (!ok) return false;
+  showUndo(`“${t.title}” — next: ${niceDate(next)}`, () => undoDone(steps));
   return true;
 }
 /* Copy (keep a record): the original is completed like any task and stops repeating; a copy carries the series */
@@ -101,40 +95,43 @@ function datedFile(title, ymd, taken, dir = ''){                // R2-5: in the 
   while (used.has(f.toLowerCase())) f = `${base}-${++n}.md`;
   taken.push(f.toLowerCase()); return f;
 }
-async function copyTask(t, r, { checkAll = false } = {}){
-  const next = nextDue(r, t.due), stamp = today(), series = t.series || t.id;
-  const subs = descendants(t.id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status));
-  const doneNow = checkAll ? [t, ...subs.filter(s => s.status !== 'done')] : [t];
-  const before = [t, ...subs].map(x => ({ id:x.id, status:x.status, completed:x.completed, body:x.body, repeat:x.repeat, series:x.series, remind:x.remind, version:x.version }));
-  const days = daysBetween(t.due, next);
-  // the copy (and fresh copies of its subtasks), all unchecked
-  const idMap = new Map(), taken = [], copies = [];
-  for (const x of [t, ...subs]){
-    const c = { ...x, extra:{ ...x.extra }, collections:[...x.collections], id:newId(), version:null, isNew:true, status:'open', completed:'',
-      body: resetChecks(x.body), repeat:'', series: x.series || '', remind:[...(x.remind || [])], remindOrig:undefined, raw:undefined };
-    idMap.set(x.id, c.id);
-    rollDates(c, x === t ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');   // the copies get the relative reminders, rebuilt (R3-2)
-    c.remind = c.remind.filter(isRemind);
-    if (x === t){ c.repeat = t.repeat; c.series = series; }
-    c.parent = x === t ? t.parent : (idMap.get(x.parent) || x.parent);
-    c.file = datedFile(x.title, c.due || next, taken, x.list);
-    c.unknown = unknownBits(c);
-    copies.push(c);
-  }
+async function copyTask(t, r, { checkAll = false, ask = false } = {}){
+  const id = t.id, next = nextDue(r, t.due), days = daysBetween(t.due, next), stamp = today(), series = t.series || t.id, repeat = t.repeat;
+  const family = () => descendants(id).filter(d => d.status !== 'archived' && STATUSES.includes(d.status));
+  const subs = family(), doneNow = checkAll ? [t, ...subs.filter(s => s.status !== 'done')] : [t];
   // the original: completed like any task; its repeat moves to the copy
-  for (const x of doneNow){ x.status = 'done'; x.completed = x.completed || stamp; x.remind = remindDone(x.remind); if (checkAll) x.body = (x.body || '').replace(/^(\s*[-*+] )\[ \]/gm, '$1[x]'); }
-  t.repeat = ''; t.series = series;
-  for (const c of copies) S.tasks.set(c.id, c);
-  render();
-  let ok = await saveMany([t, ...doneNow.filter(x => x !== t)]);
-  for (const c of copies) if (ok) ok = await saveTask(c);
-  if (!ok){ unsaved(before); for (const c of copies) if (c.isNew) S.tasks.delete(c.id); render(); return false; }
-  render(); syncEditorStatus([t]);
-  showUndo(`Done — copy for ${niceDate(next)} created`, async () => {
-    for (const c of [...copies].reverse()) { const x = get(c.id); if (x) await removeTask(x, { trash:false }); }   // its own just-made copy: no trash
-    const back = before.map(s => { const x = get(s.id); if (x) Object.assign(x, { status:s.status, completed:s.completed, body:s.body, repeat:s.repeat, series:s.series, remind:s.remind }); return x; }).filter(Boolean);
-    render(); await saveMany(back.filter(x => !x.isNew)); render(); syncEditorStatus(back);
-  });
+  const change = x => { x.status = 'done'; x.completed = x.completed || stamp; x.remind = remindDone(x.remind); if (checkAll) x.body = tickLines(x.body);
+    if (x.id === id){ x.repeat = ''; x.series = series; } };
+  const steps = doneNow.map(x => x === t ? { id, change, stop:doneStop(x, { ask }) } : { id:x.id, change, optional:true, skip:notUnder(id) });
+  // the copy (and fresh copies of its subtasks), all unchecked, made from the versions just saved as they were before Done
+  let copies = [];
+  const build = () => {
+    const idMap = new Map(), taken = [], was = new Map(steps.filter(s => s.was).map(s => [s.id, s.was]));
+    return [get(id), ...family()].map(now => {
+      const x = { ...now, ...was.get(now.id) }, main = x.id === id;
+      const c = { ...x, extra:{ ...x.extra }, collections:[...x.collections], id:newId(), version:null, isNew:true, status:'open', completed:'',
+        body: resetChecks(x.body), repeat: main ? repeat : '', series: main ? series : x.series || '', remind:[...(x.remind || [])], remindOrig:undefined, raw:undefined, before:undefined };
+      idMap.set(x.id, c.id);
+      rollDates(c, main ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');   // the copies get the relative reminders, rebuilt (R3-2)
+      c.remind = c.remind.filter(isRemind);
+      c.parent = main ? x.parent : (idMap.get(x.parent) || x.parent);
+      c.file = datedFile(x.title, c.due || next, taken, x.list);
+      c.unknown = unknownBits(c);
+      return c;
+    });
+  };
+  const dropCopies = async () => { for (const c of [...copies].reverse()){ const x = get(c.id); if (x?.isNew) S.tasks.delete(c.id); else if (x) await removeTask(x, { trash:false }); } };   // its own just-made copies: no trash
+  const makeCopies = async () => {
+    if (subs.length > doneNow.length - 1) await poll(true);        // R4-8: subtasks that are copied but not saved: get their newest version first
+    copies = build(); for (const c of copies) S.tasks.set(c.id, c);
+    render();
+    for (const c of copies) if (!(await saveTask(c))){ await dropCopies(); return false; }
+    return true;
+  };
+  const res = await saveAction(steps, { more:makeCopies, nothing:'nothing was marked done' });
+  syncEditors(steps.map(s => s.id));
+  if (res.ask) return toggleDone(get(id));
+  if (!res.ok) return false;
+  showUndo(`Done — copy for ${niceDate(next)} created`, async () => { await dropCopies(); return undoDone(steps); });
   return true;
 }
-

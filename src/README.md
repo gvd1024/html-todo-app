@@ -31,7 +31,7 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 ## What happens when you tick a task off
 1. `screens/list/list-actions.js` notices the tap.
 2. `tasks/done.js` decides what changes. For a repeating task, `tasks/repeat.js` works out the next date.
-3. `saving/load-save.js` saves the file, changing only the lines that are different.
+3. `saving/save-action.js` saves it, and starts again from the newest version if the file changed elsewhere. `saving/load-save.js` changes only the lines that are different.
 4. The open storage writes it: a PC folder, OneDrive or the demo.
 5. `screens/list/list.js` draws the list again, and `screens/list/undo-bar.js` offers Undo.
 
@@ -56,7 +56,8 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 ### `saving/`
 - `load-save.js`: loads all tasks; saves, moves and deletes task files
 - `poll.js`: checks for changes made outside this window
-- `conflict.js`: the "Changed elsewhere" box
+- `save-action.js`: saves Done, a date, tags and their Undo; if a file changed elsewhere, applies the change to the newest version
+- `conflict.js`: the "Changed elsewhere" box, for when a person has to choose
 
 ### `storage/`
 - `shared/contract.js`: the list of things every storage can do, and which files count as tasks

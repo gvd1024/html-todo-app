@@ -7,5 +7,5 @@ function showUndo(msg, fn, ms = 5000){
 }
 function hideUndo(){ clearTimeout(undoTimer); undoFn = null; $('#undo').classList.remove('on'); }
 $('#undo-btn').onclick = async () => { if (S.editing && isDirty()) return toast('Save or close the open editor first.');   // T2-1: Undo rewrites notes too
-  const fn = undoFn; hideUndo(); if (fn){ await fn(); toast('Undone'); } };
+  const fn = undoFn; hideUndo(); if (fn && (await fn()) !== false) toast('Undone'); };      // false = it couldn't, and said why
 

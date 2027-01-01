@@ -2,19 +2,6 @@
    One popup component (lvSheet, on top of modal): a bottom sheet on the phone, centred on the PC. One tap applies a
    choice; ✕ / Cancel / Done, a tap outside and Esc close it without changing anything. Popups open from the click
    event (never on the finger lifting), so a phone's follow-up click can't land on the new popup. */
-/* list-view field writes: only that key's line changes (fmSetKey), queued per task so quick taps never race their own
-   If-Match versions; a file the line edit can't handle is written whole, as before */
-const SAVEQ = new Map();
-function saveField(t, key){
-  const run = () => {
-    let text = t.isNew || t.raw == null ? null : key === 'remind' ? t.raw : fmSetKey(t.raw, key, t[key]);
-    if (text != null && JSON.stringify(parseTask(t.file, t.raw, '').remind) !== JSON.stringify(t.remind)) text = remindPatch(text, t.remind);   // R3-1: the reminders that follow, in the same write
-    return saveTask(t, { text });
-  };
-  const p = (SAVEQ.get(t.id) || Promise.resolve()).then(run, run);
-  SAVEQ.set(t.id, p.catch(() => {}));
-  return p;
-}
 function syncEditorDue(t){ if (S.editing !== t.id || !$('#f-due')) return;
   const clean = S.snapshot && JSON.stringify(rmdDrawerList()) === JSON.stringify(JSON.parse(S.snapshot.fields).rmd);
   $('#f-due').value = t.due;
@@ -103,13 +90,12 @@ function tagsInUse(){
   return [...m.values()].sort((a, b) => tagNat(a.name, b.name));
 }
 async function setTags(t, next, undoLabel){
-  const old = [...(t.collections || [])]; next = cleanTags(next);
-  if (JSON.stringify(old) === JSON.stringify(next)) return true;
-  t.collections = next; render(); syncEditorTags(t);
-  if (!(await saveField(t, 'collections'))){ t.collections = old; render(); syncEditorTags(t); return false; }
-  render();
-  if (undoLabel) showUndo(`“${t.title}” → ${undoLabel}`, async () => { t.collections = old; render(); syncEditorTags(t); await saveField(t, 'collections'); render(); });
-  return true;
+  const sync = () => syncEditorTags(get(t.id) || t); next = cleanTags(next);
+  if (JSON.stringify(t.collections || []) === JSON.stringify(next)) return true;
+  const steps = [{ id:t.id, change: x => { x.collections = [...next]; } }], saving = saveAction(steps); sync();
+  const { ok } = await saving; sync();
+  if (ok && undoLabel) showUndo(`“${t.title}” → ${undoLabel}`, async () => { const back = await undoAction(steps); sync(); return back; });
+  return ok;
 }
 function tagPopup(t){
   let list = [], own = [];

@@ -54,8 +54,10 @@ onHold($('#d-stsbar'), '#d-status', statusToggleActive);
 async function toggleActive(t){
   if (t.status !== 'open' && t.status !== 'active') return toast('Reopen the task first.');
   if (S.editing === t.id && isDirty()) return toast('Save or close the open editor first.');
-  const was = t.status, set = async v => { const old = t.status; t.status = v; render(); const ok = await saveField(t, 'status'); if (!ok) t.status = old; render(); syncEditorStatus([t]); return ok; };
-  if (await set(was === 'active' ? 'open' : 'active')) showUndo(`“${t.title}” ${was === 'active' ? 'is no longer active' : 'is active'}`, () => set(was));
+  const on = t.status !== 'active', steps = [{ id:t.id, change: x => { x.status = on ? 'active' : 'open'; },
+    stop: x => x.status === 'open' || x.status === 'active' ? '' : `“${x.title}” was set to “${x.status}” elsewhere` }];
+  const { ok } = await saveAction(steps); syncEditors([t.id]);
+  if (ok) showUndo(`“${t.title}” ${on ? 'is active' : 'is no longer active'}`, () => undoDone(steps));
 }
 onHold($('#rows'), '.ck[data-act=toggle]', b => { const r = b.closest('.row'), t = r && get(r.dataset.id); if (t && !t.isNew) toggleActive(t); });
 /* a phone's on-screen keyboard: the visible part of the page is much lower than the most it has been at this width */

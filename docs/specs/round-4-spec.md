@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is built on a branch, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -30,9 +30,9 @@ For every step in this round:
 | # | Item | Status | Visible to Geoff? | Needed from Geoff before it starts |
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
-| R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
+| R4-8 | Done without the "Changed elsewhere" box | **Built** (branch `r4-8-done`, build 2027-01-01b) | yes | His test, then a yes to release |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
-| R4-9 | Clearer source folders (**before R4-8**) | **Built** (branch `r4-9-folders`) | no | A yes to merge; nothing to test, the page is identical |
+| R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
 | R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
@@ -130,6 +130,15 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 
 **R2-23 impact:** none on the data. "Read, apply the change, write with `If-Match`" is also the pattern the connector's own tools need.
 
+**Built (2027-01-01, branch `r4-8-done`, build 2027-01-01b).** One new file, `src/saving/save-action.js`; details and limits in `docs/briefs/r4-8-report.md`. The three **(suggested)** rules are built as written. Choices made while building **(choices)**:
+- **Marking a task Active** from the list works the same way; it used the same saving code.
+- **"Keep copies" has the same question** as a one-time task when new open subtasks or lines turn up.
+- **Done that became a different Done stops too:** if the repeat was changed elsewhere.
+- **A task moved to another folder elsewhere** is found there, and Done goes on.
+- **A second tap on a repeating task** while the first is still being saved does nothing, so it can't move two dates.
+- **If the connection drops halfway,** the first file can't be put back either. HTA then names it: "Only partly saved".
+- **A moved reminder that was dismissed or snoozed elsewhere** counts as the same reminder if it's on the same day.
+
 ---
 
 ## R4-2 — OneDrive in its own module
@@ -210,7 +219,7 @@ For example Geoff's own folder plus a shared family folder.
 - After the move alone, the built page is byte for byte the same, apart from `BUILD` and the check number.
 - `src/README.md` names every folder and file, and the `build` test fails when one is missing from it.
 
-**Built (2027-01-01, branch `r4-9-folders`).** 40 of the 48 script files moved; the 8 in `tasks/` stayed; the layout is the one above. The built page is byte for byte the live one, so `BUILD` stays 2027-01-01a and devices get nothing new. `app/vendor/` is unchanged (R4-2).
+**Built and merged (2027-01-01).** 40 of the 48 script files moved; the 8 in `tasks/` stayed; the layout is the one above. The built page is byte for byte the live one, so `BUILD` stays 2027-01-01a and devices get nothing new. `app/vendor/` is unchanged (R4-2).
 
 **R2-23 impact:** none.
 
@@ -443,6 +452,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-8 | Approved for build, with the three suggested rules as written | |
 | 2027-01-01 | R4-9 | Approved for build: the suggested layout, before R4-8 | |
 | 2027-01-01 | R4-10 | Put off to a later round; R4-11 waits with it | R4-11 waiting too is Claude's reading |
 | 2027-01-01 | All | Every change from now on fits the modular, easy-to-read source layout | CLAUDE.md rule 17 |
@@ -463,6 +473,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v11: R4-9 merged; R4-8 approved and built on a branch.
 - 2027-01-01 — v10: R4-9 approved, moved before R4-8 and built on a branch.
 - 2027-01-01 — v9: R4-10 and R4-11 put off to a later round; every change has to fit the source layout (rule 17).
 - 2027-01-01 — v8: R4-10 is named "HTA No Cloud Service".
