@@ -22,6 +22,7 @@ For every step in this round:
 - Manual tests use the OneDrive folder `HTA-Test`, never `HTA-Data`. Automated tests use the demo store, OPFS and `tests/fake_graph.py`.
 - **No change to the task files or the data format.** If one seems needed, stop and ask.
 - The app stays one HTML page that opens from disk and works with the Network lock on.
+- **Every change fits the modular, easy-to-read source layout** (rule 17, R4-9).
 - One code path for every store (rule 13). The store suite runs on all three.
 
 ## Summary
@@ -32,15 +33,15 @@ For every step in this round:
 | R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**first part of R4-2**) | Open | no | Go-ahead, together with R4-2 |
-| R4-10 | **HTA No Cloud Service**: a version without cloud code | Open | yes, a second download | Go-ahead, and HTA's license (Q6) |
-| R4-11 | One-page summary for IT | Open | yes, a document | Go-ahead, after R4-10 |
+| R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
+| R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
 | R4-4 | Query files and the query dropdown | Open | yes | His decision after R4-3, and the list of starter queries (Q3) |
 | R4-5 | Query editor and the folder button | Open | yes | Go-ahead |
 | R4-6 | Finish the sync engine | Open | yes | A yes to the design and test plan, before any code |
 | R4-7 | Dropbox | **Parked: last** | later | Don't start |
 
-**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The rest is **(suggested)**: R4-9 with R4-2, then R4-10 and R4-11, then R4-3 to R4-6.
+**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The rest is **(suggested)**: R4-9 with R4-2, then R4-3 to R4-6. R4-10 and R4-11 wait for a later round (Geoff, 2027-01-01).
 
 ---
 
@@ -214,6 +215,8 @@ For example Geoff's own folder plus a shared family folder.
 ---
 
 ## R4-10 — HTA No Cloud Service: a version without cloud code
+**Parked (Geoff, 2027-01-01):** not until a later round. The design below is kept for then. Until then, every change has to leave it possible (rule 17).
+
 **Name:** "HTA No Cloud Service" (Geoff, 2027-01-01). It shows at the top of the app, on the browser tab, in the download's file name and in the IT summary.
 
 **Asked (Geoff, 2027-01-01):** for work, "lets assume I don't use any cloud file storage and rely exclusively on the files saved on the local pc C drive". It should be easy to get approved.
@@ -256,6 +259,8 @@ For example Geoff's own folder plus a shared family folder.
 ---
 
 ## R4-11 — One-page summary for IT
+**Parked with R4-10,** because it describes that version.
+
 **Asked (Geoff, 2027-01-01):** something that makes HTA easy to explain when he asks for approval.
 
 **Problem:** the facts exist, but in long technical documents (`SECURITY-REVIEW.md`, this spec) that also cover OneDrive.
@@ -428,7 +433,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | # | Item | Question | When |
 |---|---|---|---|
 | Q2 | R4-2 | Can one device use two storage places at once? Suggested: B, the contract allows it but the app still opens one | Before R4-2 |
-| Q6 | R4-10 | Which license does HTA get? It has none today, so by default nobody else has permission to use or copy it. Suggested: MIT, like the libraries. It also lets anyone reuse the code, which matters if he wants to sell HTA later | Before R4-10 |
+| Q6 | R4-10 | Which license does HTA get? It has none today, so by default nobody else has permission to use or copy it. Suggested: MIT, like the libraries. It also lets anyone reuse the code, which matters if he wants to sell HTA later | Before R4-10, in a later round |
 | Q3 | R4-4 | Which starter queries? | Before R4-4 |
 | Q4 | R4-4 | Move the line that collapses Upcoming to right above Today, as part of Planner? | Before R4-4 |
 
@@ -436,6 +441,8 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-10 | Put off to a later round; R4-11 waits with it | R4-11 waiting too is Claude's reading |
+| 2027-01-01 | All | Every change from now on fits the modular, easy-to-read source layout | CLAUDE.md rule 17 |
 | 2027-01-01 | R4-10 | The version without cloud code is called "HTA No Cloud Service" (Q5) | |
 | 2027-01-01 | R4-9, R4-10, R4-11 | Added to this round: clearer source folders with one for OneDrive, a PC only version, a summary for IT | Not approved for build; the details are Claude's suggestions |
 | 2027-01-01 | R4-1 | Approved for build: option A, plain joining with a script (Q1); released the same day after his PC test | |
@@ -453,6 +460,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v9: R4-10 and R4-11 put off to a later round; every change has to fit the source layout (rule 17).
 - 2027-01-01 — v8: R4-10 is named "HTA No Cloud Service".
 - 2027-01-01 — v7: R4-9 (source folders), R4-10 (PC only version) and R4-11 (summary for IT) added; R4-2 now puts everything OneDrive in one folder.
 - 2027-01-01 — v6: R4-1 released.

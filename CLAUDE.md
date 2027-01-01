@@ -62,6 +62,12 @@ with **full create/read/update/delete from Geoff's Android phone** on the exact 
     - Separate pieces behind a small shared interface, used or wrapped by other code (as `CachedStore` wraps any store). Shared parts go into helpers that several pieces call, not into a base class.
     - Rules stay plain functions: a task goes in, a changed task comes out.
     - Fine as they are: the error types, which extend `Error`. If inheritance is clearly better somewhere, tell Geoff why.
+17. **Keep the source modular and easy for a person to read** (Geoff, 2027-01-01: "make sure all changes made from now on, will fit in with this modular / easy for human to read code file structure"). The layout is R4-9 in the round 4 spec; until it's built, use today's folders in the same spirit:
+    - One topic per file, in the folder where a person would look for it, with a plain file name. New code goes into the file for its topic, or a new file, not wherever it's handy.
+    - **Code for one storage service stays in that service's own files** (sign-in, settings, wording). Don't add new mentions of OneDrive or Microsoft, or new `store.kind` checks, to shared files. Ask the store instead (`caps`, its texts).
+    - HTA must be able to run without the OneDrive files: "HTA No Cloud Service" (R4-10) is planned for a later round.
+    - Plain names, short functions, and a comment where the reason isn't obvious.
+    - Update the code map when a file is added, moved or changes its job.
 
 ## Feedback review (Geoff's standing pattern, 2026-10-21) — do this at the start of every session
 Geoff writes app feedback as tasks in the **Feedback** folder of his real task folder (OneDrive `HTA-Data`; before the R2-5 migration, the tasks with `list: Feedback`).
