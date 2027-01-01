@@ -4840,49 +4840,50 @@ def test_r412_done_shown(browser):
     look = """i => { const r = document.querySelector(`.row[data-id="${i}"]`); if (!r) return null; const d = r.querySelector('.row-date');
       return { mark: !!r.querySelector('.ck-rolled'), box: r.querySelector('.box')?.textContent, hi: r.classList.contains('row-rolled'), date: d?.innerText.trim(), color: getComputedStyle(d).backgroundColor, sec: r.dataset.sec || '', sub: r.classList.contains('sub') }; }"""
     order = "() => [...document.querySelectorAll('#rows .row .ttl')].map(e => e.textContent.trim().replace('↻', ''))"
+    # clicks and looks happen inside the page, so a busy computer can't make them miss the half second
+    page_js = "window.__look = " + look + "; window.__order = " + order + "; window.__wait = ms => new Promise(r => setTimeout(r, ms)); window.__tick = i => document.querySelector(`.row[data-id=\"${i}\"] .ck`).click();"
+    slow = "() => { const st = __todo.S.store, w = st.write; st.write = async function(...a){ await __wait(900); return w.apply(this, a); }; }"
     for phone in (False, True):
         k = "phone:" if phone else "PC:"
-        ctx, page, errors, fg = r3_open(browser, files, phone=phone)
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone); page.evaluate("() => { " + page_js + " }")
         page.evaluate("() => { __todo.S.expanded.add('t-w'); __todo.render(); }"); was = page.evaluate(order)
         ck = lambda i: page.locator(f'.row[data-id="{i}"] .ck')
-        ck("t-w").click(); page.wait_for_timeout(150); w, s = page.evaluate(look, "t-w"), page.evaluate(look, "t-s")
-        check(f"{k} right after the click: a checkmark, the new date highlighted, the row still there", w["mark"] and w["box"] == "✓" and w["hi"] and w["date"].endswith("12/26") and page.evaluate(order) == was, (w, page.evaluate(order)))
+        w, s, b, now = page.evaluate("async () => { __tick('t-w'); await __wait(60); const r = [__look('t-w'), __look('t-s'), __look('t-b'), __order()]; __tick('t-w'); await __wait(60); __tick('t-w'); return r; }")
+        check(f"{k} right after the click: a checkmark, the new date highlighted, the row still there", w["mark"] and w["box"] == "✓" and w["hi"] and w["date"].endswith("12/26") and now == was, (w, now))
         check(f"{k} the subtask that moved along: its new date highlighted, no checkmark", s["hi"] and not s["mark"] and s["date"].endswith("12/26"), s)
-        check(f"{k} other tasks aren't marked", not page.evaluate(look, "t-b")["hi"])
-        page.screenshot(path=str(SHOTS / f"60-{'phone' if phone else 'pc'}-r412-done-shown.png"))
-        ck("t-w").click(); page.wait_for_timeout(100); ck("t-w").click(); page.wait_for_timeout(300)
+        check(f"{k} other tasks aren't marked", not b["hi"]); page.wait_for_timeout(300)
         check(f"{k} more clicks right away do nothing: one date, not two", "due: 2026-12-26" in fg.files()["w.md"] and "due: 2026-12-26" in fg.files()["s.md"], fg.files()["w.md"])
-        page.wait_for_timeout(1300); w = page.evaluate(look, "t-w")
+        page.wait_for_timeout(500); w = page.evaluate(look, "t-w")
         check(f"{k} after a moment the row looks normal again", not w["mark"] and not w["hi"] and w["box"] == "" and w["date"].endswith("12/26"), w)
-        ck("t-w").click(); page.wait_for_timeout(200); r3_undo(page); w = page.evaluate(look, "t-w")
-        check(f"{k} then a click counts again, and Undo takes the mark away at once", "due: 2026-12-26" in fg.files()["w.md"] and not w["mark"] and w["date"].endswith("12/26"), w)
+        on, w = page.evaluate("async () => { __todo.hideUndo(); __tick('t-w'); for (let n = 0; n < 40 && !document.querySelector('#undo.on'); n++) await __wait(10); const a = __look('t-w'); document.querySelector('#undo-btn').click(); return [a, __look('t-w')]; }"); page.wait_for_timeout(400)
+        check(f"{k} then a click counts again, and Undo takes the mark away at once", "due: 2026-12-26" in fg.files()["w.md"] and on["mark"] and on["date"].endswith("12/27") and not w["mark"] and w["date"].endswith("12/26"), (on, w))
 
         # keep copies: the copy takes the original's place and shows it
-        ck("t-c").click(); page.wait_for_timeout(400); i = page.evaluate("() => __todo.all().find(t => t.title === 'Report' && t.status === 'open').id"); c = page.evaluate(look, i)
-        check(f"{k} keep copies: the copy shows the checkmark and the new date, in the same place", i != "t-c" and c["mark"] and c["hi"] and c["date"].endswith("12/26") and page.evaluate(order) == was, (c, page.evaluate(order)))
-        ck(i).click(); page.wait_for_timeout(200)
+        i, c, now = page.evaluate("async () => { __tick('t-c'); let t; for (let n = 0; n < 200; n++){ await __wait(10); t = __todo.all().find(x => x.title === 'Report' && x.id !== 't-c'); if (t && __look(t.id)?.mark) break; } const r = [t.id, __look(t.id), __order()]; __tick(t.id); return r; }")
+        check(f"{k} keep copies: the copy shows the checkmark and the new date, in the same place", i != "t-c" and c["mark"] and c["hi"] and c["date"].endswith("12/26") and now == was, (c, now)); page.wait_for_timeout(700)
         check(f"{k} …and a second click doesn't make a second copy", sum("title: Report" in x for n, x in fg.files().items() if n.endswith(".md")) == 2, list(fg.files()))
         ck("t-o").click(); page.wait_for_timeout(200); check(f"{k} a one-time task: as before, no such mark", page.evaluate(look, "t-o") is None)
+        page.evaluate(slow); ck("t-w").click(); page.wait_for_timeout(200); page.screenshot(path=str(SHOTS / f"60-{'phone' if phone else 'pc'}-r412-done-shown.png")); page.wait_for_timeout(2200)
         check(f"{k} no page errors", not errors, errors[:3]); check(f"{k} never wrote without If-Match", not fg.violations, fg.violations[:3]); ctx.close()
 
         # the Today view: first the checkmark, then it leaves
-        ctx, page, errors, fg = r3_open(browser, files, phone=phone, view="due"); page.wait_for_selector('.row[data-id="t-w"]')
-        page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(200); w = page.evaluate(look, "t-w")
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone, view="due"); page.wait_for_selector('.row[data-id="t-w"]'); page.evaluate("() => { " + page_js + " }")
+        w = page.evaluate("async () => { __tick('t-w'); await __wait(60); return __look('t-w'); }")
         check(f"{k} Today: the task shows its checkmark and new date in the Today section first", w and w["sec"] == "tod" and w["mark"] and w["date"].endswith("12/26"), w)
-        page.wait_for_timeout(1700)
+        page.wait_for_timeout(900)
         check(f"{k} Today: …then it leaves the section, its subtask too", page.evaluate("() => ['t-w', 't-s'].filter(i => document.querySelector(`.row[data-sec=tod][data-id=\"${i}\"]`)).length") == 0)
         ctx.close()
 
     # not saved, slow, sort by Date, reduced motion
-    ctx, page, errors, fg = r3_open(browser, files, **{"todo.sort|folder:": "date"}); was = page.evaluate(order)
+    ctx, page, errors, fg = r3_open(browser, files, **{"todo.sort|folder:": "date"}); was = page.evaluate(order); page.evaluate("() => { " + page_js + " }")
     page.evaluate("() => { const st = __todo.S.store, w = st.write; window.__w = 'fail'; st.write = async function(...a){ if (__w === 'fail') throw new __todo.OfflineError('x'); await new Promise(r => setTimeout(r, 1000)); return w.apply(this, a); }; }")
     page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(300); w = page.evaluate(look, "t-w")
     check("not saved: the mark goes at once, the old date is back", not w["mark"] and not w["hi"] and w["date"].endswith("12/25"), w)
     page.evaluate("() => { window.__w = 'slow'; }"); page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(1750); w = page.evaluate(look, "t-w")
     check("a slow connection: the mark stays until the task is saved (two files, 2 s), sorted by Date the row stays put", w["mark"] and page.evaluate(order) == was, (w, page.evaluate(order), was))
     page.wait_for_timeout(900); check("…then the row moves to its new date's place", not page.evaluate(look, "t-w")["mark"] and page.evaluate(order) != was, page.evaluate(order))
-    page.emulate_media(reduced_motion="reduce"); page.evaluate("() => { window.__w = ''; }"); page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(150)
-    check("reduced motion: no animation, the mark and the color stay", page.evaluate("getComputedStyle(document.querySelector('.row[data-id=\"t-w\"] .row-date')).animationName") == "none" and page.evaluate(look, "t-w")["color"] == "rgba(62, 207, 142, 0.28)", page.evaluate(look, "t-w"))
+    page.emulate_media(reduced_motion="reduce"); w, name = page.evaluate("async () => { __tick('t-w'); await __wait(60); return [__look('t-w'), getComputedStyle(document.querySelector('.row[data-id=\"t-w\"] .row-date')).animationName]; }")
+    check("reduced motion: no animation, the mark and the color stay", name == "none" and w["mark"] and w["color"] == "rgba(62, 207, 142, 0.28)", (name, w))
     ctx.close()
 
 

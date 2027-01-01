@@ -3,7 +3,7 @@
    its checkbox shows a checkmark and its new date is highlighted, also on the subtasks that moved along. Meanwhile the row
    stays where it was (Today view, sort by Date), and another click on that checkbox does nothing. Only on screen: nothing
    of this is saved. */
-const DONE_SHOWN_MS = 1500;
+const DONE_SHOWN_MS = 500;                             // Geoff, 2027-01-01: 1.5 s was too long
 const DONE_MARKS = new Map();                          // task id → { id, main, d: the date it was listed under before Done }
 const doneMark = t => DONE_MARKS.get(t.id);
 const listDate = (t, day) => doneMark(t)?.d ?? mainDate(t, day).d;      // the date that decides where a row is

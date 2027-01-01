@@ -190,7 +190,7 @@ html.phone .row.has-l2{padding-bottom:0}
 .ck.done .box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .ck .dot{position:absolute;right:8px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
 .ck.ck-rolled .box{background:var(--ok);border-color:var(--ok);color:#0d1117;font-weight:700}      /* R4-12: just done, and already open for its next date */
-.row-rolled .row-date:not(.due-nodue){background:rgba(62,207,142,.28);color:#d7ffe9;animation:rolled .5s ease 2}
+.row-rolled .row-date:not(.due-nodue){background:rgba(62,207,142,.28);color:#d7ffe9;animation:rolled .25s ease 2}
 @keyframes rolled{50%{background:rgba(62,207,142,.7)}}
 @media (prefers-reduced-motion:reduce){.row-rolled .row-date:not(.due-nodue){animation:none}}
 .ck.unknown .box{border-color:var(--warn)}
