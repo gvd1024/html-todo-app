@@ -4,7 +4,8 @@ A personal task app. Every task is one Markdown file with YAML frontmatter, and 
 
 | Folder | What it is |
 |---|---|
-| `app/` | The app (`index.html`), **v0.2.0-dev** — the MVP build in progress. Phone-first list view; tasks live in a OneDrive folder (or a local folder, or demo data). |
+| `src/` | The app's source files. `python tools/build.py` joins them into `app/index.html`. |
+| `app/` | The app (`index.html`, built from `src/`), **v0.2.0-dev** — the MVP build in progress. Phone-first list view; tasks live in a OneDrive folder (or a local folder, or demo data). |
 | `poc/` | OneDrive proof of concept (spec item R1-10, step 1). See `poc/SETUP.md`. |
 | `tests/` | Automated tests (Playwright + a simulated OneDrive): `python tests/run_tests.py`. |
 | `docs/specs/` | Feedback-round specs and the storage spec. |

@@ -3,7 +3,7 @@ name: HTA web tests
 
 on:
   push:
-    paths: ['app/**', 'tests/**', '.github/workflows/web-tests.yml']
+    paths: ['src/**', 'app/**', 'tests/**', 'tools/build.py', '.github/workflows/web-tests.yml']
   workflow_dispatch:
 
 permissions:

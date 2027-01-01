@@ -1,0 +1,455 @@
+:root{
+  color-scheme: dark;
+  --z:1;            /* text size (R1-4): 1 = 100%; set from Settings, phones default 1.25 */
+  /* surfaces */
+  --bg:#0f1318; --panel:#161b22; --col:#1b2129; --card:#222a34; --card-hover:#283140; --line:#262e39;
+  --text:#e6edf3; --muted:#8b97a6;
+  /* blue = highlight / interactive */
+  --accent:#5b9bff; --accent-strong:#2f6fe4; --accent-ink:#ffffff; --accent-soft:rgba(91,155,255,.14);
+  /* supporting accents */
+  --danger:#ff6b6b;   /* overdue, delete */
+  --warn:#f5b545;     /* due today, unsaved, conflicts, unrecognized frontmatter */
+  --ok:#3ecf8e;       /* done, active dot, signed in */
+  --badge:#e39cff;    /* subtask count: stands out from titles */
+  --chip:#2a2550; --chip-ink:#c4b5fd;
+  --shadow:0 1px 2px rgba(0,0,0,.45);
+  --band-today:#0f2117; --band-a:#0a0d11; --band-b:#171c23;   /* R2-29: Today view day backgrounds */
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:calc(15px*var(--z))/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 10px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent-strong);color:var(--accent-ink);border-color:var(--accent-strong)}
+button.primary:hover:not(:disabled){background:#3d7cf0}
+button.primary:disabled{opacity:.45;cursor:default}
+button.ghost{border-color:transparent;background:transparent}
+button.btn-green{background:#1f9d63;color:#fff;border-color:#1f9d63} button.btn-green:hover{background:#27b373;border-color:#27b373}   /* green: Save & close (unique name — .ok is a status-icon state) */
+button.danger{color:var(--danger)}
+button.primary.danger{background:#c9302c;border-color:#c9302c;color:#fff} button.primary.danger:hover:not(:disabled){background:#d9443f;border-color:#d9443f}   /* R2-15: white on a deep red (was red text on blue) */
+button.btn-green.sc-idle{opacity:.45} button.btn-green.sc-idle:hover{background:#1f9d63;border-color:#1f9d63}   /* R2-12: nothing to save yet; a tap still closes */
+input[type=text],input[type=date],input[type=search],input[type=number],select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+a{color:var(--accent)}
+
+/* header: the list name is the main control */
+header{display:flex;gap:6px;align-items:center;padding:6px 8px 6px 4px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
+.list-name{border:0;background:none;font-size:calc(22px*var(--z));font-weight:700;padding:6px 8px;min-height:calc(44px*var(--z));flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.list-name .caret{font-size:calc(14px*var(--z));color:var(--muted);margin-left:4px}
+.spacer{flex:1}
+.ver{font-size:calc(11px*var(--z));color:var(--muted);white-space:nowrap}
+@media (max-width:600px){                        /* phones: the list name gets the room */
+  .ver{display:none}                             /* the build is shown in Settings */
+  header{padding-right:0;gap:0}
+  header .stat{min-width:calc(16px*var(--z));padding:0 2px}                    /* status dot sits right next to ⋯ */
+  #app-menu{min-width:calc(30px*var(--z));text-align:right;padding:0 8px 0 0} /* ⋯ flush with the right edge; tap area stays full height */
+}
+/* same phone header when Chrome's "Desktop site" mode reports a wide screen (html.phone is set by script, R1-15) */
+html.phone .ver{display:none}
+html.phone header{padding-right:0;gap:0}
+html.phone header .stat{min-width:calc(16px*var(--z));padding:0 2px}
+html.phone #app-menu{min-width:calc(30px*var(--z));text-align:right;padding:0 8px 0 0}
+.icon{border:0;background:none;min-width:calc(44px*var(--z));min-height:calc(44px*var(--z));font-size:calc(20px*var(--z));padding:0}
+.stat{border:0;background:none;min-width:calc(28px*var(--z));min-height:calc(44px*var(--z));font-size:calc(16px*var(--z));padding:0}
+.stat.ok,.stat.local{color:var(--ok)} .stat.sync{color:var(--accent)} .stat.offline,.stat.signedout{color:var(--danger)}
+.stat.conflict{color:var(--warn)} .stat.demo,.stat.off{color:var(--muted)}
+
+/* list: whole list scrolls sideways together; prefix + actions stay pinned */
+main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+#scroller{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* pull to refresh (in-app): re-reads the file list from OneDrive */
+#ptr{height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;color:var(--muted);font-size:calc(13px*var(--z));flex:0 0 auto;transition:height .15s ease}
+#ptr.pulling{transition:none} #ptr.ready{color:var(--accent)} #ptr span{padding-bottom:8px}
+#rows{width:max-content;min-width:100%;padding-bottom:12px}
+.row{display:flex;align-items:stretch;min-height:calc(44px*var(--z));border-bottom:1px solid var(--line);background:var(--rowbg,transparent)}
+.row>.pfx{position:sticky;left:0;z-index:2;flex:0 0 calc(44px*var(--z));display:flex;align-items:center;justify-content:center;background:var(--rowbg,var(--bg))}
+/* R2-28: the title and its second line (tag pills) scroll sideways together; the date, folder and ⋮ stay pinned on the right */
+.row>.row-mid{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.row-mid>.ttl{flex:1 0 auto;display:flex;align-items:center;white-space:nowrap;padding:0 10px 0 4px;cursor:pointer;font-size:calc(16px*var(--z));user-select:none}
+.row>.act{position:sticky;right:0;z-index:2;flex:0 0 auto;display:grid;grid-template-columns:auto auto;grid-template-rows:1fr auto;align-items:center;background:var(--rowbg,var(--bg));padding-left:2px}
+.row>.ind{position:sticky;left:0;z-index:2;flex:0 0 auto;background:var(--rowbg,var(--bg))}   /* subtask indent: keeps the checkbox next to its title */
+.row.done .ttl{color:var(--muted);text-decoration:line-through}
+.act-l1{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:flex-end;align-self:stretch}
+.act-l2{grid-column:1;grid-row:2;display:flex;justify-content:flex-end;min-width:0}
+.row>.act>.row-more{grid-column:2;grid-row:1/3;align-self:stretch}
+.row.has-l2 .ttl,.row.has-l2 .act-l1{min-height:calc(32px*var(--z))}
+.row.has-l2{padding-bottom:calc(3px*var(--z))}
+.row-l2{display:flex;align-items:center;min-height:calc(20px*var(--z));padding:0 10px 0 4px;cursor:pointer}
+.row-tags{display:flex;align-items:center;gap:4px;border:0;background:none;padding:2px 6px 2px 0;margin:0;min-height:calc(22px*var(--z));border-radius:6px;white-space:nowrap;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html:not(.phone) .row-tags{cursor:ns-resize}
+.row-pill{background:var(--chip);color:var(--chip-ink);border-radius:9px;padding:0 7px;font-size:calc(11px*var(--z));line-height:calc(17px*var(--z))}
+.row-addtag{color:#4b5563;font-size:calc(11px*var(--z))}
+.row-folder{border:0;background:none;padding:2px 2px 2px 8px;margin:0;font-size:calc(12px*var(--z));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(110px*var(--z));border-radius:6px;min-height:calc(20px*var(--z))}
+.row-tags:hover,.row-folder:hover,.row-date:hover{background:rgba(255,255,255,.06)}
+.row-tags,.row-folder,.row-date{-webkit-tap-highlight-color:transparent}
+/* R2-29: the due date next to a vertical ⋮ (blue later · green today · red overdue · grey done); a calendar icon without one */
+.row-date{border:0;background:none;margin:0;padding:0 2px 0 6px;min-width:calc(34px*var(--z));align-self:stretch;font-size:calc(12px*var(--z));font-weight:700;text-align:right;white-space:nowrap;border-radius:8px;
+  display:flex;align-items:center;justify-content:flex-end;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums}
+html:not(.phone) .row-date{cursor:ns-resize}
+.row-date svg{width:calc(15px*var(--z));height:calc(15px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round}
+.row-date.due-nodue{color:var(--muted)} .row-date.due-bad{color:var(--warn)}
+.due-later{color:#79b8ff} .due-today{color:#56d364} .due-over{color:#ff7b72} .row-date.due-done{color:var(--muted)}
+.row-hold{background:#2f81f7!important;color:#fff!important;animation:rowhold .35s ease 2}
+.row-hold .row-pill{background:#1d5fc9;color:#fff}
+@keyframes rowhold{50%{background:#9ecbff;color:#0d1117}}
+@media (prefers-reduced-motion:reduce){.row-hold{animation:none}}
+/* PC: compact bold ↑ ● ↓ (↑ = a day later, R2-14) */
+.row-arr{display:flex;align-items:center;margin-left:2px}
+.row-arr .qbtn.qarrow{width:calc(15px*var(--z));min-width:calc(15px*var(--z));font-weight:800;font-size:calc(15px*var(--z));color:var(--accent);height:calc(30px*var(--z))}
+.row-arr .qbtn.qdot{font-size:calc(10px*var(--z))}
+.row-arr .qbtn.qhide{visibility:hidden}
+/* R2-29 (+2026-12-21): on the phone the date, folder and tags each take taps over at least 34 × 32 px; the row only
+   grows as much as those need (title line 28, second line 32; the Today view's date + folder column sets 64) */
+html.phone .row-date{min-width:max(34px,calc(34px*var(--z)));min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row-tags{min-height:max(32px,calc(32px*var(--z)));min-width:max(34px,calc(34px*var(--z)));padding-top:0;padding-bottom:0}
+html.phone .row-folder{min-height:max(32px,calc(32px*var(--z)));min-width:max(34px,calc(34px*var(--z)));text-align:right}
+html.phone .row-l2{min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row.has-l2 .ttl{min-height:calc(28px*var(--z))}
+html.phone .row.has-l2 .act-l1{min-height:max(32px,calc(32px*var(--z)))}
+html.phone .row.has-l2{padding-bottom:0}
+.flt-hid{position:sticky;left:0;width:100vw;max-width:100vw;font-size:calc(12px*var(--z));color:var(--muted);padding:4px 12px 6px;border-bottom:1px solid var(--line)}
+#lv-bubble{position:fixed;z-index:55;transform:translate(-100%,-50%);background:#2f81f7;color:#fff;border-radius:12px;padding:8px 12px;font-size:calc(16px*min(var(--z),1.25));font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;text-align:center;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
+#lv-bubble.lv-bubble-r{transform:translate(0,-50%)}
+#lv-bubble small{display:block;font-size:calc(11px*min(var(--z),1.25));font-weight:500;opacity:.9;overflow:hidden;text-overflow:ellipsis}
+#lv-bubble[hidden]{display:none}
+/* the bar under the header (R2-26/27/28/37): Filter · Details · Manual / Date / Tags · ⓘ */
+.lv-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);font-size:calc(13px*min(var(--z),1.25));min-width:0;overflow-x:auto;column-gap:5px;scrollbar-width:none}
+.lv-bar::-webkit-scrollbar{display:none}   /* a narrow phone at a big text size: the bar scrolls sideways instead of widening the page */
+.lv-bar>*{flex-shrink:0}
+.lv-bar[hidden]{display:none}
+.lv-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:4px 8px;white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
+.lv-btn.lv-on{background:#1f3a5f;border-color:#2f5d93}
+#lv-details.lv-on{background:var(--accent);border-color:var(--accent);color:#fff}   /* on = the sort switch's blue, no check mark (saves room on phones) */
+.lv-btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.lv-cnt{background:var(--accent);color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:17px}
+.lv-sw{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);flex:0 0 auto}
+.lv-sw button{border:0;border-radius:0;background:none;padding:4px 7px;color:var(--muted);white-space:nowrap;min-height:calc(32px*min(var(--z),1.25));font-size:inherit}
+.lv-sw button.lv-on{background:var(--accent);color:#fff}
+.lv-info{border:1px solid var(--line);background:none;color:var(--muted);border-radius:50%;width:26px;height:26px;font-size:13px;font-weight:700;padding:0;line-height:24px;flex:none}
+.lv-tip{position:fixed;right:8px;z-index:25;width:min(320px,92vw);background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d1d9;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:normal}
+.lv-tip[hidden]{display:none}
+.lv-tip p{margin:0 0 8px} .lv-tip p:last-child{margin:0} .lv-tip b{color:var(--text)}
+/* the list-view popups (date, tags, folder, filter): a bottom sheet on the phone, centred on the PC */
+.sh-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+.sh-hd{flex:1;min-width:0}
+#modal h3.sh-title{margin:0;font-size:calc(15px*var(--z));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-sub{font-size:calc(13px*var(--z));color:var(--muted)}
+.sh-x{border:0;background:none;color:#c9d1d9;font-size:calc(18px*var(--z));min-width:40px;min-height:36px;margin:-4px -6px 0 0;padding:0}
+.sh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sh-opt{border:1px solid #30363d;background:var(--bg);border-radius:10px;min-height:calc(52px*var(--z));padding:6px 4px;font-size:calc(14px*var(--z));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.sh-opt small{font-size:calc(11px*var(--z));color:var(--muted)}
+.sh-opt.sh-big{font-size:calc(18px*var(--z));font-weight:700;color:var(--accent)}
+.sh-opt.sh-wide{grid-column:span 3;flex-direction:row;gap:8px;min-height:calc(44px*var(--z))}
+.sh-opt.sh-none{color:#ff9b94}
+.sh-opt.sh-cur{opacity:.55;cursor:default}
+.sh-opt.sh-go{color:var(--accent);font-weight:600}
+.sh-lbl{grid-column:span 3;font-size:calc(12px*var(--z));font-weight:600;letter-spacing:.04em;color:var(--muted);margin:4px 0 -2px}
+.sh-note{grid-column:span 3;font-size:calc(12px*var(--z));color:var(--muted);margin:-2px 0 0}
+.sh-chips{grid-column:span 3;display:flex;flex-wrap:wrap;gap:6px}
+.sh-chip{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:6px 12px;font-size:calc(14px*var(--z));color:#c9d1d9}
+.sh-chip.sh-on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sh-chip:disabled{opacity:.45;cursor:default}
+.sh-newtag{grid-column:span 3;display:flex;gap:6px}
+#modal .sh-newtag input{flex:1;min-width:0;width:auto;font-size:16px;padding:9px}
+.sh-newtag button{color:var(--accent);padding:0 14px}
+.sh-cal{grid-column:span 3;border-top:1px solid #30363d;padding-top:8px}
+.sh-cal .rpk-nav,.sh-cal .rpk-grid{max-width:340px;margin:0 auto}
+.tag-sug-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tag-sug-row:empty{display:none}
+.tag-sug{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:3px 10px;font-size:calc(12px*var(--z));color:var(--chip-ink)}
+.tag-sug span{color:var(--muted);font-size:calc(11px*var(--z))}
+.row-duenow{color:#ff5449;font-weight:900;font-size:calc(15px*var(--z));margin-right:1px}
+.row-md{margin-left:3px}
+.row-dup{border:1px solid var(--warn);background:none;color:var(--warn);border-radius:10px;font-size:calc(11px*var(--z));padding:2px 8px;margin-left:6px;min-height:calc(26px*var(--z));white-space:nowrap}
+.dp-list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.dp-item{display:flex;gap:6px}
+.dp-date{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:6px 8px;min-height:calc(38px*var(--z));font-size:calc(14px*var(--z))}
+.dp-date.dp-on{border-color:var(--accent);background:rgba(91,155,255,.12)}
+.dp-date svg{width:calc(16px*var(--z));height:calc(16px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block}
+.dp-date .due-nodue{color:var(--muted)}
+.dp-ans{color:var(--accent);padding:0 12px}
+.sh-note.dp-note{margin:-4px 0 10px}
+/* long-press move (R1-12 #13) */
+.row{-webkit-touch-callout:none;user-select:none}
+@keyframes lift{0%{background:var(--accent-soft)}50%{background:rgba(91,155,255,.35)}100%{background:var(--accent-soft)}}
+.row.lifting{animation:lift .35s ease 2;background:var(--accent-soft)}
+.row.dragging-src{opacity:.35}
+.row.drop-child>.row-mid,.row.drop-child>.pfx,.row.drop-child>.act{background:rgba(91,155,255,.22)}
+.row.drop-before{box-shadow:inset 0 3px 0 var(--accent)} .row.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
+/* R2-36: the faded copy that sits in the gap where the task will land */
+.row.drag-ph{position:relative;z-index:5;outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 6px 18px rgba(0,0,0,.55);--rowbg:#16233a}
+#rows.dragging .row,#rows.dragging .group-head{will-change:transform}
+#drag-hint{position:fixed;left:50%;bottom:calc(80px*var(--z));max-width:92vw;transform:translateX(-50%);z-index:61;background:var(--accent-strong);color:#fff;padding:4px 12px;border-radius:12px;font-size:calc(13px*var(--z));pointer-events:none;display:none}
+#drag-hint.on{display:block}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}} .badge.pulse{animation:pulse .4s ease 2}
+.row.new-unsaved .ttl{color:var(--accent)}
+.ck{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;width:calc(44px*var(--z));height:calc(44px*var(--z));border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
+.ck .box{width:calc(20px*var(--z));height:calc(20px*var(--z));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*var(--z));line-height:1}
+.ck.done .box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.ck .dot{position:absolute;right:8px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.ck.unknown .box{border-color:var(--warn)}
+.ck:disabled{cursor:not-allowed}
+.bullet{font-size:calc(22px*var(--z));color:var(--muted)}
+.rep-ico{color:var(--accent);font-size:calc(14px*var(--z));margin-left:6px}
+.wflag{color:var(--warn);font-size:calc(13px*var(--z));margin-left:6px}
+.badge{border:1px solid var(--badge);color:var(--badge);background:transparent;border-radius:12px;font-size:calc(12px*var(--z));min-width:calc(44px*var(--z));height:calc(30px*var(--z));padding:0 6px;margin:0 2px;font-variant-numeric:tabular-nums;position:relative}
+.badge.open{background:rgba(227,156,255,.12)}
+.row-more{border:0;background:none;width:calc(26px*var(--z));min-height:calc(44px*var(--z));font-size:calc(20px*var(--z));color:var(--muted);padding:0}   /* R2-29: a vertical ⋮ (narrower) */
+.empty-hint{color:var(--muted);padding:30px 18px;text-align:center;width:100vw;max-width:100vw;white-space:normal;position:sticky;left:0}
+.qbtn{border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:8px;font-size:calc(12px*var(--z));height:calc(32px*var(--z));padding:0 calc(7px*var(--z));margin:0 2px;white-space:nowrap;position:relative}
+/* T1-10 (R1-12 #8): compact buttons keep their look but get a 44 px tall tap area */
+.stray-chip{color:var(--warn);font-size:calc(12px*var(--z));margin-left:8px;white-space:nowrap}
+.stray-btn{border:1px solid var(--warn);color:var(--warn);background:transparent;border-radius:12px;font-size:calc(12px*var(--z));height:calc(30px*var(--z));padding:0 6px;margin:0 2px;white-space:nowrap}
+.qbtn.qarrow{min-width:calc(24px*var(--z));width:calc(24px*var(--z));padding:0;margin:0;border:0;background:none;font-size:calc(17px*var(--z));line-height:1}   /* R2-14: ↑ ↓ ●, plain icons; the tall tap area comes from .qbtn::after */
+.qbtn.qdot{font-size:calc(12px*var(--z))} .qgap{flex:0 0 calc(24px*var(--z))}   /* keeps ↑ ↓ lined up on today's rows */
+/* R2-11: the inline "+ Add subtask…" line under an expanded parent (not a .row: no long-press move) */
+.addsub{display:flex;align-items:center;min-height:calc(40px*var(--z));border-bottom:1px solid var(--line);position:sticky;left:0;width:100vw;max-width:100vw}
+.addsub>.ind{flex:0 0 auto}
+.addsub-plus{flex:0 0 calc(44px*var(--z));text-align:center;color:var(--muted);font-size:calc(18px*var(--z))}
+.addsub-in{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font-size:calc(15px*var(--z));padding:6px 4px;outline:none}
+.addsub-in::placeholder{color:var(--muted)}
+.addsub-ed{flex:0 0 auto;border:0;background:none;color:var(--muted);width:calc(40px*var(--z));min-height:calc(40px*var(--z));font-size:calc(16px*var(--z));padding:0}
+.due-wrap{display:flex;gap:4px;align-items:stretch} .due-wrap>input{flex:1;min-width:0}
+/* R2-22 reminders (class names start with rmd- so Toast UI's plain names can't collide) */
+.rmd-box{display:flex;flex-direction:column;gap:6px;font-size:calc(11px*var(--z));color:var(--muted);min-width:0}
+#f-rmd [hidden]{display:none !important}
+.rmd-pick{max-width:100%;white-space:normal}
+.rmd-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rmd-entry{display:flex;gap:4px;align-items:stretch}
+.rmd-entry>input{flex:1;min-width:0;min-height:calc(36px*var(--z))}
+.rmd-bad-val{flex:1;color:var(--warn);font-size:calc(13px*var(--z));align-self:center;overflow-wrap:anywhere}
+.rmd-x{flex:0 0 auto;padding:0 10px}
+.rmd-pick{font-size:calc(12px*var(--z));padding:4px 8px;min-height:calc(32px*var(--z))}
+.rmd-tl{display:flex;flex-direction:column;gap:3px}
+.rmd-note{font-size:calc(11px*var(--z));color:var(--muted)}
+.rmd-warn{font-size:calc(12px*var(--z));color:var(--warn)} .rmd-warn:empty{display:none}
+.rmd-pop-text{font-size:calc(20px*var(--z));color:var(--text);margin:6px 0 4px;overflow-wrap:anywhere}
+.rmd-pop-meta{font-size:calc(13px*var(--z));color:var(--muted);margin:0 0 4px}
+.rmd-pop-late{color:var(--warn);font-weight:700}
+.rmd-pop-snz{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rmd-pop-snz button{flex:1 1 30%;min-height:calc(40px*var(--z))}
+.rmd-pop-x{position:absolute;top:10px;right:10px;border:0;background:none;color:var(--muted);font-size:calc(18px*var(--z));min-width:calc(40px*var(--z));min-height:calc(40px*var(--z));padding:0}
+.rmd-pop-x:hover{color:var(--text)}
+.rmd-pop{position:relative} .rmd-pop h3{padding-right:44px}
+.rmd-in{flex:1;min-width:0;min-height:calc(36px*var(--z));text-align:left}
+/* R2-22 date + time picker (rpk-: unique to the app) */
+#rpk-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:60}
+#rpk-bg.on{display:flex}
+#rpk{background:var(--panel);border-radius:16px;width:min(360px,94vw);max-height:94vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5);color:var(--text)}
+.rpk-head{background:var(--card);padding:14px 18px;border-radius:16px 16px 0 0}
+.rpk-year{color:var(--muted);font-size:calc(14px*var(--z))}
+.rpk-big{font-size:calc(26px*var(--z));font-weight:600;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.rpk-big button{border:0;background:none;color:var(--muted);font:inherit;padding:0 2px;min-height:0}
+.rpk-big button.rpk-on{color:var(--text)}
+.rpk-ap{display:inline-flex;flex-direction:column;margin-left:10px;gap:2px}
+.rpk-ap button{font-size:calc(13px*var(--z));font-weight:600;padding:2px 8px;min-height:0;border-radius:6px}
+.rpk-ap button.rpk-on{background:var(--accent-strong);color:var(--accent-ink);border-color:var(--accent-strong)}
+.rpk-body{padding:10px 14px}
+.rpk-nav{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+.rpk-nav button{border:0;background:none;color:var(--text);font-size:calc(20px*var(--z));min-width:44px;min-height:44px}
+.rpk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.rpk-dow{color:var(--muted);font-size:calc(12px*var(--z));padding:6px 0}
+.rpk-day{border:0;background:none;color:var(--text);border-radius:50%;aspect-ratio:1;min-height:0;padding:0;font-size:calc(14px*var(--z))}
+.rpk-day.rpk-today{color:var(--accent)} .rpk-day.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-seg{display:flex;gap:0;margin:4px 0 10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rpk-seg button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);min-height:calc(40px*var(--z));padding:4px 6px;font-size:calc(13px*var(--z))}
+.rpk-seg button.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-rel{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0;font-size:calc(16px*var(--z))}
+.rpk-rel button{min-width:calc(44px*var(--z));min-height:calc(44px*var(--z));font-size:calc(20px*var(--z));padding:0}
+.rpk-rel input{width:calc(72px*var(--z));min-height:calc(44px*var(--z));text-align:center;font-size:calc(18px*var(--z))}
+.rpk-relnote{color:var(--muted);font-size:calc(13px*var(--z));margin:6px 0}
+.rpk-dial{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:8px auto;border-radius:50%;background:var(--card)}
+.rpk-dial button{position:absolute;transform:translate(-50%,-50%);width:15%;aspect-ratio:1;border-radius:50%;border:0;background:none;color:var(--text);padding:0;min-height:0;font-size:calc(15px*var(--z))}
+.rpk-dial button.rpk-on{background:var(--accent-strong);color:var(--accent-ink)}
+.rpk-dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--accent)}
+.rpk-fine{display:flex;justify-content:center;gap:8px}
+.rpk-fine button{min-height:calc(34px*var(--z));padding:0 12px}
+.rpk-btns{display:flex;justify-content:flex-end;gap:8px;padding:8px 14px 14px}
+.rpk-btns .rpk-back{margin-right:auto}
+#f-due-clear{flex:0 0 auto;padding:0 10px}
+.qbtn::after,.badge::after{content:"";position:absolute;left:0;right:0;top:calc(-6px*var(--z));bottom:calc(-6px*var(--z))}
+.badge::after{top:calc(-7px*var(--z));bottom:calc(-7px*var(--z))}
+.tday-head{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;text-transform:inherit;letter-spacing:inherit;padding:0;min-height:calc(44px*var(--z))}
+.tday-head.tday-fixed{cursor:default;color:var(--text)}
+.tday-later{display:block;border:0;border-bottom:1px solid var(--line);background:none;color:var(--accent);position:sticky;left:0;width:100vw;text-align:left;padding:0 14px;min-height:calc(44px*var(--z));font-size:calc(14px*var(--z))}
+.group-head{position:sticky;left:0;font-size:calc(12px*var(--z));color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:14px 12px 4px;width:100vw}
+.group-head.tday-group{padding-top:calc(14px - 8px*var(--z));padding-bottom:0}   /* the 44 px header button takes up the old padding */
+#snap{position:absolute;left:10px;bottom:10px;z-index:5;width:calc(44px*var(--z));height:calc(44px*var(--z));border-radius:22px;background:var(--accent-strong);color:#fff;border:0;font-size:calc(20px*var(--z));box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#snap[hidden]{display:none}
+
+/* quick-add */
+footer{flex:0 0 auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+#quick{display:flex;gap:6px;align-items:center}
+#qa{flex:1 1 auto;min-width:0;width:100%;min-height:calc(44px*var(--z));font-size:calc(16px*var(--z))}
+.qa-chip{flex:0 0 auto;min-height:calc(44px*var(--z));border:1px solid var(--line);background:var(--card);color:var(--accent);border-radius:10px;padding:0 min(calc(8px*var(--z)),10px);font-size:min(calc(13px*var(--z)),17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qa-list{max-width:22vw}
+.qa-chip[hidden]{display:none}
+
+/* start / sign-in screen */
+.start{max-width:520px;margin:40px auto;padding:0 18px;text-align:center}
+.start h2{margin:0 0 10px}
+.start p{color:var(--muted)}
+.start .btns{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.start .btns button{min-height:calc(44px*var(--z))}
+
+/* drawer (full screen on phones) */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.25);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .18s ease;z-index:20}
+#drawer.open{transform:none}
+/* R2-6: on a phone the editor is exactly the screen's width (100vw is Chrome's 980 px in Desktop-site mode, which the
+   page zoom then blew up past the screen), and it scrolls if the fields and notes don't fit */
+html.phone #drawer{left:0;width:auto;border-left:0;overflow-y:auto}
+/* ⤢ on the notes toolbar: the notes take the whole editor (fields, checklist and footer hidden; the changed-elsewhere
+   banner stays); on a PC the editor also widens to the full window. ⤡ or opening another task puts it back. */
+#drawer.notes-big .d-fields,#drawer.notes-big .d-note,#drawer.notes-big .d-checklist,#drawer.notes-big .d-foot{display:none}
+html:not(.phone) #drawer.notes-big{width:100vw}
+#drawer.notes-big #editor-wrap{padding-bottom:8px}
+.d-head{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.d-head .dirty{color:var(--warn);font-size:calc(12px*var(--z));visibility:hidden}
+@media (max-width:600px){ .d-head .d-title{display:none} .d-head .dirty{flex:1} }   /* phones: room for Save + Save & close */
+html.phone .d-head .d-title{display:none} html.phone .d-head .dirty{flex:1}
+/* phones: editor header buttons stay on one line — text capped so ✕ Raw Save "Save & close" always fit */
+.d-head button{white-space:nowrap}
+html.phone .d-head{gap:6px;padding:8px 8px}
+html.phone #drawer .d-head button{font-size:calc(14px*min(var(--z),1.15));padding:5px 9px;min-height:calc(40px*min(var(--z),1.25))}
+html.phone .d-head .dirty{min-width:0;overflow:hidden;white-space:nowrap;font-size:calc(11px*min(var(--z),1.15))}
+.d-head .dirty.on{visibility:visible}
+.d-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px}   /* minmax(0,…): a field can never widen the editor past the screen */
+.d-fields label{display:flex;flex-direction:column;font-size:calc(11px*var(--z));color:var(--muted);gap:3px;min-width:0}
+.d-fields .wide{grid-column:span 4}
+/* R3-9: everything but the title folds into one line; warnings and banners are outside the fields and always show */
+.fld-sum{display:flex;align-items:center;gap:4px 12px;width:100%;min-width:0;text-align:left;padding:4px 10px;min-height:max(36px,calc(32px*min(var(--z),1.4)));font-size:calc(13px*var(--z));color:var(--muted);background:var(--col);-webkit-tap-highlight-color:transparent}
+.fld-sum .sum-items{flex:1;min-width:0;display:flex;gap:4px 12px;overflow:hidden;white-space:nowrap}
+.fld-sum .sum-it{display:inline-flex;align-items:center;gap:4px;color:var(--text);flex:0 0 auto}
+.fld-sum .sum-it:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block}
+.fld-sum .sum-warn{color:var(--warn)}
+.fld-sum svg{width:calc(14px*var(--z));height:calc(14px*var(--z));stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-2px}
+.fld-sum .sum-chev{flex:none}
+#drawer.fld-min .d-fields > :not(.fld-keep),#drawer.fld-min #d-parent{display:none!important}
+#f-title{font-size:calc(17px*var(--z));font-weight:600}
+.d-note{font-size:calc(12px*var(--z));color:var(--muted);padding:0 12px 6px}
+.d-note.warn{color:var(--warn)}
+.d-note:empty{display:none}
+.d-banner{margin:0 12px 8px;padding:6px 10px;border-radius:6px;border:1px solid var(--warn);color:var(--warn);font-size:calc(12px*var(--z));display:none}
+.d-banner.on{display:block}
+#editor-wrap{flex:1;min-height:200px;padding:0 12px}
+.d-checklist{padding:8px 12px;border-top:1px solid var(--line);max-height:22vh;overflow:auto}
+.d-checklist h4{margin:0 0 4px;font-size:calc(12px*var(--z));color:var(--muted)}
+.ck-item{display:flex;gap:8px;align-items:center;padding:2px 0;font-size:calc(13px*var(--z))}
+.ck-item span{flex:1}
+.ck-item.checked span{text-decoration:line-through;color:var(--muted)}
+.ck-item button{font-size:calc(12px*var(--z));padding:2px 8px}
+/* R3-5: the status button, in a slim bar pinned to the bottom of the editor (hidden while a phone's keyboard is up) */
+#drawer{overflow:hidden auto;scroll-padding-bottom:64px}   /* R3-5: on the PC too, unfolded fields can be taller than the window: the footer must not stay under the pinned bar */
+.sts-bar{position:sticky;bottom:0;z-index:15;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel);min-width:0}
+html.kb-up .sts-bar{display:none}
+.sts-btn{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;min-height:max(40px,calc(38px*min(var(--z),1.4)));min-width:52px;padding:2px 14px;font-size:calc(15px*min(var(--z),1.4));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sts-ico{position:relative;display:inline-flex}
+.sts-box{width:calc(20px*min(var(--z),1.4));height:calc(20px*min(var(--z),1.4));border:2px solid var(--muted);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:calc(14px*min(var(--z),1.4));line-height:1}
+.sts-btn.sts-done .sts-box{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.sts-btn.sts-unk .sts-box{border-color:var(--warn)}
+.sts-dot{position:absolute;right:-5px;top:-5px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.sts-hint{flex:1;min-width:0;font-size:calc(12px*min(var(--z),1.25));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.d-foot .file{flex:1 1 100%;font-size:calc(12px*var(--z));color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){
+  .d-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .d-fields .wide{grid-column:span 2}
+  .d-head button,.d-foot button{min-height:calc(40px*var(--z))}
+}
+html.phone .d-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} html.phone .d-fields .wide{grid-column:span 2}
+html.phone .d-head button,html.phone .d-foot button{min-height:calc(40px*var(--z))}
+
+/* modal / sheet / popover / toast */
+#modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:40}
+#modal-bg.on{display:flex}
+#modal-bg.sheet{align-items:flex-end}
+#modal:focus{outline:none}
+#modal{background:var(--panel);border-radius:12px;width:min(560px,94vw);max-height:88vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#modal-bg.sheet #modal{width:100%;max-width:640px;border-radius:14px 14px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+#modal h3{margin:0 0 10px}
+#modal .opts label{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+#modal .btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
+#modal .btns button{min-height:calc(40px*var(--z))}
+#modal pre{background:var(--col);padding:8px;border-radius:6px;font-size:calc(12px*var(--z));white-space:pre-wrap;max-height:180px;overflow:auto}
+#modal select,#modal input[type=text]{width:100%}
+#modal fieldset{border:1px solid var(--line);border-radius:6px;margin:10px 0;padding:6px 10px}
+#modal legend{font-size:calc(12px*var(--z));color:var(--muted)}
+.pick{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.pick button.go{flex:1;text-align:left;border:0;background:none;min-height:calc(48px*var(--z));font-size:calc(17px*var(--z));padding:0 6px}
+.pick.on button.go{color:var(--accent);font-weight:600}
+.pick .cnt{color:var(--muted);font-size:calc(13px*var(--z));min-width:28px;text-align:right}
+.pick .ren{border:0;background:none;min-width:calc(44px*var(--z));min-height:calc(44px*var(--z));color:var(--muted)}
+#pop{position:fixed;display:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:30;padding:4px;min-width:200px}
+#pop.on{display:block}
+#pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;min-height:calc(44px*var(--z))}
+#pop button:hover{background:var(--accent-soft)}
+#pop .sep{border-top:1px solid var(--line);margin:4px 0}
+#pop .phdr{font-size:calc(11px*var(--z));color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:8px 12px 2px}
+#pop{max-height:80vh;overflow:auto}
+#undo{position:fixed;left:50%;bottom:calc(76px*var(--z));transform:translateX(-50%);display:none;align-items:center;gap:12px;background:#e6edf3;color:#0f1318;padding:6px 8px 6px 14px;border-radius:10px;font-size:calc(14px*var(--z));z-index:45;box-shadow:0 4px 18px rgba(0,0,0,.5);max-width:94vw}
+#undo.on{display:flex} #undo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undo button{background:var(--accent-strong);color:#fff;border:0;font-weight:600;min-height:calc(40px*var(--z));padding:0 14px}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#e6edf3;color:#0f1318;padding:8px 14px;border-radius:8px;font-size:calc(13px*var(--z));opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:92vw}
+#toast.on{opacity:.95;pointer-events:auto}
+#toast,#undo{touch-action:none;overscroll-behavior:contain}   /* R2-35: every touch on them is theirs (swipe sideways to dismiss); nothing under them moves */
+body:has(#undo.on) #toast{bottom:calc(136px*var(--z))}   /* a message shows above the Undo bar, never over it */
+.chip{white-space:nowrap;font-size:calc(11px*var(--z));padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--chip-ink)}
+/* R2-8 Phase 1 (class names unique to the app: none of these exist in Toast UI) */
+.od-badge{display:inline-block;background:var(--danger);color:#fff;border-radius:999px;font-size:calc(11px*var(--z));font-weight:700;line-height:1;padding:3px 6px;margin-left:6px;vertical-align:middle;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0}
+.od-badge[hidden]{display:none}
+.srch-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:2px 4px 2px 12px;background:var(--accent-soft);border-bottom:1px solid var(--line);color:var(--accent);font-size:calc(14px*var(--z))}
+.srch-bar[hidden]{display:none}
+.m-err{color:var(--danger);font-size:calc(13px*var(--z));margin:4px 0 0;min-height:1em}
+.ro-bar{background:rgba(255,107,107,.14);color:var(--danger)} .ro-bar button{color:var(--danger)} .ro-bar span{white-space:normal}
+.srch-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-bar button{border:0;background:none;color:var(--accent);min-height:calc(40px*var(--z));white-space:nowrap}
+.dl-subs{margin:4px 0 8px;padding-left:20px;font-size:calc(13px*var(--z))} .dl-subs li{margin:2px 0;overflow-wrap:anywhere}
+.dl-sdue,.dl-due{color:var(--warn)} .dl-more{color:var(--muted);list-style:none}
+.dm-warn p{margin:6px 0 2px;color:var(--warn);font-size:calc(13px*var(--z))} .dm-warn p.dm-kept{color:var(--muted)}
+#modal button.ck-armed{white-space:normal}          /* R2-8 Checked off D: the text changes; the colour stays the highlighted button's */
+.cf-diff{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0;font-size:calc(13px*var(--z));overflow-wrap:anywhere}
+.cf-diff p{margin:4px 0}
+#modal .cf-btns{position:sticky;bottom:-16px;background:var(--panel);margin-bottom:-16px;padding:8px 0 16px}   /* the choices stay on screen on a small phone */
+.cf-src{color:var(--muted)} .cf-gone{color:var(--danger)} .cf-same{color:var(--muted)}
+.cf-row{border-top:1px solid var(--line);padding:5px 0}
+.cf-row.cf-due{border-left:3px solid var(--warn);padding-left:7px;margin-left:-10px}
+.cf-k{font-weight:700} .cf-row.cf-due .cf-k{color:var(--warn)}
+.cf-v{display:flex;gap:6px;align-items:baseline} .cf-lbl{flex:0 0 auto;min-width:3.6em;color:var(--muted);font-size:calc(11px*var(--z))}
+#modal-bg.full #modal{width:100%;max-width:none;height:100%;max-height:none;border-radius:0;padding-top:calc(12px + env(safe-area-inset-top))}
+.rd-item{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.rd-item.rd-due{border-left:3px solid var(--warn);padding-left:8px}
+.rd-body{flex:1;min-width:0;overflow-wrap:anywhere} .rd-ttl{font-weight:600} .rd-kids{font-size:calc(12px*var(--z))} .rd-meta{color:var(--muted);font-size:calc(12px*var(--z))}
+.rd-item .rd-duev{color:var(--warn);font-size:calc(13px*var(--z))}
+.rd-item button{flex:0 0 auto;min-height:calc(40px*var(--z))}
+.rd-note{color:var(--muted);font-size:calc(12px*var(--z))}
+/* Toast UI editor: match the app palette */
+.toastui-editor-defaultUI{border-color:var(--line)!important}
+.toastui-editor-dark .toastui-editor-md-container,.toastui-editor-dark .toastui-editor-ww-container,
+.toastui-editor-dark .toastui-editor-popup,.toastui-editor-dark .toastui-editor-context-menu{background-color:var(--card)!important}
+.toastui-editor-dark .toastui-editor-defaultUI-toolbar{background-color:var(--col)!important;border-color:var(--line)!important}
+.toastui-editor-dark .toastui-editor-contents,.toastui-editor-dark .toastui-editor-contents p{color:var(--text)}
+.toastui-editor-dark .toastui-editor-contents a{color:var(--accent)}
+.toastui-editor-dark .toastui-editor-contents .task-list-item.checked::before{background-color:var(--accent-strong);border-color:var(--accent-strong)}
+.toastui-editor-contents,.toastui-editor-contents p,.toastui-editor-md-container .ProseMirror{font-size:calc(16px*var(--z))!important;line-height:1.55!important}   /* R3-10: as large as the list's titles */
+/* R3-10: the checkbox (and the bullet's dot) sit in the middle of their first line at every text size; the box grows with the text */
+#editor .toastui-editor-contents .task-list-item{padding-left:calc(1.125em + 7px)}
+#editor .toastui-editor-contents .task-list-item::before{width:1.125em;height:1.125em;top:.2125em;margin-top:0;background-size:100% 100%}
+#editor .toastui-editor-contents ul > li:not(.task-list-item)::before{margin-top:calc(.775em - 2.5px)}
+/* phone toolbar: the six buttons spread evenly across the width; no group dividers */
+html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-group{display:flex;flex:1;justify-content:space-evenly}
+html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-divider{display:none}
+html.phone .toastui-editor-defaultUI-toolbar{padding:0 4px}
+html.phone .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-group > button,html.phone .toastui-editor-toolbar-item-wrapper,html.phone .toastui-editor-toolbar-item-wrapper > button{margin:0!important}   /* equal spacing for all six */
+html.phone .toastui-editor-toolbar-item-wrapper{display:flex!important}
+.toastui-editor-md-tab-container{display:none!important}   /* Raw mode's Write/Preview tabs squeeze the toolbar; the Raw/Formatted button covers it */
+.toastui-editor-toolbar-icons.app-more{background-image:none!important;position:relative}
+.toastui-editor-toolbar-icons.app-expand{background-image:none!important;position:relative}
+.toastui-editor-toolbar-icons.app-expand::before{content:"⤢";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;color:var(--text)}
+#drawer.notes-big .toastui-editor-toolbar-icons.app-expand::before{content:"⤡";color:var(--accent)}
+.toastui-editor-toolbar-icons.app-more::before{content:"⋯";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;color:var(--text)}
+/* the ⋯ overflow pop-up: keep it inside the screen and wrap onto extra rows so every hidden option shows */
+.toastui-editor-dropdown-toolbar{left:0!important;right:auto!important;max-width:calc(100vw - 24px);flex-wrap:wrap;height:auto!important;row-gap:4px;padding:4px!important}
+/* the toolbar's overflow ("more") button has no visible icon in the dark theme — draw one */
+.toastui-editor-toolbar-icons.more{background-image:none!important;position:relative}
+.toastui-editor-toolbar-icons.more::before{content:"⋯";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;overflow:hidden;color:var(--text)}   /* fixed size: the button is 32 px regardless of text size */

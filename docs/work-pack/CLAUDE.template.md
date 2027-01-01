@@ -39,13 +39,13 @@ C:\HTA\
     - Keep the key order and any unknown keys.
     - Show changes first.
     - Never empty or edit `.trash\` unless he asks.
-4. **Code changes** (only when Geoff asks): log each one in the **Code changes** section of `HTA-feedback.md`, with:
+4. **Code changes** (only when Geoff asks): **edit the source files in `src\`, never `app\index.html`**, which is built from them. Then run `python tools\build.py` (plain Python, no packages) and reload the page. If this PC has no Python, tell Geoff: the change can still go home as a diff of `src\`, and the home Claude builds and tests it. Which file holds what: the code map in `docs/project/PROJECT-CLAUDE.md`. Log each change in the **Code changes** section of `HTA-feedback.md`, with:
     - the file
     - what changed and why
     - the exact before/after text (or a unified diff)
     - how you tested it
 
-   Don't bump `BUILD` yourself; if Geoff wants a marker, use a `w` suffix (e.g. `2026-11-12w1`). The home Claude assigns the real build number.
+   Send home only the changes to `src\`, not the built page. Don't bump `BUILD` yourself; if Geoff wants a marker, use a `w` suffix (e.g. `2026-11-12w1`). The home Claude assigns the real build number.
 
 ## Sending things home (plain-text email)
 When Geoff says "send it home", prepare **one block of text** for him to paste into the **body** of an email to his personal address:
@@ -77,7 +77,7 @@ Create the file if it's missing. Append to it; never rewrite earlier entries exc
 
 ## Code changes
 ### C-20261112-1 — <short title>
-- **Files:** app/index.html
+- **Files:** src/ui/list.js (and the rebuilt app/index.html)
 - **Why:** …
 - **Change:** <diff or before/after>
 - **Tested:** …

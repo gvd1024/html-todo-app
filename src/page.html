@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Network lock (Settings → "Network lock"): runs before anything else loads. When on, a Content Security
+   Policy blocks every network connection this page could make (fetch/XHR, images, frames, forms, workers);
+   the browser enforces it. Local files (scripts, styles, icons) still load. */
+(function(){ try {
+  if (JSON.parse(localStorage.getItem('todo.netLock') || 'false')){
+    document.write('<meta http-equiv="Content-Security-Policy" content="' +
+      "connect-src 'none'; img-src 'self' data: blob: file:; media-src 'none'; frame-src 'none'; child-src 'none'; " +
+      "worker-src 'none'; object-src 'none'; form-action 'none'; manifest-src 'self' file:; font-src 'self' data: file:" + '">');
+    window.__NETLOCK__ = true;
+  }
+} catch (e) {} })();
+/* R2-6: sign-in bridge. A popup or background sign-in comes back to this page in its own small window or hidden
+   frame, carrying Microsoft's answer in the address. MSAL 5 needs that window to hand the answer to the app window
+   (msal-redirect-bridge) and close — it must not start a second copy of the app. A normal redirect sign-in is left
+   to the app (MsalAuth.init). Everything after this script is swallowed (<plaintext>), so nothing else loads. */
+(function(){ try {
+  var h = location.hash.replace(/^#/, ''), q = location.search.replace(/^\?/, '');
+  var p = new URLSearchParams(/(^|&)state=/.test(h) ? h : q), st = p.get('state');
+  if (!st || !(p.has('code') || p.has('error'))) return;
+  var b = st.split('|')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+  var kind = (JSON.parse(atob(b)).meta || {}).interactionType;
+  if (kind !== 'popup' && kind !== 'silent') return;
+  window.__AUTH_BRIDGE__ = kind;
+  document.write('<title>Signing in…</title><script src="vendor/msal-redirect-bridge.min.js"><\/script>' +
+    '<script>msalRedirectBridge.broadcastResponseToMainFrame().catch(function(e){ document.body.textContent = "Sign-in window: " + (e && (e.errorCode || e.message)); });<\/script>' +
+    '<body style="background:#161b22;color:#c9d1d9;font:16px system-ui;padding:24px">Signing in… this window closes by itself.</body><plaintext style="display:none">');
+} catch (e) {} })();
+</script>
+<title>HTML-ToDo-App</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#161b22">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/toastui-editor.css">
+<link rel="stylesheet" href="vendor/toastui-editor-dark.css">
+<style>
+@include styles.css
+</style>
+</head>
+<body>
+<header>
+  <button id="list-name" class="list-name" title="Switch list"><span id="list-label">…</span><span class="caret">▾</span><span id="od-head" class="od-badge" hidden></span></button>
+  <span class="spacer"></span>
+  <span class="ver" id="ver" title="Build"></span>
+  <button id="stat" class="stat off" title="">○</button>
+  <button id="app-menu" class="icon" title="Menu">⋯</button>
+</header>
+<div id="ro-bar" class="srch-bar ro-bar" hidden><span id="ro-text"></span><button id="ro-reload" title="Reload to get the latest version">Reload</button></div>
+<div id="srch-bar" class="srch-bar" hidden><span id="srch-text"></span><button id="srch-clear" title="Clear the search">✕ Clear</button></div>
+<div id="lv-bar" class="lv-bar" hidden>
+  <button id="lv-filter" class="lv-btn" title="Filter by tags and folders (this device)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8-1.4V8.6z"/></svg><span id="lv-filter-lbl">Filter</span></button>
+  <button id="lv-details" class="lv-btn" aria-pressed="true" title="Show or hide each task's second line (tags and folder)">Details</button>
+  <span class="spacer"></span>
+  <span class="lv-sw" id="lv-sort" role="group" aria-label="Sort"><button data-v="manual" title="Your own order (drag to move)">Manual</button><button data-v="date" title="Sort by date: earliest first, no date last">Date</button><button data-v="tags" title="Sort by tags: numbers first, then words, untagged last">Tags</button></span>
+  <button id="lv-info" class="lv-info" aria-label="How sorting, filters and the shortcuts work" aria-expanded="false">i</button>
+</div>
+<div class="lv-tip" id="lv-tip" hidden></div>
+<div id="flt-bar" class="srch-bar" hidden><span id="flt-text"></span><button id="flt-clear" title="Clear the filter" aria-label="Clear the filter">✕</button></div>
+
+<main>
+  <div id="ptr"><span id="ptr-text">Pull to refresh</span></div>
+  <div id="scroller"><div id="rows"></div></div>
+  <button id="snap" hidden title="Back to the start of the titles">⇤</button>
+</main>
+<footer id="quick"><input id="qa" type="text" placeholder="Add a task…" enterkeyhint="done" autocomplete="off"><button id="qa-list" class="qa-chip" title="Folder for new tasks" hidden></button><button id="qa-date" class="qa-chip" title="Remind date for new tasks" hidden></button></footer>
+
+<aside id="drawer" aria-label="Task editor">
+  <div class="d-head">
+    <button id="d-close" class="ghost" title="Close (Esc)">✕</button>
+    <strong class="d-title" style="flex:1">Edit task</strong>
+    <span class="dirty" id="d-dirty">● unsaved</span>
+    <button id="d-mode" title="Switch between formatted and raw Markdown">Raw</button>
+    <button id="d-save" class="primary" disabled>Save</button>
+    <button id="d-saveclose" class="btn-green" title="Save and close the editor">Save &amp; close</button>
+  </div>
+  <div class="d-fields">
+    <label class="wide fld-keep">Title<input type="text" id="f-title"></label>
+    <button type="button" id="d-sum" class="wide fld-keep fld-sum" aria-expanded="true"></button>
+    <label>Prefix<select id="f-prefix">
+      <option value="checkbox">☐ checkbox</option><option value="bullet">• bullet</option><option value="none">none</option></select></label>
+    <label>Folder<select id="f-list"></select></label>
+    <label>Due<span class="due-wrap"><input type="date" id="f-due"><button type="button" id="f-due-clear" title="Clear the due date" aria-label="Clear the due date" hidden>✕</button></span></label>
+    <div class="wide rmd-box" id="f-rmd"><span>Remind</span>
+      <div id="rmd-list"></div>
+      <div class="rmd-row" id="rmd-picks"></div>
+      <label class="rmd-tl" id="rmd-tl">Reminder text (spoken on the phone)<input type="text" id="f-rmd-text" placeholder="the title" autocomplete="off"></label>
+      <div class="rmd-warn" id="rmd-warn"></div>
+      <div class="rmd-note" id="rmd-note">Phone: rings via HTA Alarms. Set elsewhere, it reaches the phone by the next quarter hour. Needs the phone on and HTA Alarms not force-stopped.</div>
+      <div class="rmd-row" id="rmd-send-row" hidden><button type="button" class="rmd-pick" id="rmd-send">📲 Send to HTA Alarms now</button></div>
+    </div>
+    <label class="wide">Repeat<span style="display:flex;gap:6px"><select id="f-rep" style="flex:0 0 auto">
+      <option value="">Doesn't repeat</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option>
+      <option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option>
+      <option value="yearly">Yearly</option><option value="custom">Custom…</option></select>
+      <input type="text" id="f-rep-custom" placeholder="e.g. every 3 days · weekly on mon, thu · monthly on last day" style="flex:1;min-width:0;display:none"></span></label>
+    <label class="rep-opt">Mode<select id="f-rep-mode"><option value="recycle">Recycle (same file)</option><option value="copy">Copy (keep a record)</option></select></label>
+    <label class="rep-opt" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.&#10;&#10;Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.&#10;&#10;From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">Next date<select id="f-rep-next"><option value="skip" title="Skip missed (default): stays on the original rhythm but skips dates already missed — the next date is the first one on the schedule after today. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 14.">Skip missed</option><option value="catchup" title="Catch up: the next date on the schedule after the old due date, even if it's still in the past, so every missed one comes up in turn. E.g. every 3 days, due Nov 2, checked off Nov 12 → Nov 5.">Catch up</option><option value="afterdone" title="From completion: counted from the day you check it off. E.g. every 3 days, checked off Nov 12 → Nov 15. Good for 'every N days since I last did it'.">From completion</option></select></label>   <!-- R2-16: tooltips -->
+    <div class="wide d-note" id="f-rep-need" hidden>Repeat needs a due date.</div>
+    <div class="wide d-note rep-opt" id="f-rep-hint"></div>
+    <label class="wide">Tags<input type="text" id="f-coll" placeholder="e.g. 1, errands" autocomplete="off"><span class="tag-sug-row" id="f-tag-sug"></span></label>
+  </div>
+  <div class="d-note" id="d-parent"></div>
+  <div class="d-note warn" id="d-unknown"></div>
+  <div class="d-banner" id="d-auth">Your sign-in expired — your edit is still here. <button id="d-signin">Sign in</button> then save.</div>
+  <div class="d-banner" id="d-banner">This file changed elsewhere while you were editing (Claude or another device?). <button id="d-loaddisk">Load that version</button> — or keep editing; Save will ask before overwriting.</div>
+  <div id="editor-wrap"><div id="editor"></div></div>
+  <div class="d-checklist" id="d-checklist"></div>
+  <div class="d-foot">
+    <span class="file" id="d-file"></span>
+    <button id="d-sub">+ Subtask</button>
+    <button id="d-demote">Demote into…</button>
+    <button id="d-delete" class="danger">Delete</button>
+    <button id="d-more" title="More" aria-label="More">⋯</button>
+  </div>
+  <div class="sts-bar" id="d-stsbar"><input type="hidden" id="f-status"><button type="button" id="d-status" class="sts-btn"></button><span class="sts-hint" id="d-stshint"></span></div>
+</aside>
+
+<div id="modal-bg"><div id="modal" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="rpk-bg"><div id="rpk" role="dialog" aria-modal="true" aria-label="Pick a date and time" tabindex="-1"></div></div>
+<div id="pop"></div>
+<div id="toast"></div>
+<div id="drag-hint"></div>
+<div id="lv-bubble" hidden></div>
+<div id="undo" role="status"><span id="undo-msg"></span><button id="undo-btn">Undo</button></div>
+
+<script src="vendor/js-yaml.min.js"></script>
+<script src="vendor/toastui-editor-all.min.js"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script>
+@include core/setup.js
+@include store/contract.js
+@include store/mem.js
+@include store/folder.js
+@include store/onedrive.js
+@include store/cache.js
+@include store/scope.js
+@include store/auth-microsoft.js
+@include tasks/parse.js
+@include tasks/remind.js
+@include tasks/line-edit.js
+@include tasks/tags.js
+@include tasks/helpers.js
+@include ui/status-icon.js
+@include sync/load-save.js
+@include tasks/trash.js
+@include sync/conflict.js
+@include sync/poll.js
+@include ui/list.js
+@include ui/list-popups.js
+@include ui/list-gestures.js
+@include ui/drag.js
+@include ui/list-actions.js
+@include tasks/repeat.js
+@include tasks/done.js
+@include ui/undo-bar.js
+@include ui/row-menu.js
+@include ui/folders.js
+@include ui/quick-add.js
+@include ui/editor.js
+@include ui/date-picker.js
+@include ui/editor-reminders.js
+@include ui/links.js
+@include ui/reminder-popup.js
+@include ui/editor-fields.js
+@include ui/status-button.js
+@include ui/editor-save.js
+@include ui/rename-file.js
+@include ui/editor-tags.js
+@include ui/drafts.js
+@include ui/promote-demote.js
+@include ui/modal.js
+@include ui/app-menu.js
+@include ui/recently-deleted.js
+@include ui/settings.js
+@include boot/start.js
+@include boot/sample-data.js
+@include boot/boot.js
+</script>
+</body>
+</html>
