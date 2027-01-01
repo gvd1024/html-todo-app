@@ -62,12 +62,12 @@ with **full create/read/update/delete from Geoff's Android phone** on the exact 
     - Separate pieces behind a small shared interface, used or wrapped by other code (as `CachedStore` wraps any store). Shared parts go into helpers that several pieces call, not into a base class.
     - Rules stay plain functions: a task goes in, a changed task comes out.
     - Fine as they are: the error types, which extend `Error`. If inheritance is clearly better somewhere, tell Geoff why.
-17. **Keep the source modular and easy for a person to read** (Geoff, 2027-01-01: "make sure all changes made from now on, will fit in with this modular / easy for human to read code file structure"). The layout is R4-9 in the round 4 spec; until it's built, use today's folders in the same spirit:
+17. **Keep the source modular and easy for a person to read** (Geoff, 2027-01-01: "make sure all changes made from now on, will fit in with this modular / easy for human to read code file structure"). The layout is described in `src/README.md` (R4-9):
     - One topic per file, in the folder where a person would look for it, with a plain file name. New code goes into the file for its topic, or a new file, not wherever it's handy.
     - **Code for one storage service stays in that service's own files** (sign-in, settings, wording). Don't add new mentions of OneDrive or Microsoft, or new `store.kind` checks, to shared files. Ask the store instead (`caps`, its texts).
     - HTA must be able to run without the OneDrive files: "HTA No Cloud Service" (R4-10) is planned for a later round.
     - Plain names, short functions, and a comment where the reason isn't obvious.
-    - Update the code map when a file is added, moved or changes its job.
+    - Update `src/README.md` (and the code map, if a folder changes) when a file is added, moved or changes its job.
 
 ## Feedback review (Geoff's standing pattern, 2026-10-21) — do this at the start of every session
 Geoff writes app feedback as tasks in the **Feedback** folder of his real task folder (OneDrive `HTA-Data`; before the R2-5 migration, the tasks with `list: Feedback`).
@@ -133,14 +133,12 @@ Free-form Markdown body; checklists are - [ ] / - [x].
 ## Code map
 - **`src/` — the app's source files (R4-1, build 2027-01-01a). Edit these, never `app/index.html`.** `python tools/build.py` joins them into `app/index.html`, which is committed too (Pages, the tests and the work pack use it). After every change: build, test, commit both. `--check` (also test group `build`) fails when they differ. If the page was edited by hand, the build stops instead of dropping those edits (`--force` overrides).
   - **Plain joining:** `src/page.html` lists the files in running order (`@include …`). Everything is one script with one scope, so names must be unique across files, and code that runs while the page loads can only use files above it. A new file needs its `@include` line.
-  - `styles.css` · `core/setup.js`: constants (`BUILD`, `DATA_FORMAT`), phone or PC, `S` (the app's state), error types
-  - `store/`: `contract.js` (the shared store interface and path rules), `mem.js`, `folder.js`, `onedrive.js`, `cache.js` (the device copy), `scope.js` (which copy belongs to which store), `auth-microsoft.js`
-  - `tasks/`: `parse.js`, `remind.js` (reminder rules), `line-edit.js` (edits that change only their own lines), `tags.js`, `helpers.js`, `trash.js`, `repeat.js`, `done.js`
-  - `sync/`: `load-save.js`, `conflict.js`, `poll.js`
-  - `ui/`, the list: `list.js`, `list-popups.js`, `list-gestures.js`, `drag.js`, `list-actions.js`, `row-menu.js`, `undo-bar.js`, `folders.js`, `quick-add.js`, `status-icon.js`
-  - `ui/`, the editor: `editor.js`, `editor-fields.js`, `editor-tags.js` (and the click outside), `editor-reminders.js`, `editor-save.js` (open, fill, save, close), `status-button.js`, `date-picker.js`, `drafts.js`, `rename-file.js`, `promote-demote.js`
-  - `ui/`, the rest: `modal.js`, `app-menu.js`, `settings.js`, `recently-deleted.js`, `reminder-popup.js`, `links.js` (to HTA Alarms, and links that open a task)
-  - `boot/`: `start.js` (choosing and opening a store, sign-in), `sample-data.js`, `boot.js`
+  - **Folders (R4-9); what each file does: `src/README.md`. Keep that list current** (test group `build` fails when a file or folder is missing from it):
+  - `startup/`: `setup.js` (constants `BUILD`, `DATA_FORMAT`; phone or PC; `S`, the app's state; error types), `start.js` (choosing and opening a store, sign-in), `links.js`, `boot.js`
+  - `tasks/`: the rules; the ones for reading files, reminders, line edits and tags are pure functions
+  - `saving/`: `load-save.js`, `poll.js`, `conflict.js`
+  - `storage/`: `shared/` (`contract.js` = the store interface and path rules, `cache.js` = the device copy, `scope.js`), `pc-folder/`, `onedrive/` (sign-in included), `demo/`
+  - `screens/`: `list/`, `editor/`, `dialogs/`
 - `app/index.html` — the whole app in one page (vanilla JS), **built from `src/`**, **v0.2.0-dev** (MVP done; round 2 in progress, see `docs/specs/round-2-spec.md`). Served at `/app/`; `app/todo.html` just redirects there. Main parts:
   - **Storage (storage-spec S-2):** one interface — `list / read / write(path, text, expectedVersion) / create / remove / changes()` keyed by relative path with an opaque version; R2-5 adds `move(from, to, expectedVersion)`, `folders()`, `createFolder / renameFolder / removeFolder` (empty only). Internally a task's `t.list` is its folder path (`''` = root, shown "/ (root)" via `fname`); `saveTask` moves the file when it changed (`moveFile`). `GraphStore` tracks folders by item id (`dirs`, saved with the device copy's bookmark) because the change feed has no paths, and re-paths a renamed folder's files itself (Graph doesn't resend them). Connectors: `MemStore` (demo), `FsStore` (local folder, File System Access API; deletes keep a copy in the folder's hidden `.trash`), `GraphStore` (OneDrive via Microsoft Graph: `If-Match` writes → 412, `conflictBehavior=fail` creates → 409, deletes to the recycle bin, folder delta for changes, listing fallback for work OneDrive).
   - **Device copy (R2-7 A):** `CachedStore` wraps any source that has `snapshot()` (and optionally `changesSince(bookmark)`), keeping every file plus the change bookmark in IndexedDB (`hta-device-copy`). A launch draws from the copy, then downloads only the files that changed. Writes always go to the source first; a cached file is used only when its version matches the source's. New data sources (an index file, a backend) plug in as sources. Settings → Diagnostics → **Clear device copy**; `todo.deviceCopy=false` turns it off. Scopes: OneDrive = account + folder; a local folder = its own id (IndexedDB `task-board` → `copyIds`, matched with `isSameEntry`), since many folders are named `data`. **Sign out** deletes that account's copy. A full load never leaves the open editor holding a newer version than the text it shows (`keepOpenEdit`). Stress harness: `tests/stress.py`.

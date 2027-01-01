@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a).** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -32,7 +32,7 @@ For every step in this round:
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
-| R4-9 | Clearer source folders (**first part of R4-2**) | Open | no | Go-ahead, together with R4-2 |
+| R4-9 | Clearer source folders (**before R4-8**) | **Built** (branch `r4-9-folders`) | no | A yes to merge; nothing to test, the page is identical |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
 | R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
@@ -41,7 +41,7 @@ For every step in this round:
 | R4-6 | Finish the sync engine | Open | yes | A yes to the design and test plan, before any code |
 | R4-7 | Dropbox | **Parked: last** | later | Don't start |
 
-**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The rest is **(suggested)**: R4-9 with R4-2, then R4-3 to R4-6. R4-10 and R4-11 wait for a later round (Geoff, 2027-01-01).
+**Order:** restructuring first, R4-9 before R4-8, R4-8 before R4-2, and Dropbox last are Geoff's decisions. The rest is **(suggested)**: R4-3 to R4-6 in that order. R4-10 and R4-11 wait for a later round (Geoff, 2027-01-01).
 
 ---
 
@@ -200,15 +200,17 @@ For example Geoff's own folder plus a shared family folder.
 | `screens/dialogs/` | Everything that opens on top | `modal`, `app-menu`, `settings`, `recently-deleted`, `reminder-popup` |
 
 ### Implementation notes (suggested)
-- **Built as the first part of R4-2,** in its own commit: move the files first, then change code. Two kinds of change in one commit would be hard to check.
+- **Its own step, before R4-8** (Geoff, 2027-01-01), so that everything after it goes straight into its final place. Only files move; no code changes.
 - The running order stays in `page.html`, so moving a file doesn't change when it runs.
-- Each file starts with one or two plain sentences: what it does and who uses it. That changes the page, so it's a separate commit after the move.
+- Each file should start with one or two plain sentences: what it does and who uses it. That changes the page, so it isn't part of this step. Do it when a later step works on a file; `src/README.md` covers all of them until then.
 - **Library files:** the two Microsoft files move to `app/vendor/onedrive/`. That belongs to R4-2, because the page then loads them from a new address. Check that a page still cached on a device keeps working.
 - Update the code map in `CLAUDE.md` and the example in `docs/work-pack/CLAUDE.template.md`.
 
 ### Acceptance
 - After the move alone, the built page is byte for byte the same, apart from `BUILD` and the check number.
-- `src/README.md` names every folder, and the `build` test fails when a folder is missing from it.
+- `src/README.md` names every folder and file, and the `build` test fails when one is missing from it.
+
+**Built (2027-01-01, branch `r4-9-folders`).** 40 of the 48 script files moved; the 8 in `tasks/` stayed; the layout is the one above. The built page is byte for byte the live one, so `BUILD` stays 2027-01-01a and devices get nothing new. `app/vendor/` is unchanged (R4-2).
 
 **R2-23 impact:** none.
 
@@ -441,6 +443,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-9 | Approved for build: the suggested layout, before R4-8 | |
 | 2027-01-01 | R4-10 | Put off to a later round; R4-11 waits with it | R4-11 waiting too is Claude's reading |
 | 2027-01-01 | All | Every change from now on fits the modular, easy-to-read source layout | CLAUDE.md rule 17 |
 | 2027-01-01 | R4-10 | The version without cloud code is called "HTA No Cloud Service" (Q5) | |
@@ -460,6 +463,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v10: R4-9 approved, moved before R4-8 and built on a branch.
 - 2027-01-01 — v9: R4-10 and R4-11 put off to a later round; every change has to fit the source layout (rule 17).
 - 2027-01-01 — v8: R4-10 is named "HTA No Cloud Service".
 - 2027-01-01 — v7: R4-9 (source folders), R4-10 (PC only version) and R4-11 (summary for IT) added; R4-2 now puts everything OneDrive in one folder.
