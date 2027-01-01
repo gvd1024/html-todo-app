@@ -990,7 +990,7 @@ def test_indent_saveclose(browser):
     page.add_init_script(ls_init(**{"todo.source": "demo", "todo.list": "Home", "todo.textSize": 175}))
     page.goto(APP)
     page.wait_for_selector(".row")
-    page.locator(".row .ttl").first.click()
+    page.locator(".row .ttl").first.click(position={"x": 12, "y": 12})   # not its middle: a date with a year ("12/31/26", in early January) can reach it at 175 %
     page.wait_for_selector("#drawer.open")
     page.wait_for_timeout(300)
     page.fill("#f-title", "edited")
