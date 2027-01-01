@@ -8,7 +8,7 @@
 5. Optional background: `private/` (only on Geoff's home PC; local and git-ignored).
 
 ## Current state
-**Next (2027-01-01): round 4, modules first, then SQL queries in the list view.** Brief: `docs/briefs/r4-build.md`; spec: `docs/specs/round-4-spec.md` (R4-1 to R4-7). **Nothing is approved for build yet.** Geoff picks each step; each one is built on its own branch, tested by him and released on its own.
+**Next (2027-01-01): round 4, modules first, then SQL queries in the list view.** Brief: `docs/briefs/r4-build.md`; spec: `docs/specs/round-4-spec.md` (R4-1 to R4-8; R4-8 comes right after R4-1). **Nothing is approved for build yet.** Geoff picks each step; each one is built on its own branch, tested by him and released on its own.
 
 **Latest (2026-12-27): round 3 released.** `main` = **build 2026-12-26c**, data format 6, live on Pages: all 11 items of `docs/specs/round-3-spec.md` plus HTA Alarms' Samsung line. Geoff's `HTA-Data` folder is on format 6, and its `README.md` matches `docs/task-folder-README.md`. Results and downloads: `docs/briefs/r3-report.md`.
 - **Test new builds on the OneDrive folder `HTA-Test`, never on `HTA-Data`.**

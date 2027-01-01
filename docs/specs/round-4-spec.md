@@ -29,6 +29,7 @@ For every step in this round:
 | # | Item | Status | Visible to Geoff? | Needed from Geoff before it starts |
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | Open | no | Go-ahead, and a yes to the joining build step (Q1) |
+| R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
 | R4-4 | Query files and the query dropdown | Open | yes | His decision after R4-3, and the list of starter queries (Q3) |
@@ -36,7 +37,7 @@ For every step in this round:
 | R4-6 | Finish the sync engine | Open | yes | A yes to the design and test plan, before any code |
 | R4-7 | Dropbox | **Parked: last** | later | Don't start |
 
-**Order:** restructuring first and Dropbox last are Geoff's decisions. The order of R4-3 to R4-6 is **(suggested)**.
+**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The order of R4-3 to R4-6 is **(suggested)**.
 
 ---
 
@@ -72,6 +73,53 @@ For every step in this round:
 - Rebuilding on Windows and on GitHub gives the same bytes.
 
 **R2-23 impact:** none on the data. Separate files for the pure contract functions make them easier to share later.
+
+---
+
+## R4-8 — Done without the "Changed elsewhere" box
+**Comes right after R4-1** (Geoff, 2027-01-01). The number only follows the brief's steps, R4-1 to R4-7.
+
+**Asked (Geoff, "Saving and Sharing", section 1):** no "Changed elsewhere" box after an ordinary Dismiss or Snooze.
+
+**What happened:** HTA on the PC loaded a daily task and its subtask at 10:41. At 10:48 he dismissed the subtask's reminder in HTA Alarms. At 10:50 he pressed Done on the daily task in HTA, and the box came up for the subtask. He didn't know what to pick.
+
+**Problem:** the box protects against overwriting, but here nothing really clashes, and every answer is wrong:
+- The main task is saved first (`saveMany`), so it has already moved to its next date when the box appears for the subtask.
+- **Use their version** and **Keep both** leave the task half done, with no Undo. Keep both also adds a copy of the subtask.
+- **Overwrite with mine** finishes Done but drops the other change. Harmless for a Dismiss, not for edited notes.
+
+Checking for changes more often doesn't fix it: HTA doesn't check while its window is hidden, and OneDrive needs time to sync.
+
+### Options
+- **A. On a refused save, read the newest version, apply only this action's change to it, and save once more (chosen).**
+    - *Pros:* no extra request in the normal case; `remindEdit` already works this way.
+    - *Cons:* each action has to be written as a change to a task instead of a whole new version of it.
+- **B. Read every file again before each Done.** *Pros:* simple. *Cons:* slower every time, and a change can still land in between.
+- **C. Merge every save field by field, the editor included.** *Pros:* covers everything. *Cons:* much larger, and notes edited in two places still need a person. Part of R4-6.
+
+### Scope
+- **Included:** Done and its Undo everywhere in HTA (`setDone`, `recycleTask`, `copyTask`), and date and tag changes from the list (`saveField`).
+- **Left for R4-6:** dragging, moving between folders, the editor, and saving offline.
+
+### Rules
+- **Done changes only what Done changes:** status, completed date, due date, reminders and check marks. Notes, title, tags and a new reminder time from elsewhere are kept.
+- **Never done twice.** If the main task's status or due date isn't what Done started from, HTA stops, shows the new version and says so. The person taps Done again if it's still needed.
+- **Never half done.** If a file still can't be saved after the second try, the files already written go back, and HTA says that nothing was marked done.
+- **Undo** returns to the newest version from just before Done, not to the older copy HTA had in memory.
+- **A subtask deleted elsewhere** is skipped **(suggested)**. If the main task was deleted, HTA stops and says so.
+- **New open subtasks or unchecked lines on a one-time task** that showed none before: HTA stops and asks the usual "Check all / Check only this" **(suggested)**.
+- **Dates and tags from the list:** the new value is applied to the newest version, in one write. If that same field was also changed elsewhere, the last tap wins, and Undo brings the other value back **(suggested)**.
+- **The box stays** where a person really has to choose, such as the same notes edited in two places.
+
+### Acceptance
+- A Dismiss, a Snooze or a notes edit made elsewhere, then Done in HTA before it refreshes: no box, and both changes are in the file.
+- Tested for one-time, repeating, "keep copies" and with subtasks, each with Undo, on all three stores.
+- Done on the same repeating task on two devices moves it forward once.
+- A save that fails halfway leaves every file as it was before Done.
+- A date or tag change from the list after an edit elsewhere: no box, and the edit is kept.
+- Every write still uses `If-Match`.
+
+**R2-23 impact:** none on the data. "Read, apply the change, write with `If-Match`" is also the pattern the connector's own tools need.
 
 ---
 
@@ -202,13 +250,13 @@ From "List view", sections 4 and 5:
 ---
 
 ## R4-6 — Finish the sync engine
-**Asked (Geoff):** "And what if I am offline, any way to temporarily save changes til back online?" Also: no "Changed elsewhere" box after an ordinary Dismiss or Snooze, and whatever is on the screen is updated first.
+**Asked (Geoff):** "And what if I am offline, any way to temporarily save changes til back online?" Also: whatever is on the screen is updated first. (The "Changed elsewhere" box after Done moved to R4-8.)
 
-**Problem:** offline, HTA shows its saved copy but refuses changes. Done on a task whose file changed a moment ago opens a conflict box he can't judge.
+**Problem:** offline, HTA shows its saved copy but refuses changes.
 
 ### Implementation notes (suggested)
 - **Saving offline** is handled once, for every store. Query files get the same treatment as tasks.
-- **Done** reads the newest file, applies only what Done changes, and saves with no box. A repeating task never rolls forward twice. Undo returns to the newest version from before Done. The box stays where a person really has to choose.
+- **Builds on R4-8:** changes waiting to be sent are applied to the newest version in the same way. Dragging, moving between folders and the editor get that treatment here.
 - **What's on the screen first:** changed files for visible tasks download before the rest.
 - Leave room for a shared family folder (see Q2).
 
@@ -251,6 +299,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-8 | Added right after R4-1: Done, and date and tag changes from the list, read the newest version and save again instead of showing the box | Taken out of R4-6 |
 | 2027-01-01 | Fixed reminders on repeating tasks | Put off to a round after round 4 | The proposal is under "Not in this round" |
 | 2027-01-01 | Order | Restructuring the modules comes before any other major work; Dropbox is last | The order of R4-3 to R4-6 is Claude's suggestion |
 | 2027-01-01 | R4-4, R4-5 | SQL queries completely replace the filter and sort popups; the folder dropdown becomes a query dropdown | Replaces the filter popup and the sort popup decided on 2026-12-30 |
@@ -262,5 +311,6 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v3: R4-8 added, to be built right after R4-1.
 - 2027-01-01 — v2: the warning about fixed reminders on repeating tasks put off to a later round.
 - 2027-01-01 — v1: written from the brief `docs/briefs/r4-build.md` and the two feedback tasks. Nothing approved for build.
