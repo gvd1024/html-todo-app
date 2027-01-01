@@ -32,7 +32,7 @@ For every step in this round:
 | R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**first part of R4-2**) | Open | no | Go-ahead, together with R4-2 |
-| R4-10 | A "PC only" version, without cloud code | Open | yes, a second download | Go-ahead, its name (Q5) and HTA's license (Q6) |
+| R4-10 | **HTA No Cloud Service**: a version without cloud code | Open | yes, a second download | Go-ahead, and HTA's license (Q6) |
 | R4-11 | One-page summary for IT | Open | yes, a document | Go-ahead, after R4-10 |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
 | R4-4 | Query files and the query dropdown | Open | yes | His decision after R4-3, and the list of starter queries (Q3) |
@@ -213,7 +213,9 @@ For example Geoff's own folder plus a shared family folder.
 
 ---
 
-## R4-10 — A "PC only" version, without cloud code
+## R4-10 — HTA No Cloud Service: a version without cloud code
+**Name:** "HTA No Cloud Service" (Geoff, 2027-01-01). It shows at the top of the app, on the browser tab, in the download's file name and in the IT summary.
+
 **Asked (Geoff, 2027-01-01):** for work, "lets assume I don't use any cloud file storage and rely exclusively on the files saved on the local pc C drive". It should be easy to get approved.
 
 **Problem:** HTA already works fully from a folder on the C drive. But the page also contains OneDrive code and a Microsoft sign-in, so a reviewer has to take our word that they aren't used.
@@ -232,7 +234,7 @@ For example Geoff's own folder plus a shared family folder.
     - *Cons:* two apps to maintain, which goes against one code path (rule 13).
 
 ### Implementation notes (suggested)
-- **The build script picks the storage types for each version.** No shared file asks "am I the PC only version?". That is why R4-2 comes first: today 18 shared files mention OneDrive or the sign-in.
+- **The build script picks the storage types for each version.** No shared file asks "am I the No Cloud Service version?". That is why R4-2 comes first: today 18 shared files mention OneDrive or the sign-in.
 - **Network lock always on:** written into the page, with no switch in Settings. The browser then blocks every connection.
 - **Settings** offer only a PC folder and the demo data. A first start opens with "Open a local folder…".
 - **Google Analytics:** the notes editor library contains its address. HTA turns it off and the lock blocks it, but a scan could flag it. Build the library from its published source with that part removed, using a script in the repository so anyone can repeat it. This also settles F3 in `SECURITY-REVIEW.md`.
@@ -261,7 +263,7 @@ For example Geoff's own folder plus a shared family folder.
 ### Options
 - **A. One page in Markdown, in the download and on GitHub (suggested).** *Pros:* one source, easy to keep up to date. *Cons:* plain looks.
 - **B. A PDF or Word file.** *Pros:* looks familiar. *Cons:* goes out of date; can be made from A when he needs it.
-- **C. Send `SECURITY-REVIEW.md` as it is.** *Pros:* no work. *Cons:* long, and mostly about OneDrive, which the PC only version doesn't have.
+- **C. Send `SECURITY-REVIEW.md` as it is.** *Pros:* no work. *Cons:* long, and mostly about OneDrive, which HTA No Cloud Service doesn't have.
 
 ### Contents (suggested)
 1. **What it is:** a personal task list. One web page opened from the C drive. No installation, no administrator rights, no server.
@@ -426,7 +428,6 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | # | Item | Question | When |
 |---|---|---|---|
 | Q2 | R4-2 | Can one device use two storage places at once? Suggested: B, the contract allows it but the app still opens one | Before R4-2 |
-| Q5 | R4-10 | What is the PC only version called? Suggested: "HTA PC only" | Before R4-10 |
 | Q6 | R4-10 | Which license does HTA get? It has none today, so by default nobody else has permission to use or copy it. Suggested: MIT, like the libraries. It also lets anyone reuse the code, which matters if he wants to sell HTA later | Before R4-10 |
 | Q3 | R4-4 | Which starter queries? | Before R4-4 |
 | Q4 | R4-4 | Move the line that collapses Upcoming to right above Today, as part of Planner? | Before R4-4 |
@@ -435,6 +436,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-10 | The version without cloud code is called "HTA No Cloud Service" (Q5) | |
 | 2027-01-01 | R4-9, R4-10, R4-11 | Added to this round: clearer source folders with one for OneDrive, a PC only version, a summary for IT | Not approved for build; the details are Claude's suggestions |
 | 2027-01-01 | R4-1 | Approved for build: option A, plain joining with a script (Q1); released the same day after his PC test | |
 | 2027-01-01 | All | Code is reused through composition, not inheritance, unless there's a reason to deviate | CLAUDE.md rule 16; matters most for R4-2 |
@@ -451,6 +453,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v8: R4-10 is named "HTA No Cloud Service".
 - 2027-01-01 — v7: R4-9 (source folders), R4-10 (PC only version) and R4-11 (summary for IT) added; R4-2 now puts everything OneDrive in one folder.
 - 2027-01-01 — v6: R4-1 released.
 - 2027-01-01 — v5: R4-1 approved and built on a branch; composition over inheritance decided.
