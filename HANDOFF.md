@@ -1,4 +1,4 @@
-# HANDOFF — current state (updated 2026-12-26)
+# HANDOFF — current state (updated 2027-01-01)
 
 ## Read in this order
 1. `CLAUDE.md`: rules (incl. 13 one code path, 14 home↔work, 15 agent-access compatible), file contract (**data format 6: folders + reminders**), code map, testing.
@@ -8,20 +8,15 @@
 5. Optional background: `private/` (only on Geoff's home PC; local and git-ignored).
 
 ## Current state
-**Latest (2026-12-26): round 3 is built on the branch `claude/affectionate-meitner-9hays4`, not merged, not released.** Build **2026-12-26c**, data format 6. All 11 items of `docs/specs/round-3-spec.md` plus the Samsung line; each section has a **Built** note with Claude's choices. `main` is unchanged (2026-12-22c, format 5).
-- **Waiting for Geoff's tests.** Build b couldn't save Done, Dismiss or Snooze on a phone (found by Geoff); fixed in build c. Results, downloads, what couldn't be checked and the test steps: `docs/briefs/r3-report.md`.
-- **Test the new HTA on a copy folder, never on `HTA-Data`:** it raises a folder to format 6, and the live HTA then opens it read-only. The new HTA Alarms never raises a folder, so it can go on the phone first.
-- **Release order, only after Geoff's go-ahead:**
-    1. The step 13 test on the live build (before the new APK).
-    2. The new APK on the phone.
-    3. Merge to `main`; reload HTA on every device.
-    4. Convert the one repeating reminder to a relative one (show the change first). Until then its next Done removes it: under R3-2 fixed reminders go at Done.
-    5. Recopy `docs/task-folder-README.md` into the real folder as `README.md`, when Geoff OKs it.
-- **Work PC:** needs a new pack before any format 6 folder; whether the unsigned Windows app may run there is IT's decision.
+**Next (2027-01-01): round 4, modules first, then SQL queries in the list view.** Brief: `docs/briefs/r4-build.md`; spec: `docs/specs/round-4-spec.md` (R4-1 to R4-7). **Nothing is approved for build yet.** Geoff picks each step; each one is built on its own branch, tested by him and released on its own.
+
+**Latest (2026-12-27): round 3 released.** `main` = **build 2026-12-26c**, data format 6, live on Pages: all 11 items of `docs/specs/round-3-spec.md` plus HTA Alarms' Samsung line. Geoff's `HTA-Data` folder is on format 6, and its `README.md` matches `docs/task-folder-README.md`. Results and downloads: `docs/briefs/r3-report.md`.
+- **Test new builds on the OneDrive folder `HTA-Test`, never on `HTA-Data`.**
+- **Work PC:** the newest published pack is still build 2026-11-11a (format 4). It needs a new pack before it opens any format 5 or 6 folder; whether the unsigned Windows app may run there is IT's decision.
 
 **Before (2026-12-22): list view R2-26 to R2-32 and R2-35 to R2-38 released** (merged to `main`, build **2026-12-22c**, data format unchanged, 5): tags with a Manual · Date · Tags sort, filter popup, second line + Details, dates on every row with a date popup, hold-and-slide (phone) and drag (PC), day backgrounds, tag editor, number slide, folder picker, click outside the editor closes it, Rename file to match title, swipe away the Undo bar, drag that moves the task through the list (drag right = subtask), Today-section drag order in `_todo.json` `today`. Geoff tested 2026-12-22a/b on the PC; the phone is tested in daily use. Details in `docs/briefs/r2-26-report.md` and the spec. 1021 checks pass (groups `r226`, `r235`). Still to do: recopy the guidance master into the real task folder (it gained the tags line) when Geoff OKs it.
 
-**Latest (2026-12-21): R2-22 reminders released.** `main` = **build 2026-12-21b** (data format 5): reminders in the task files, HTA's 12-hour picker, the in-app popup with ✕, and **HTA Alarms** (`android/`, APK from GitHub Actions, installed on Geoff's phone). Geoff's tests passed except step 13 (a repeating task, to do on real data). The real folder goes to format 5 with Geoff's first real reminder. **Work PC:** still on an older pack; it needs a new pack (`make_work_pack.py --release`) before it opens any format-5 folder (its own work folder stays at 4 until a reminder is added there). Open: R2-24 (decided, not approved), R2-17/18/19/20/21/9, the Feedback items, HTA Alarms' Samsung line text (built in round 3).
+**Before (2026-12-21): R2-22 reminders released.** `main` = **build 2026-12-21b** (data format 5): reminders in the task files, HTA's 12-hour picker, the in-app popup with ✕, and **HTA Alarms** (`android/`, APK from GitHub Actions, installed on Geoff's phone). Geoff's tests passed except step 13 (a repeating task, to do on real data). The real folder goes to format 5 with Geoff's first real reminder. **Work PC:** still on an older pack; it needs a new pack (`make_work_pack.py --release`) before it opens any format-5 folder (its own work folder stays at 4 until a reminder is added there). Open: R2-24 (decided, not approved), R2-17/18/19/20/21/9, the Feedback items, HTA Alarms' Samsung line text (built in round 3).
 
 **Before (2026-11-15): R2-22 reminders built on a branch, not merged.**
 - Branch `claude/vibrant-mccarthy-dqcpgi` (an unattended cloud session, brief `docs/briefs/r2-22-build.md`). **Read `docs/briefs/r2-22-report.md` first**: what's built, what couldn't be verified, Geoff's steps, the data-format-5 rollout, open questions.
