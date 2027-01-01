@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is built on the branch `r4-1-split`, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a).** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -28,7 +28,7 @@ For every step in this round:
 
 | # | Item | Status | Visible to Geoff? | Needed from Geoff before it starts |
 |---|---|---|---|---|
-| R4-1 | Split the page into modules, joined by a build script | **Built** (branch `r4-1-split`, build 2027-01-01a) | no | His test, then a yes to release |
+| R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
@@ -74,7 +74,7 @@ For every step in this round:
 
 **R2-23 impact:** none on the data. Separate files for the pure contract functions make them easier to share later.
 
-**Built (2027-01-01, branch `r4-1-split`).** `tools/build.py`, 50 files in `src/`, test group `build`. Details: `docs/briefs/r4-1-report.md`. Choices made while building **(choices)**:
+**Built, tested by Geoff and released (2027-01-01, build 2027-01-01a).** `tools/build.py`, 50 files in `src/`, test group `build`. Details: `docs/briefs/r4-1-report.md`. Choices made while building **(choices)**:
 - One `src/page.html` with `@include` lines instead of `head.html` and `body.html`: the order of the files is in one place, and no file holds half a tag.
 - More and smaller files than the brief's list, cut where the topic changes.
 - The "generated" note carries a checksum, so a build stops when someone edited the built page by hand instead of dropping those edits.
@@ -307,7 +307,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
-| 2027-01-01 | R4-1 | Approved for build: option A, plain joining with a script (Q1) | No release until he has tested |
+| 2027-01-01 | R4-1 | Approved for build: option A, plain joining with a script (Q1); released the same day after his PC test | |
 | 2027-01-01 | All | Code is reused through composition, not inheritance, unless there's a reason to deviate | CLAUDE.md rule 16; matters most for R4-2 |
 | 2027-01-01 | R4-8 | Added right after R4-1: Done, and date and tag changes from the list, read the newest version and save again instead of showing the box | Taken out of R4-6 |
 | 2027-01-01 | HTA Alarms | Showing that Done is being saved waits for a round that focuses on the alarm apps; round 4 doesn't touch them | |
@@ -322,6 +322,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v6: R4-1 released.
 - 2027-01-01 — v5: R4-1 approved and built on a branch; composition over inheritance decided.
 - 2027-01-01 — v4: showing that Done is being saved on the phone put off to a later HTA Alarms round.
 - 2027-01-01 — v3: R4-8 added, to be built right after R4-1.

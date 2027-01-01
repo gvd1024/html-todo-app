@@ -1,6 +1,6 @@
 # R4-1 — build report (2027-01-01): the page split into source files
 
-**Branch:** `r4-1-split`, build **2027-01-01a**, data format 6 (unchanged). Not merged, not released. `HTA-Data` wasn't touched.
+**Released 2027-01-01** (built on the branch `r4-1-split`), build **2027-01-01a**, data format 6 (unchanged). Geoff's PC test passed. `HTA-Data` wasn't touched.
 
 ## What's built
 - **`src/`:** 50 files: the page's frame (`page.html`), the styles and 48 script files in `core/`, `store/`, `tasks/`, `sync/`, `ui/` and `boot/`. The list is in the code map in `CLAUDE.md`.
@@ -14,6 +14,7 @@
 ## Proof that nothing changed
 - Joining the files gives the old `app/index.html` back **byte for byte**. The new page differs in two lines: the "generated" note and the build number.
 - **Full suite on Geoff's PC: 1465 passed, 0 failed** (1456 before, plus 9 for the build), served and from disk.
+- **GitHub: 1465 passed, 0 failed,** after one test was fixed. It tapped the middle of a title at the largest text size on a 360 px screen. In early January, yesterday's date includes the year ("12/31/26") and covers that spot. The old `main` fails the same test on January 1, so the split isn't the cause.
 
 ## What differs from the brief
 - **One `page.html`** with `@include` lines instead of `head.html` and `body.html`: the order is in one place, and no file holds half a tag.
