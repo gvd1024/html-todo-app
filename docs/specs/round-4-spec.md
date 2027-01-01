@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is built on a branch, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is built on a branch, tested by Geoff, waiting for his yes to release.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -30,7 +30,8 @@ For every step in this round:
 | # | Item | Status | Visible to Geoff? | Needed from Geoff before it starts |
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
-| R4-8 | Done without the "Changed elsewhere" box | **Built** (branch `r4-8-done`, build 2027-01-01b) | yes | His test, then a yes to release |
+| R4-8 | Done without the "Changed elsewhere" box | **Built** (branch `r4-8-done`, build 2027-01-01b), tested by Geoff | yes | A yes to release |
+| R4-12 | Show that Done worked on a repeating task | Open | yes | Which option, and when |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
@@ -138,6 +139,39 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 - **A second tap on a repeating task** while the first is still being saved does nothing, so it can't move two dates.
 - **If the connection drops halfway,** the first file can't be put back either. HTA then names it: "Only partly saved".
 - **A moved reminder that was dismissed or snoozed elsewhere** counts as the same reminder if it's on the same day.
+
+---
+
+## R4-12 — Show that Done worked on a repeating task
+**Asked (Geoff, 2027-01-01, while testing R4-8):** "i didn't understand that clicking the "Daily walk" would keep the task right where it was and just change the due dates. so I thought i did something wrong and clicked it again then clicked undo at some point". He agreed to add this idea to the spec.
+
+**Problem:** in a folder view, a repeating task stays where it is after Done. Its checkbox is empty again at once, because the task is open for the next date. The only signs are the changed date and the Undo bar ("next: …"), which goes away after 5 seconds. So it looks as if nothing happened, and a second click moves the task one more date.
+
+### Options
+- **A. Show it on the row.** The checkbox shows a checkmark for about 1.5 seconds and the new date is highlighted, then the row looks normal again.
+    - *Pros:* the answer is where the person is looking; nothing moves.
+    - *Cons:* the checkmark is only for show, since the file already says open.
+- **B. A, and a second click during that time does nothing (suggested).**
+    - *Pros:* also prevents the accidental second Done.
+    - *Cons:* someone who really wants to skip two dates has to wait a moment.
+- **C. Only keep the Undo bar longer.**
+    - *Pros:* the smallest change.
+    - *Cons:* it's at the bottom of the screen, and he missed it twice today.
+
+### Implementation notes (suggested)
+- Screen only: nothing extra is saved, and the task file is the same as today.
+- The same for "keep copies" tasks, where the finished original disappears (unless done tasks are shown) and a new copy takes its place.
+- Subtasks that roll on together with the task are highlighted too.
+- In the Today view the task leaves the Today section. Decide whether it shows the checkmark first and then moves.
+- If Done can't be saved, the checkmark goes away with the message (R4-8).
+- With "reduce motion" set on the device: no animation, only the checkmark and the color.
+
+### Acceptance
+- After one click on a repeating task, the checkmark and the new date are clearly visible without looking at the bottom of the screen.
+- Two quick clicks move the task one date.
+- Phone and PC, folder and Today views, all three stores.
+
+**R2-23 impact:** none.
 
 ---
 
@@ -452,6 +486,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-12 | Idea added: show on the row that Done worked on a repeating task | Not approved for build |
 | 2027-01-01 | R4-8 | Approved for build, with the three suggested rules as written | |
 | 2027-01-01 | R4-9 | Approved for build: the suggested layout, before R4-8 | |
 | 2027-01-01 | R4-10 | Put off to a later round; R4-11 waits with it | R4-11 waiting too is Claude's reading |
@@ -473,6 +508,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v12: R4-12 added from the R4-8 test; Geoff's R4-8 test passed.
 - 2027-01-01 — v11: R4-9 merged; R4-8 approved and built on a branch.
 - 2027-01-01 — v10: R4-9 approved, moved before R4-8 and built on a branch.
 - 2027-01-01 — v9: R4-10 and R4-11 put off to a later round; every change has to fit the source layout (rule 17).

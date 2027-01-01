@@ -23,4 +23,8 @@
 - **Tags:** the last tap replaces the whole list of tags, as decided. A tag added elsewhere at the same moment goes, and Undo brings it back.
 
 ## Not checked
-- Real OneDrive with the real sign-in, and a real phone.
+- A real phone.
+
+## Geoff's test (2027-01-01, PC, real OneDrive, folder `HTA-Test`)
+- Two windows: a note added in one, Done on the repeating parent in the other; a tag in one, a due date in the other. No box came up.
+- He clicked the repeating task twice at first, because it stays in place after Done. That became R4-12.
