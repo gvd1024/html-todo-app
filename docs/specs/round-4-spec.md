@@ -232,6 +232,11 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 - Splitting HTA Alarms the same way ("Redesign for multiple platforms", step 4).
 - A phone folder and Google Drive (same item, after Dropbox).
 - Repeating reminders without a due date, the edit screen, search, and the shared family list.
+- **Fixed reminders on repeating tasks (a later round; Geoff, 2027-01-01).** Done removes a fixed reminder from a repeating task without saying so (R3-2 works as designed, but it surprised him). Proposed by Claude, not decided:
+    - A note in the editor under a fixed reminder on a repeating task or its subtasks: "Rings once. Done removes it."
+    - A button next to it that keeps the same day and time but ties it to the due date, and names the result ("Repeat: 2 days before due, 5:00 PM"). A subtask without a due date needs one first.
+    - The Undo bar after Done mentions a removed one-time reminder.
+    - New reminders on a subtask that has a due date start relative, as on the repeating task itself.
 
 ## Open questions for Geoff
 
@@ -246,6 +251,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | Fixed reminders on repeating tasks | Put off to a round after round 4 | The proposal is under "Not in this round" |
 | 2027-01-01 | Order | Restructuring the modules comes before any other major work; Dropbox is last | The order of R4-3 to R4-6 is Claude's suggestion |
 | 2027-01-01 | R4-4, R4-5 | SQL queries completely replace the filter and sort popups; the folder dropdown becomes a query dropdown | Replaces the filter popup and the sort popup decided on 2026-12-30 |
 | 2027-01-01 | R4-4 | One `.sql` file per query; the file name is its name; synced across devices | His "initial thought" |
@@ -256,4 +262,5 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v2: the warning about fixed reminders on repeating tasks put off to a later round.
 - 2027-01-01 — v1: written from the brief `docs/briefs/r4-build.md` and the two feedback tasks. Nothing approved for build.
