@@ -1,5 +1,5 @@
 # R4-2 report: OneDrive in its own module
-**Branch:** `r4-2-onedrive-module`, build **2027-01-01e**, data format 6 (unchanged). Not merged, not released.
+**Released 2027-01-01** (built on the branch `r4-2-onedrive-module`), build **2027-01-01e**, data format 6 (unchanged).
 
 ## What changed
 - Everything about OneDrive is in `src/storage/onedrive/`: reading and writing files, opening the folder, signing in and out, its settings and messages, the script for the small sign-in window, and the line that loads Microsoft's library.
@@ -19,5 +19,5 @@
 - **Without the OneDrive folder:** the page starts, works with a PC folder in the browser's test storage, and makes no request to another address.
 
 ## Not checked
-- The real Microsoft sign-in (the tests use a stand-in) and a real phone. Geoff tests those.
+- A real phone: Geoff checks it after the release. (The real Microsoft sign-in and sign-out worked in his PC test. After signing out, Microsoft's own page stayed open instead of returning to HTA; the sign-out steps are the same as before.)
 - A real `C:\` folder with the page that leaves OneDrive out.
