@@ -31,13 +31,16 @@ For every step in this round:
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box (**right after R4-1**) | Decided | yes | Go-ahead |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
+| R4-9 | Clearer source folders (**first part of R4-2**) | Open | no | Go-ahead, together with R4-2 |
+| R4-10 | A "PC only" version, without cloud code | Open | yes, a second download | Go-ahead, its name (Q5) and HTA's license (Q6) |
+| R4-11 | One-page summary for IT | Open | yes, a document | Go-ahead, after R4-10 |
 | R4-3 | SQLite trial | Open | no, or behind a setting | Go-ahead |
 | R4-4 | Query files and the query dropdown | Open | yes | His decision after R4-3, and the list of starter queries (Q3) |
 | R4-5 | Query editor and the folder button | Open | yes | Go-ahead |
 | R4-6 | Finish the sync engine | Open | yes | A yes to the design and test plan, before any code |
 | R4-7 | Dropbox | **Parked: last** | later | Don't start |
 
-**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The order of R4-3 to R4-6 is **(suggested)**.
+**Order:** restructuring first, R4-8 right after R4-1, and Dropbox last are Geoff's decisions. The rest is **(suggested)**: R4-9 with R4-2, then R4-10 and R4-11, then R4-3 to R4-6.
 
 ---
 
@@ -131,10 +134,11 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 ## R4-2 — OneDrive in its own module
 **Asked (Geoff, 2026-12-30):** see R4-1. Adding a provider later should mean writing one new module and changing nothing shared.
 
-**Problem:** `MemStore`, `FsStore` and `GraphStore` share the file calls and `caps`, but shared code still checks `store.kind === 'onedrive'` or the setting `todo.source`, and holds Microsoft sign-in, settings fields and OneDrive wording.
+**Problem:** `MemStore`, `FsStore` and `GraphStore` share the file calls and `caps`, but shared code still checks `store.kind === 'onedrive'` or the setting `todo.source`, and holds Microsoft sign-in, settings fields and OneDrive wording. Counted on build 2027-01-01a: besides its own two files, 18 source files mention OneDrive, Microsoft or the sign-in, some only in a comment.
 
 ### Implementation notes
 - **Moves behind the contract:** sign-in and sign-out, settings fields, the folder id, the device-copy scope, and the wording (recycle bin, folder gone, status tooltip). The same for the PC folder and the demo data.
+- **Everything OneDrive goes into `src/storage/onedrive/`** (R4-9), including the sign-in script at the top of `page.html`. The build can then leave it out (R4-10).
 - Shared code checks `caps` and asks the store for its texts.
 - **Composition (rule 16):** each store is a separate piece with the same interface. What two services have in common goes into helpers they call, not into a base class.
 - **Existing devices keep working:** the same `localStorage` keys, the same IndexedDB copy and scopes, the same sign-in.
@@ -153,11 +157,133 @@ For example Geoff's own folder plus a shared family folder.
     - *Cons:* new behavior in a step that should change none; ids, moves between places and Today all need rules first.
 
 ### Acceptance
-- No shared source file names OneDrive, Microsoft or MSAL.
+- No source file outside `src/storage/onedrive/` names OneDrive, Microsoft or MSAL, apart from the `@include` lines.
+- A build without that folder starts and works with a PC folder.
 - All stores pass the same contract tests.
 - An upgrade test shows that an existing device copy and existing settings still work: no new sign-in, no full download.
 
 **R2-23 impact:** none on the data. Keep the Graph calls plain (rule 15).
+
+---
+
+## R4-9 — Clearer source folders
+**Asked (Geoff, 2027-01-01):** "is there any way you would suggest we change the file folder structure to make it easier for a human to understand the code structure? how about putting any onedrive specific code/files in a onedrive folder?" The reason: approval for the work PC is easier to get with "few simple easy to understand files".
+
+**Problem:** `src/ui/` holds 26 files in one folder, and OneDrive's files sit between the shared ones. Someone new can't see where to start.
+
+### Options
+- **A. Plain folder names, grouped by what a person sees (suggested).** Layout below.
+    - *Pros:* only files move. The joined page stays the same, so it can be checked byte for byte.
+    - *Cons:* file paths in the docs and the code map change once more.
+- **B. Keep today's folders and add a README.**
+    - *Pros:* almost no work.
+    - *Cons:* `ui/` stays a long list, and OneDrive stays mixed in.
+- **C. Fewer, bigger files.**
+    - *Pros:* a shorter list.
+    - *Cons:* undoes R4-1; long files are harder to review.
+
+### Layout (suggested)
+
+| Folder | What it does | Files today |
+|---|---|---|
+| `src/` | The page and its styles, plus `README.md`: one page on what each folder does and where to start reading | `page.html`, `styles.css` |
+| `startup/` | Basic settings, opening the app, links that open a task | `setup`, `start`, `boot`, `links` |
+| `tasks/` | The rules: reading a task file, dates, repeats, reminders, tags, Done, trash | `parse`, `line-edit`, `helpers`, `repeat`, `remind`, `tags`, `done`, `trash` |
+| `saving/` | Loading, saving, checking for changes, "Changed elsewhere" | `load-save`, `poll`, `conflict` |
+| `storage/shared/` | What every storage type must be able to do, and the device copy | `contract`, `cache`, `scope` |
+| `storage/pc-folder/` | Files on the C drive | `folder` |
+| `storage/onedrive/` | Everything Microsoft, sign-in included | `onedrive`, `auth-microsoft` |
+| `storage/demo/` | Sample data | `mem`, `sample-data` |
+| `screens/list/` | The list and its buttons, popups and gestures | `list`, `list-popups`, `list-gestures`, `drag`, `list-actions`, `row-menu`, `undo-bar`, `folders`, `quick-add`, `status-icon` |
+| `screens/editor/` | The task editor | `editor`, `editor-fields`, `editor-tags`, `editor-reminders`, `editor-save`, `status-button`, `date-picker`, `drafts`, `rename-file`, `promote-demote` |
+| `screens/dialogs/` | Everything that opens on top | `modal`, `app-menu`, `settings`, `recently-deleted`, `reminder-popup` |
+
+### Implementation notes (suggested)
+- **Built as the first part of R4-2,** in its own commit: move the files first, then change code. Two kinds of change in one commit would be hard to check.
+- The running order stays in `page.html`, so moving a file doesn't change when it runs.
+- Each file starts with one or two plain sentences: what it does and who uses it. That changes the page, so it's a separate commit after the move.
+- **Library files:** the two Microsoft files move to `app/vendor/onedrive/`. That belongs to R4-2, because the page then loads them from a new address. Check that a page still cached on a device keeps working.
+- Update the code map in `CLAUDE.md` and the example in `docs/work-pack/CLAUDE.template.md`.
+
+### Acceptance
+- After the move alone, the built page is byte for byte the same, apart from `BUILD` and the check number.
+- `src/README.md` names every folder, and the `build` test fails when a folder is missing from it.
+
+**R2-23 impact:** none.
+
+---
+
+## R4-10 — A "PC only" version, without cloud code
+**Asked (Geoff, 2027-01-01):** for work, "lets assume I don't use any cloud file storage and rely exclusively on the files saved on the local pc C drive". It should be easy to get approved.
+
+**Problem:** HTA already works fully from a folder on the C drive. But the page also contains OneDrive code and a Microsoft sign-in, so a reviewer has to take our word that they aren't used.
+
+**Checked on 2027-01-01, build 2027-01-01a:** five files are enough (about 1.2 MB): `index.html`, `js-yaml.min.js`, `toastui-editor-all.min.js`, `toastui-editor.css`, `toastui-editor-dark.css`. With the Network lock on, HTA opened from disk, edited a task and marked one done. Saving to a folder worked in the browser's test storage. **Not checked:** a real `C:\` folder on the work PC.
+
+### Options
+- **A. A second page from the same source files (suggested).** The build script leaves out `storage/onedrive/` and the Microsoft files.
+    - *Pros:* a reviewer can see that there's no cloud code; one set of source files; fixes reach both versions.
+    - *Cons:* two pages to test; needs R4-2 first.
+- **B. The normal page with the Network lock on.**
+    - *Pros:* works today, nothing to build.
+    - *Cons:* the OneDrive code is still inside, and the lock is a setting that can be switched off.
+- **C. A separate, smaller app.**
+    - *Pros:* the least code to review.
+    - *Cons:* two apps to maintain, which goes against one code path (rule 13).
+
+### Implementation notes (suggested)
+- **The build script picks the storage types for each version.** No shared file asks "am I the PC only version?". That is why R4-2 comes first: today 18 shared files mention OneDrive or the sign-in.
+- **Network lock always on:** written into the page, with no switch in Settings. The browser then blocks every connection.
+- **Settings** offer only a PC folder and the demo data. A first start opens with "Open a local folder…".
+- **Google Analytics:** the notes editor library contains its address. HTA turns it off and the lock blocks it, but a scan could flag it. Build the library from its published source with that part removed, using a script in the repository so anyone can repeat it. This also settles F3 in `SECURITY-REVIEW.md`.
+- **The notes editor is old:** its last release was in February 2023 (F3). A reviewer may ask. Replacing it is a separate, larger decision and isn't part of this step.
+- **License texts** of the libraries go into the download, plus HTA's own license (Q6).
+- **Download:** a small zip with the five files, the licenses and the IT summary (R4-11). It contains no task data and none of the HTA Alarms code, which one virus scanner on the home PC objects to. It must not replace the work pack as GitHub's "latest" release, because the work pack link depends on that.
+- **The same data format,** so the same task folder opens in both versions.
+- **Limits to state plainly:** reminders pop up only while HTA is open; Chrome or Edge only; a click on Reconnect may be needed at each start; with no cloud storage, the folder needs its own backup.
+
+### Acceptance
+- The built page has no OneDrive, Microsoft or sign-in code, and none of our code makes a network request. A test searches for it and fails if it comes back.
+- No Google Analytics address in any file.
+- A test records every network request while tasks are created, edited, moved, completed, restored and deleted: none leaves the PC.
+- The store suite and the list, editor, repeat and reminder tests pass on this version too, opened from disk.
+- Geoff tests it with a made-up folder on the C drive at home before it goes to work.
+
+**R2-23 impact:** none on the data.
+
+---
+
+## R4-11 — One-page summary for IT
+**Asked (Geoff, 2027-01-01):** something that makes HTA easy to explain when he asks for approval.
+
+**Problem:** the facts exist, but in long technical documents (`SECURITY-REVIEW.md`, this spec) that also cover OneDrive.
+
+### Options
+- **A. One page in Markdown, in the download and on GitHub (suggested).** *Pros:* one source, easy to keep up to date. *Cons:* plain looks.
+- **B. A PDF or Word file.** *Pros:* looks familiar. *Cons:* goes out of date; can be made from A when he needs it.
+- **C. Send `SECURITY-REVIEW.md` as it is.** *Pros:* no work. *Cons:* long, and mostly about OneDrive, which the PC only version doesn't have.
+
+### Contents (suggested)
+1. **What it is:** a personal task list. One web page opened from the C drive. No installation, no administrator rights, no server.
+2. **Where the data is:** plain text files in one folder the user picks.
+3. **What it can't do:** connect to anything, or open folders the user didn't pick. For each point, how to check it.
+4. **What's in it:** the five files, the libraries with version, license and checksum.
+5. **Known limits:** the notes editor's age, no backup of its own, reminders only while it's open.
+6. **How updates arrive:** a new download that can be reviewed again. Nothing updates itself.
+7. **Where the source code is,** and how to rebuild the page and compare it.
+
+### Rules
+- **Written after R4-10 is built,** and only from what its tests show. No claim without a way to check it.
+- No employer name, work paths or work examples (rule 12).
+- It doesn't say that HTA is approved or certified by anyone.
+- Using Claude Code on the work PC is a separate approval. The summary covers only the app.
+
+### Acceptance
+- It fits on one printed page, and someone who has never seen HTA understands it.
+- Every claim has a test or a check behind it.
+- Checksums and versions are filled in by the build, not by hand.
+
+**R2-23 impact:** none.
 
 ---
 
@@ -300,6 +426,8 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | # | Item | Question | When |
 |---|---|---|---|
 | Q2 | R4-2 | Can one device use two storage places at once? Suggested: B, the contract allows it but the app still opens one | Before R4-2 |
+| Q5 | R4-10 | What is the PC only version called? Suggested: "HTA PC only" | Before R4-10 |
+| Q6 | R4-10 | Which license does HTA get? It has none today, so by default nobody else has permission to use or copy it. Suggested: MIT, like the libraries. It also lets anyone reuse the code, which matters if he wants to sell HTA later | Before R4-10 |
 | Q3 | R4-4 | Which starter queries? | Before R4-4 |
 | Q4 | R4-4 | Move the line that collapses Upcoming to right above Today, as part of Planner? | Before R4-4 |
 
@@ -307,6 +435,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-9, R4-10, R4-11 | Added to this round: clearer source folders with one for OneDrive, a PC only version, a summary for IT | Not approved for build; the details are Claude's suggestions |
 | 2027-01-01 | R4-1 | Approved for build: option A, plain joining with a script (Q1); released the same day after his PC test | |
 | 2027-01-01 | All | Code is reused through composition, not inheritance, unless there's a reason to deviate | CLAUDE.md rule 16; matters most for R4-2 |
 | 2027-01-01 | R4-8 | Added right after R4-1: Done, and date and tag changes from the list, read the newest version and save again instead of showing the box | Taken out of R4-6 |
@@ -322,6 +451,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v7: R4-9 (source folders), R4-10 (PC only version) and R4-11 (summary for IT) added; R4-2 now puts everything OneDrive in one folder.
 - 2027-01-01 — v6: R4-1 released.
 - 2027-01-01 — v5: R4-1 approved and built on a branch; composition over inheritance decided.
 - 2027-01-01 — v4: showing that Done is being saved on the phone put off to a later HTA Alarms round.
