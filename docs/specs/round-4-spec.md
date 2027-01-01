@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is built on a branch, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is released (2027-01-01, build 2027-01-01d); R4-2 is being built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -31,8 +31,8 @@ For every step in this round:
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box | **Verified**, released 2027-01-01 (build 2027-01-01b) | yes | Nothing, done |
-| R4-12 | Show that Done worked on a repeating task | **Built** (branch `r4-12-done-shown`, build 2027-01-01d) | yes | A yes to release |
-| R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
+| R4-12 | Show that Done worked on a repeating task | **Verified**, released 2027-01-01 (build 2027-01-01d) | yes | Nothing, done |
+| R4-2 | OneDrive in its own module | Approved for build | no | His test (PC and phone), then a yes to release |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
 | R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
@@ -173,7 +173,7 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 
 **R2-23 impact:** none.
 
-**Built (2027-01-01, branch `r4-12-done-shown`, build 2027-01-01d): option B.** New file `src/screens/list/done-mark.js`, test group `r412`; 1615 tests passed on Geoff's PC. Nothing about saving changed, so the new tests run on the test OneDrive only. **How long: half a second** (Geoff, 2027-01-01, after testing 1.5 seconds: too long), or until the task is saved if that takes longer. He tested that and likes it. It's one number, `DONE_SHOWN_MS`. The second click is ignored for the same time, or until the task is saved. Choices made while building **(choices)**:
+**Built, tested by Geoff and released (2027-01-01, build 2027-01-01d): option B.** New file `src/screens/list/done-mark.js`, test group `r412`; 1615 tests passed on Geoff's PC. Nothing about saving changed, so the new tests run on the test OneDrive only. **How long: half a second** (Geoff, 2027-01-01, after testing 1.5 seconds: too long), or until the task is saved if that takes longer. He tested that and likes it. It's one number, `DONE_SHOWN_MS`. The second click is ignored for the same time, or until the task is saved. Choices made while building **(choices)**:
 - **Today view and sort by Date:** the row stays where it was, with the checkmark and the new date, and moves when the checkmark goes.
 - **Subtasks that moved along** get the highlighted date but no checkmark, because they weren't ticked off themselves.
 - **"Keep copies":** the new copy shows the checkmark, in the place of the finished original.
@@ -493,6 +493,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
+| 2027-01-01 | R4-2 | Approved for build, after R4-12 is live. Two storage places (Q2): built as suggested, B | Claude told him B is used unless he objects; not confirmed by him |
 | 2027-01-01 | R4-12 | The checkmark shows for half a second, or until the task is saved if that takes longer | He likes that it waits for the save. His test passed |
 | 2027-01-01 | R4-12 | Approved for build: option B, right after R4-8 and before R4-2 | |
 | 2027-01-01 | R4-8 | Released after his PC test | |
@@ -518,6 +519,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v16: R4-12 released; R4-2 approved for build.
 - 2027-01-01 — v15: R4-12 shows for half a second.
 - 2027-01-01 — v14: R4-12 built on a branch.
 - 2027-01-01 — v13: R4-8 released; R4-12 approved for build.
