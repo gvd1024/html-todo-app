@@ -12,7 +12,7 @@ $('#rows').addEventListener('click', async e => {
   const act = actEl.dataset.act; const row = actEl.closest('.row'); const t = row && get(row.dataset.id); if (!t) return;
   if (act === 'open') openDrawer(t.id);
   else if (act === 'expand'){ S.expanded.has(t.id) ? S.expanded.delete(t.id) : S.expanded.add(t.id); persistExpanded(); render(); }
-  else if (act === 'toggle') toggleDone(t);
+  else if (act === 'toggle'){ if (!doneMark(t)) toggleDone(t); }      // R4-12: a second click right after Done does nothing
   else if (act === 'menu') rowMenu(t, actEl);
   else if (act === 'q-dot'){ const h = dateHandle(t, mainDate(t, today()).kind); setDate(t, h.kind, today(), h.which); }
   else if (act === 'q-up') bumpDate(t, 1);

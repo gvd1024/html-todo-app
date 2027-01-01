@@ -5,7 +5,7 @@
 | **App** | HTML-ToDo-App (`app/index.html`) |
 | **Baseline** | v0.2.0-dev, build 2026-12-26c, data format 6 (`main` at `f78232f`) |
 | **Theme** | Split the app into modules first, then let SQL queries drive the list view |
-| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is being built on a branch.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
+| **Spec status** | **R4-1 is released (2027-01-01, build 2027-01-01a); R4-9 is on `main`; R4-8 is released (2027-01-01, build 2027-01-01b); R4-12 is built on a branch, waiting for Geoff's test.** Nothing else is approved for build yet. Geoff picks each step; each one is built, tested by him and released on its own |
 | **Last updated** | 2027-01-01 |
 
 **Sources:** the brief `docs/briefs/r4-build.md` (2027-01-01) and two tasks in Geoff's HTA Feedback folder, "List view" (its section 0 wins over its sections 1 to 5) and "Redesign for multiple platforms". Line numbers are from build 2026-12-26c and will drift.
@@ -31,7 +31,7 @@ For every step in this round:
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box | **Verified**, released 2027-01-01 (build 2027-01-01b) | yes | Nothing, done |
-| R4-12 | Show that Done worked on a repeating task | Approved for build (option B) | yes | His test, then a yes to release |
+| R4-12 | Show that Done worked on a repeating task | **Built** (branch `r4-12-done-shown`, build 2027-01-01c) | yes | His test, then a yes to release |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
@@ -172,6 +172,13 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 - Phone and PC, folder and Today views, all three stores.
 
 **R2-23 impact:** none.
+
+**Built (2027-01-01, branch `r4-12-done-shown`, build 2027-01-01c): option B.** New file `src/screens/list/done-mark.js`, test group `r412`; 1615 tests passed on Geoff's PC. Nothing about saving changed, so the new tests run on the test OneDrive only. Choices made while building **(choices)**:
+- **Today view and sort by Date:** the row stays where it was, with the checkmark and the new date, and moves after 1.5 seconds.
+- **Subtasks that moved along** get the highlighted date but no checkmark, because they weren't ticked off themselves.
+- **"Keep copies":** the new copy shows the checkmark, in the place of the finished original.
+- **A slow connection:** the checkmark stays until the task is saved. If it can't be saved, it goes at once and the old date is back.
+- **Undo** takes the checkmark away at once.
 
 ---
 
@@ -510,6 +517,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v14: R4-12 built on a branch.
 - 2027-01-01 — v13: R4-8 released; R4-12 approved for build.
 - 2027-01-01 — v12: R4-12 added from the R4-8 test; Geoff's R4-8 test passed.
 - 2027-01-01 — v11: R4-9 merged; R4-8 approved and built on a branch.

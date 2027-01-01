@@ -69,7 +69,7 @@ async function setDone(tasks, done, { lines = [], label = '', ask = false } = {}
   showUndo(label || (done ? 'Checked' : 'Unchecked'), () => undoDone(steps));
   return true;
 }
-async function undoDone(steps){ const ok = await undoAction(steps); syncEditors(steps.map(s => s.id)); return ok; }
+async function undoDone(steps){ for (const s of steps) DONE_MARKS.delete(s.id); const ok = await undoAction(steps); syncEditors(steps.map(s => s.id)); return ok; }
 const syncEditors = ids => syncEditorStatus(ids.map(get).filter(Boolean));
 /* After a check-off, Recycle, Copy or Undo changed the open task: refill a clean drawer with everything (status, due,
    notes), so a later save can't write the old notes back (T2-1). A drawer edited meanwhile keeps its text; the banner

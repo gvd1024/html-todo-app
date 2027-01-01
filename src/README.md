@@ -78,6 +78,7 @@ Two files are on their own: `page.html` (the page's layout, and the order the fi
 - `row-menu.js`: a task's ⋮ menu: move, delete and more
 - `folders.js`: choosing, adding and renaming folders
 - `quick-add.js`: the "Add a task" box
+- `done-mark.js`: the short checkmark after Done on a repeating task
 - `undo-bar.js`: the Undo bar
 - `status-icon.js`: the saving and connection icon, and error messages
 

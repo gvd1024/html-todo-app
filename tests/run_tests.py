@@ -4831,6 +4831,61 @@ def test_r48_done_elsewhere(browser):
     c2.close(); ctx.close()
 
 
+# ---------------------------------------------------------------- R4-12: Done on a repeating task shows that it worked
+def test_r412_done_shown(browser):
+    print("\n[41] R4-12: after Done on a repeating task: a checkmark and the new date, for a moment")
+    F = r3_fm
+    files = {"w.md": F("t-w", "Walk", "due: 2026-12-25\nrepeat: daily\n"), "s.md": F("t-s", "Stretch", "parent: t-w\ndue: 2026-12-25\n"), "b.md": F("t-b", "Bins", "due: 2026-12-26\n", order=2),
+             "c.md": F("t-c", "Report", "due: 2026-12-25\nrepeat: daily, keep copies\n", order=3), "o.md": F("t-o", "Once", "due: 2026-12-25\n", order=4)}
+    look = """i => { const r = document.querySelector(`.row[data-id="${i}"]`); if (!r) return null; const d = r.querySelector('.row-date');
+      return { mark: !!r.querySelector('.ck-rolled'), box: r.querySelector('.box')?.textContent, hi: r.classList.contains('row-rolled'), date: d?.innerText.trim(), color: getComputedStyle(d).backgroundColor, sec: r.dataset.sec || '', sub: r.classList.contains('sub') }; }"""
+    order = "() => [...document.querySelectorAll('#rows .row .ttl')].map(e => e.textContent.trim().replace('↻', ''))"
+    for phone in (False, True):
+        k = "phone:" if phone else "PC:"
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone)
+        page.evaluate("() => { __todo.S.expanded.add('t-w'); __todo.render(); }"); was = page.evaluate(order)
+        ck = lambda i: page.locator(f'.row[data-id="{i}"] .ck')
+        ck("t-w").click(); page.wait_for_timeout(150); w, s = page.evaluate(look, "t-w"), page.evaluate(look, "t-s")
+        check(f"{k} right after the click: a checkmark, the new date highlighted, the row still there", w["mark"] and w["box"] == "✓" and w["hi"] and w["date"].endswith("12/26") and page.evaluate(order) == was, (w, page.evaluate(order)))
+        check(f"{k} the subtask that moved along: its new date highlighted, no checkmark", s["hi"] and not s["mark"] and s["date"].endswith("12/26"), s)
+        check(f"{k} other tasks aren't marked", not page.evaluate(look, "t-b")["hi"])
+        page.screenshot(path=str(SHOTS / f"60-{'phone' if phone else 'pc'}-r412-done-shown.png"))
+        ck("t-w").click(); page.wait_for_timeout(100); ck("t-w").click(); page.wait_for_timeout(300)
+        check(f"{k} more clicks right away do nothing: one date, not two", "due: 2026-12-26" in fg.files()["w.md"] and "due: 2026-12-26" in fg.files()["s.md"], fg.files()["w.md"])
+        page.wait_for_timeout(1300); w = page.evaluate(look, "t-w")
+        check(f"{k} after a moment the row looks normal again", not w["mark"] and not w["hi"] and w["box"] == "" and w["date"].endswith("12/26"), w)
+        ck("t-w").click(); page.wait_for_timeout(200); r3_undo(page); w = page.evaluate(look, "t-w")
+        check(f"{k} then a click counts again, and Undo takes the mark away at once", "due: 2026-12-26" in fg.files()["w.md"] and not w["mark"] and w["date"].endswith("12/26"), w)
+
+        # keep copies: the copy takes the original's place and shows it
+        ck("t-c").click(); page.wait_for_timeout(400); i = page.evaluate("() => __todo.all().find(t => t.title === 'Report' && t.status === 'open').id"); c = page.evaluate(look, i)
+        check(f"{k} keep copies: the copy shows the checkmark and the new date, in the same place", i != "t-c" and c["mark"] and c["hi"] and c["date"].endswith("12/26") and page.evaluate(order) == was, (c, page.evaluate(order)))
+        ck(i).click(); page.wait_for_timeout(200)
+        check(f"{k} …and a second click doesn't make a second copy", sum("title: Report" in x for n, x in fg.files().items() if n.endswith(".md")) == 2, list(fg.files()))
+        ck("t-o").click(); page.wait_for_timeout(200); check(f"{k} a one-time task: as before, no such mark", page.evaluate(look, "t-o") is None)
+        check(f"{k} no page errors", not errors, errors[:3]); check(f"{k} never wrote without If-Match", not fg.violations, fg.violations[:3]); ctx.close()
+
+        # the Today view: first the checkmark, then it leaves
+        ctx, page, errors, fg = r3_open(browser, files, phone=phone, view="due"); page.wait_for_selector('.row[data-id="t-w"]')
+        page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(200); w = page.evaluate(look, "t-w")
+        check(f"{k} Today: the task shows its checkmark and new date in the Today section first", w and w["sec"] == "tod" and w["mark"] and w["date"].endswith("12/26"), w)
+        page.wait_for_timeout(1700)
+        check(f"{k} Today: …then it leaves the section, its subtask too", page.evaluate("() => ['t-w', 't-s'].filter(i => document.querySelector(`.row[data-sec=tod][data-id=\"${i}\"]`)).length") == 0)
+        ctx.close()
+
+    # not saved, slow, sort by Date, reduced motion
+    ctx, page, errors, fg = r3_open(browser, files, **{"todo.sort|folder:": "date"}); was = page.evaluate(order)
+    page.evaluate("() => { const st = __todo.S.store, w = st.write; window.__w = 'fail'; st.write = async function(...a){ if (__w === 'fail') throw new __todo.OfflineError('x'); await new Promise(r => setTimeout(r, 1000)); return w.apply(this, a); }; }")
+    page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(300); w = page.evaluate(look, "t-w")
+    check("not saved: the mark goes at once, the old date is back", not w["mark"] and not w["hi"] and w["date"].endswith("12/25"), w)
+    page.evaluate("() => { window.__w = 'slow'; }"); page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(1750); w = page.evaluate(look, "t-w")
+    check("a slow connection: the mark stays until the task is saved (two files, 2 s), sorted by Date the row stays put", w["mark"] and page.evaluate(order) == was, (w, page.evaluate(order), was))
+    page.wait_for_timeout(900); check("…then the row moves to its new date's place", not page.evaluate(look, "t-w")["mark"] and page.evaluate(order) != was, page.evaluate(order))
+    page.emulate_media(reduced_motion="reduce"); page.evaluate("() => { window.__w = ''; }"); page.locator('.row[data-id="t-w"] .ck').click(); page.wait_for_timeout(150)
+    check("reduced motion: no animation, the mark and the color stay", page.evaluate("getComputedStyle(document.querySelector('.row[data-id=\"t-w\"] .row-date')).animationName") == "none" and page.evaluate(look, "t-w")["color"] == "rgba(62, 207, 142, 0.28)", page.evaluate(look, "t-w"))
+    ctx.close()
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     httpd = serve()
@@ -4840,7 +4895,7 @@ def main():
         browser = launch()
         tests = [("build", test_build), ("store", test_store_suite), ("demo", test_phone_demo), ("onedrive", test_onedrive),
                  ("desktop", test_desktop_smoke), ("signedout", test_signed_out), ("resilience", test_resilience),
-                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r3days", test_r3_days), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("tasklink", test_tasklink), ("r48", test_r48_done_elsewhere), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
+                 ("security", test_hostile_files), ("netlock", test_network_lock), ("phase4", test_phase4), ("desktopsite", test_desktop_site_phone), ("phase5", test_phase5), ("indent", test_indent_saveclose), ("pctoolbar", test_pc_toolbar), ("recurring", test_recurring), ("today", test_today), ("localfolder", test_local_folder), ("diag", test_diagnostics), ("devicecopy", test_device_copy), ("agentr1", test_agent_round1), ("agentr2", test_agent_round2), ("agentr3", test_agent_round3), ("r26", test_r26_signin_editor), ("r28p1", test_r28_phase1), ("r211", test_r211_fast_entry), ("fmtcheck", test_format_check), ("r25", test_r25_folders), ("r222", test_r222_reminders), ("r31", test_r31_rules), ("r3days", test_r3_days), ("r33", test_r33_picker), ("r34", test_r34_dates), ("r35", test_r35_status), ("r38", test_r38_folder_id), ("r39", test_r39_editor), ("r311", test_r311_gestures), ("tasklink", test_tasklink), ("r48", test_r48_done_elsewhere), ("r412", test_r412_done_shown), ("r226", test_r226_list_view), ("r235", test_r235_followups)]
         for name, fn in tests:
             if not only or name in only:
                 try:

@@ -82,7 +82,9 @@ async function recycleTask(t, r){
   const next = nextDue(r, t.due), days = daysBetween(t.due, next);
   const change = x => { rollDates(x, x.id === t.id ? next : isYmd(x.due) ? ymdAdd(x.due, days) : ''); x.status = 'open'; x.completed = ''; x.body = resetChecks(x.body); };
   const steps = fam.map(x => x === t ? { id:x.id, change, stop:doneStop(x) } : { id:x.id, change, optional:true, skip:notUnder(t.id) });
+  const shown = showDone(fam.map(x => doneMarkOf(x, x === t)));
   const { ok } = await saveAction(steps, { nothing:'nothing was marked done' });
+  shown(ok);
   syncEditors(ids);
   if (!ok) return false;
   showUndo(`“${t.title}” — next: ${niceDate(next)}`, () => undoDone(steps));
@@ -104,14 +106,14 @@ async function copyTask(t, r, { checkAll = false, ask = false } = {}){
     if (x.id === id){ x.repeat = ''; x.series = series; } };
   const steps = doneNow.map(x => x === t ? { id, change, stop:doneStop(x, { ask }) } : { id:x.id, change, optional:true, skip:notUnder(id) });
   // the copy (and fresh copies of its subtasks), all unchecked, made from the versions just saved as they were before Done
-  let copies = [];
+  const listed = new Map([t, ...subs].map(x => [x.id, doneMarkOf(x, x === t)])); let copies = [], marks = [], shown = () => {};
   const build = () => {
-    const idMap = new Map(), taken = [], was = new Map(steps.filter(s => s.was).map(s => [s.id, s.was]));
+    marks = []; const idMap = new Map(), taken = [], was = new Map(steps.filter(s => s.was).map(s => [s.id, s.was]));
     return [get(id), ...family()].map(now => {
       const x = { ...now, ...was.get(now.id) }, main = x.id === id;
       const c = { ...x, extra:{ ...x.extra }, collections:[...x.collections], id:newId(), version:null, isNew:true, status:'open', completed:'',
         body: resetChecks(x.body), repeat: main ? repeat : '', series: main ? series : x.series || '', remind:[...(x.remind || [])], remindOrig:undefined, raw:undefined, before:undefined };
-      idMap.set(x.id, c.id);
+      idMap.set(x.id, c.id); if (listed.has(x.id)) marks.push({ ...listed.get(x.id), id:c.id });      // R4-12: the copy shows that Done worked
       rollDates(c, main ? next : isYmd(x.due) ? ymdAdd(x.due, days) : '');   // the copies get the relative reminders, rebuilt (R3-2)
       c.remind = c.remind.filter(isRemind);
       c.parent = main ? x.parent : (idMap.get(x.parent) || x.parent);
@@ -124,11 +126,12 @@ async function copyTask(t, r, { checkAll = false, ask = false } = {}){
   const makeCopies = async () => {
     if (subs.length > doneNow.length - 1) await poll(true);        // R4-8: subtasks that are copied but not saved: get their newest version first
     copies = build(); for (const c of copies) S.tasks.set(c.id, c);
-    render();
+    shown = showDone(marks); render();
     for (const c of copies) if (!(await saveTask(c))){ await dropCopies(); return false; }
     return true;
   };
   const res = await saveAction(steps, { more:makeCopies, nothing:'nothing was marked done' });
+  shown(res.ok);
   syncEditors(steps.map(s => s.id));
   if (res.ask) return toggleDone(get(id));
   if (!res.ok) return false;

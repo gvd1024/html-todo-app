@@ -13,6 +13,7 @@ function prefixHTML(t){
   if (p === 'none') return '';
   const unk = !STATUSES.includes(t.status);
   if (unk) return `<button class="ck unknown" disabled title="Unrecognized status “${esc(t.status)}” — fix it in the editor"><span class="box"></span></button>`;
+  if (doneMark(t)?.main) return '<button class="ck ck-rolled" data-act="toggle" aria-label="Done. It repeats on the new date"><span class="box">✓</span></button>';
   const done = t.status === 'done';
   return `<button class="ck ${done?'done':''}" data-act="toggle" aria-label="${done?'Mark not done':'Mark done'}"><span class="box">${done?'✓':''}</span>${t.status==='active'?'<span class="dot"></span>':''}</button>`;
 }
@@ -25,8 +26,8 @@ function sortMode(){ const v = ls.get(sortKey(), S.view === 'due' ? 'tags' : 'ma
 const byTags = (a, b) => tagCmpL(a.collections, b.collections) || byOrder(a, b);
 /* R2-37 / R3-4: by the main date, earliest first (overdue, today, later), then a due that isn't a real date, then no date;
    same date = manual order */
-const dateRank = t => mainDate(t, today()).d ? 0 : t.due ? 1 : 2;
-const byDate = (a, b) => dateRank(a) - dateRank(b) || mainDate(a, today()).d.localeCompare(mainDate(b, today()).d) || byOrder(a, b);
+const dateRank = t => listDate(t, today()) ? 0 : t.due ? 1 : 2;
+const byDate = (a, b) => dateRank(a) - dateRank(b) || listDate(a, today()).localeCompare(listDate(b, today())) || byOrder(a, b);
 function viewCmp(){ const m = sortMode(); return m === 'tags' ? byTags : m === 'date' ? byDate : byOrder; }
 function fltLoad(){ const f = ls.get('todo.filter', null) || {}; return { tags: Array.isArray(f.tags) ? f.tags.map(String) : [], folders: Array.isArray(f.folders) ? f.folders.map(String) : [] }; }
 function fltSave(){ ls.set('todo.filter', S.flt); }
@@ -66,7 +67,7 @@ function rowHTML(t, depth, opts = {}){
   const warnTip = t.readonly ? 'Unreadable frontmatter' : 'Unrecognized frontmatter: ' + (t.unknown || []).join(', ');
   const inToday = !!opts.arrows, tags = t.collections || [];
   const l2 = S.details;                                                                     // R2-28 (+2026-12-21): every row, "＋ tag" when untagged
-  const cls = ['row', depth ? 'sub' : '', t.status === 'done' ? 'done' : '', t.isNew ? 'new-unsaved' : '', l2 ? 'has-l2' : ''].join(' ');
+  const cls = ['row', depth ? 'sub' : '', t.status === 'done' ? 'done' : '', t.isNew ? 'new-unsaved' : '', l2 ? 'has-l2' : '', doneMark(t) ? 'row-rolled' : ''].join(' ');
   const how = IS_PHONE ? 'Tap: choices · hold, then slide up/down' : 'Click: choices · drag up/down';
   const l2html = !l2 ? '' : `<div class="row-l2" data-act="open"><button class="row-tags" data-g="tags" title="Tags. ${how}: the number" aria-label="Tags: ${esc(tags.join(', ') || 'none')}">${tags.map(g => `<span class="row-pill">${esc(g)}</span>`).join('') || '<span class="row-addtag">＋ tag</span>'}</button></div>`;
   const md = mainDate(t, today()).d;
@@ -151,7 +152,7 @@ function overdueCount(){ const now = today(); return all().filter(t => !t.dupOf 
 const odBadge = n => n ? ` <span class="od-badge" title="${n} overdue">${n}</span>` : '';
 function renderToday(rows){
   const now = today(), wk = addDays(7);
-  const dOf = new Map(all().map(t => [t, mainDate(t, now).d])), D = t => dOf.get(t);       // R3-4: every task with a remind or due date, once, under its main date
+  const dOf = new Map(all().map(t => [t, listDate(t, now)])), D = t => dOf.get(t);       // R3-4: every task with a remind or due date, once, under its main date
   const all0 = all().filter(t => D(t) && visibleSelf(t) && matches(t));
   const pool = all0.filter(fltSelf), cmp = viewCmp();                               // R2-27 filter; R2-26 order inside each day
   lvBar(all0.length - pool.length);
