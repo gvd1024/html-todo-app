@@ -280,6 +280,9 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 - Splitting HTA Alarms the same way ("Redesign for multiple platforms", step 4).
 - A phone folder and Google Drive (same item, after Dropbox).
 - Repeating reminders without a due date, the edit screen, search, and the shared family list.
+- **A later round for the HTA Alarms apps (Geoff, 2027-01-01).** Round 4 doesn't touch them.
+    - **Show that Done is being saved (phone).** Done closes the popup only once the task is saved, after at least five requests to OneDrive, and nothing shows meanwhile. A second tap can then say "already changed elsewhere". Dismiss, Snooze and Reschedule close at once, so only Done needs this. Proposed by Claude, not decided: "Saving…" with a spinner and that reminder's buttons off; after about 10 seconds "Still trying, the connection is slow"; after a failure the buttons come back and the reason stays on the popup. The same for Done from the notification and from the app's own list. Not proposed: closing at once (a failed save could go unnoticed) or skipping the check before Done (it could miss a new subtask).
+    - **Candidates for the same round (suggested), from "Reminders and Alarms":** Done on repeating tasks inside the alarm apps; repeating reminders without a due date (also changes HTA and the file format, and belongs before or with the previous one); never speaking on Windows.
 - **Fixed reminders on repeating tasks (a later round; Geoff, 2027-01-01).** Done removes a fixed reminder from a repeating task without saying so (R3-2 works as designed, but it surprised him). Proposed by Claude, not decided:
     - A note in the editor under a fixed reminder on a repeating task or its subtasks: "Rings once. Done removes it."
     - A button next to it that keeps the same day and time but ties it to the due date, and names the result ("Repeat: 2 days before due, 5:00 PM"). A subtask without a due date needs one first.
@@ -300,6 +303,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
 | 2027-01-01 | R4-8 | Added right after R4-1: Done, and date and tag changes from the list, read the newest version and save again instead of showing the box | Taken out of R4-6 |
+| 2027-01-01 | HTA Alarms | Showing that Done is being saved waits for a round that focuses on the alarm apps; round 4 doesn't touch them | |
 | 2027-01-01 | Fixed reminders on repeating tasks | Put off to a round after round 4 | The proposal is under "Not in this round" |
 | 2027-01-01 | Order | Restructuring the modules comes before any other major work; Dropbox is last | The order of R4-3 to R4-6 is Claude's suggestion |
 | 2027-01-01 | R4-4, R4-5 | SQL queries completely replace the filter and sort popups; the folder dropdown becomes a query dropdown | Replaces the filter popup and the sort popup decided on 2026-12-30 |
@@ -311,6 +315,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v4: showing that Done is being saved on the phone put off to a later HTA Alarms round.
 - 2027-01-01 — v3: R4-8 added, to be built right after R4-1.
 - 2027-01-01 — v2: the warning about fixed reminders on repeating tasks put off to a later round.
 - 2027-01-01 — v1: written from the brief `docs/briefs/r4-build.md` and the two feedback tasks. Nothing approved for build.
