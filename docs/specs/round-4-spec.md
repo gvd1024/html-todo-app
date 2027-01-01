@@ -31,7 +31,7 @@ For every step in this round:
 |---|---|---|---|---|
 | R4-1 | Split the page into modules, joined by a build script | **Verified**, released 2027-01-01 (build 2027-01-01a) | no | Nothing, done |
 | R4-8 | Done without the "Changed elsewhere" box | **Verified**, released 2027-01-01 (build 2027-01-01b) | yes | Nothing, done |
-| R4-12 | Show that Done worked on a repeating task | **Built** (branch `r4-12-done-shown`, build 2027-01-01d) | yes | His look at the half second, then a yes to release |
+| R4-12 | Show that Done worked on a repeating task | **Built** (branch `r4-12-done-shown`, build 2027-01-01d) | yes | A yes to release |
 | R4-2 | OneDrive in its own module | Open | no | Two storage places at once? (Q2) |
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
@@ -173,7 +173,7 @@ Checking for changes more often doesn't fix it: HTA doesn't check while its wind
 
 **R2-23 impact:** none.
 
-**Built (2027-01-01, branch `r4-12-done-shown`, build 2027-01-01d): option B.** New file `src/screens/list/done-mark.js`, test group `r412`; 1615 tests passed on Geoff's PC. Nothing about saving changed, so the new tests run on the test OneDrive only. **How long: half a second** (Geoff, 2027-01-01, after testing 1.5 seconds: too long; 0.75 is his second choice). It's one number, `DONE_SHOWN_MS`. The second click is ignored for the same time, or until the task is saved. Choices made while building **(choices)**:
+**Built (2027-01-01, branch `r4-12-done-shown`, build 2027-01-01d): option B.** New file `src/screens/list/done-mark.js`, test group `r412`; 1615 tests passed on Geoff's PC. Nothing about saving changed, so the new tests run on the test OneDrive only. **How long: half a second** (Geoff, 2027-01-01, after testing 1.5 seconds: too long), or until the task is saved if that takes longer. He tested that and likes it. It's one number, `DONE_SHOWN_MS`. The second click is ignored for the same time, or until the task is saved. Choices made while building **(choices)**:
 - **Today view and sort by Date:** the row stays where it was, with the checkmark and the new date, and moves when the checkmark goes.
 - **Subtasks that moved along** get the highlighted date but no checkmark, because they weren't ticked off themselves.
 - **"Keep copies":** the new copy shows the checkmark, in the place of the finished original.
@@ -493,7 +493,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
-| 2027-01-01 | R4-12 | The checkmark shows for half a second, not 1.5; 0.75 if that's too short | His test otherwise passed |
+| 2027-01-01 | R4-12 | The checkmark shows for half a second, or until the task is saved if that takes longer | He likes that it waits for the save. His test passed |
 | 2027-01-01 | R4-12 | Approved for build: option B, right after R4-8 and before R4-2 | |
 | 2027-01-01 | R4-8 | Released after his PC test | |
 | 2027-01-01 | R4-12 | Idea added: show on the row that Done worked on a repeating task | Not approved for build |
