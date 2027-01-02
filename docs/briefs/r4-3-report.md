@@ -1,5 +1,5 @@
 # R4-3 report: SQLite trial
-**Branch:** `r4-3-sqlite-trial`. A trial next to the app: `src/` and `app/` are unchanged, so there is no new build.
+**On `main` since 2027-01-01** (built on the branch `r4-3-sqlite-trial`). A trial next to the app: `src/` and `app/` are unchanged, so there is no new build.
 
 ## Result
 **SQL can drive the list.** It gives exactly today's lists, and it works from disk and with the Network lock on. The gain is flexibility, not speed, as expected.
@@ -32,19 +32,30 @@ The last three decide it, because in R4-4 the queries are files that anyone with
 
 "4x slower" only imitates a phone. At 100 tasks it took 474 ms to start the engine, 26 ms to fill and under 7 ms per query.
 
+**On Geoff's phone (2027-01-01, Android, Chrome 159, the test page):** it works, and it's much faster than the imitation above. One run each, in milliseconds:
+
+| | 1,000 | 5,000 | 10,000 tasks |
+|---|---|---|---|
+| Start the engine (once per start) | 107 | | |
+| Fill the index | 71 | 228 | 440 |
+| One task changed | 5 | 1 | 1 |
+| A short query | 9 | 3 | 8 |
+| Today's folder list, as SQL | 24 | 37 | 73 |
+| The Today view | 10 | 15 | 37 |
+| Search | 7 | 17 | 20 |
+
 **Where the redraw time goes:** not in choosing and sorting, but in building the rows (398 of 660 ms at 10,000 tasks) and putting them on screen (246 ms). For every row HTA looks through all tasks to find its subtasks. That could be fixed on its own, without SQL (not part of this step).
 
 ## For R4-4, if it goes ahead
 1. **Parents:** today a parent also shows when only a subtask matches. In a short query that parent isn't in the result, so it has no place in the order. HTA has to add it; where it goes needs a decision.
 2. **A second statement** after the first is ignored now. It should give a message.
-3. **The 0.3 s limit** may be too short on a phone with thousands of tasks. Check with the phone's numbers.
+3. **The 0.3 s limit** is long enough on his phone: the slowest list took 73 ms with 10,000 tasks.
 4. **The engine can start after the first list is on screen,** so opening HTA needn't get slower. Not tried yet.
 5. **The work PC:** the engine is a large file nobody can read, which makes HTA harder to get approved. If R4-5 removes today's sort and filter popups, HTA No Cloud Service can't do without it. Decide that before R4-5.
 6. **An oddity in today's list,** copied exactly: a parent shows for a match in a sub-subtask whose own parent is hidden (done), so you can't see why.
 
 ## Not checked
-- **A real phone.** The page `trial/sqlite/` is ready: made-up tasks, no connection, nothing saved. A phone can only open it once it's on `main`.
-- Memory use. Other browsers than Chromium.
+- Memory use. Other browsers than Chrome and Chromium. Drawing the list on the phone (the test page only runs the queries).
 
 ## Try it
 - `python tests/sqlite_trial.py compare [--seed N]` and `python tests/sqlite_trial.py times [--cpu 4]`

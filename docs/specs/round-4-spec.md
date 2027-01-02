@@ -36,7 +36,7 @@ For every step in this round:
 | R4-9 | Clearer source folders (**before R4-8**) | **Verified**, on `main` since 2027-01-01 (page unchanged) | no | Nothing, done |
 | R4-10 | **HTA No Cloud Service**: a version without cloud code | **Parked: a later round** | later | Don't start |
 | R4-11 | One-page summary for IT | **Parked** with R4-10 | later | Don't start |
-| R4-3 | SQLite trial | **Built** as a separate trial (branch `r4-3-sqlite-trial`, no change to the app) | no | The test page on his phone, then: does R4-4 go ahead? |
+| R4-3 | SQLite trial | **Verified** 2027-01-01, a separate trial (no change to the app); works on his phone | no | Does R4-4 go ahead? |
 | R4-4 | Query files and the query dropdown | Open | yes | His decision after R4-3, and the list of starter queries (Q3) |
 | R4-5 | Query editor and the folder button | Open | yes | Go-ahead |
 | R4-6 | Finish the sync engine | Open | yes | A yes to the design and test plan, before any code |
@@ -371,7 +371,7 @@ For example Geoff's own folder plus a shared family folder.
 
 **Expectation:** the gain is flexibility, not speed. Redrawing the whole list is the slow part, and this doesn't fix it.
 
-**Built (2027-01-01, branch `r4-3-sqlite-trial`).** Kept outside the app, in `trial/sqlite/`, so nothing changes for Geoff; the engine moves to `app/vendor/` only if R4-4 goes ahead. Result: SQL gives exactly today's lists (23,040 compared), and the official engine is the one to use. Numbers, and six points for R4-4: `docs/briefs/r4-3-report.md`. **Still to do:** the test page on his phone.
+**Built (2027-01-01, branch `r4-3-sqlite-trial`).** Kept outside the app, in `trial/sqlite/`, so nothing changes for Geoff; the engine moves to `app/vendor/` only if R4-4 goes ahead. Result: SQL gives exactly today's lists (23,040 compared), and the official engine is the one to use. Numbers, and six points for R4-4: `docs/briefs/r4-3-report.md`. On his phone it works too: about 0.2 s once at the start with 1,000 tasks, then at most 0.02 s per list.
 
 ### Acceptance
 - The ids and their order match today's list in every case above.
@@ -502,6 +502,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | Date | Item | Decision | Notes |
 |---|---|---|---|
 | 2027-01-01 | R4-3 | Go-ahead ("lets work on the next item in round 4") | A trial only; R4-4 waits for his decision |
+| 2027-01-01 | R4-3 | The test page works on his phone | |
 | 2027-01-01 | R4-2 | Released after his PC test | Phone check still to come |
 | 2027-01-01 | R4-2 | Q2: a shared family folder (a shopping list, etc.) is planned for later, with OneDrive and maybe other cloud drives. HTA No Cloud Service doesn't need shared folders. So R4-2 is built as B | The family folder itself: a later round, own design first |
 | 2027-01-01 | R4-2 | Approved for build, after R4-12 is live | |
@@ -530,6 +531,7 @@ These are in the feedback files but have no step in the brief. Nothing is added 
 | 2026-12-30 | R4-3 | The task files are the source of truth; the index is local and can be rebuilt | |
 
 ## Change history of this spec
+- 2027-01-01 — v21: R4-3 verified on his phone.
 - 2027-01-01 — v20: R4-3 built as a separate trial.
 - 2027-01-01 — v19: R4-2 released.
 - 2027-01-01 — v18: R4-2 built on a branch.
