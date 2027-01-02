@@ -1,3 +1,5 @@
 # Same bytes on every computer: the built page and its sources always have LF line endings (R4-1)
 app/index.html text eol=lf
 src/** text eol=lf
+trial/** text eol=lf
+trial/sqlite/engine/*.js -text
